@@ -11,6 +11,11 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 - **B version: Asteroid Invaders in Space.** The game plays against black space.
   `pythonw desktop_invaders_screensaver.py --background black`
 
+## Videos
+
+- [Asteroid Invaders on Earth (A version)](Asteroid_Invaders_on_Earth_A.mp4)
+- [Asteroid Invaders in Space (B version)](Asteroid_Invaders_in_Space_B.mp4)
+
 ## Requirements
 
 Windows with Python 3 (tkinter is included with the standard python.org installer). Run `python desktop_invaders_screensaver.py --help` for all options.
