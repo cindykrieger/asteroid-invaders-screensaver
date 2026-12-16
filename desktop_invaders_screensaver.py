@@ -1,0 +1,5161 @@
+#!/usr/bin/env python3
+"""
+Copyright © 2026 Cindy Krieger.
+Licensed under Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0): https://creativecommons.org/licenses/by-nd/4.0/
+All programming by Cinders' Grok
+Includes Windows, Linux, Solaris, Apple, Amiga, and Android versions.
+
+desktop_invaders_screensaver.py - "DESKTOP INVADERS", an Asteroids (1979)
+style screensaver / screen lock for Windows 10/11 and Ubuntu Linux.
+Pure Python standard library (tkinter + ctypes).  No pip installs.
+
+Built on transparent_screen_lock.py (same password file, same unlock box,
+same keyboard hook and all-monitor overlay).
+
+What you see
+------------
+* Your real desktop, exactly as you left it.  The game never touches,
+  moves, minimizes or rearranges anything real.  The "icons" the aliens
+  shoot are game copies drawn on a see-through overlay.
+    - Windows: a colour-keyed transparent overlay, so the live desktop
+      (wallpaper, windows, camera feeds) shows through underneath.
+    - Linux/X11: a snapshot of the desktop taken just before the game
+      starts is used as the backdrop (X11 has no per-pixel transparency
+      in Tk), falling back to a dimmed see-through overlay.
+* White vector-line graphics in the classic Asteroids style: outline flying
+  saucers (big and small) drift, wrap around the screen edges and shoot the
+  desktop icons.  After the first couple of icons die, the rest start
+  moving around trying to stay alive.
+* Windows theme: each surviving icon is piloted by a small, bumbling AI dot
+  (red = flying into danger, yellow = possible danger, green = to safety).
+  Eventually Microsoft fires back: a triangle ship launches from the Start
+  corner, rotates, thrusts and shoots the saucers.  Then more aliens arrive.
+* Linux theme: tiny penguins sit on the icons and drive them to safety
+  while small gnomes ride along and return fire.
+* Both themes: an Anthropic icon now and then builds a little brick "wall of
+  safety".  Bricks are brown earth, red clay, gray clay, yellow sand or white
+  sand.  Some walls genuinely block shots; some are traps that collapse on
+  the icons sheltering inside.  Sand bricks crumble at the first hit.
+* Each round plays for 14 minutes, then "GAME TIME OVER" and the arcade
+  leaderboard show for one full minute, then a new game starts (a 15 minute
+  cycle).  High scores are kept in ~/.desktop_invaders_scores.json.
+
+Input
+-----
+No input ever affects the game.  Any key, click, or mouse movement beyond a
+small threshold shows "GAME OVER" briefly and then the usual password box.
+A correct password exits.  A wrong password or a timeout returns to the game.
+
+Quick start
+-----------
+  Set a password:   python desktop_invaders_screensaver.py --set-password
+  Run (locks):      python desktop_invaders_screensaver.py
+  Try it windowed:  python desktop_invaders_screensaver.py --demo
+  Options:          python desktop_invaders_screensaver.py --help
+
+Honest limits: this is a user-mode lock, like transparent_screen_lock.py.
+Ctrl+Alt+Del on Windows cannot be blocked by any normal program; Wayland
+limits global grabs.  Use the operating system lock for strong protection.
+"""
+
+import argparse
+import base64
+import getpass
+import hashlib
+import hmac
+import json
+import math
+import os
+import random
+import stat
+import sys
+import tempfile
+import time
+
+APP_NAME = "Desktop Invaders"
+UFO_WIN_BONUS = 100000        # UFO wiped out every icon and every defender ship
+UFO_WIN_SECONDS = 4.0         # how long "UFO WINS" stays up before the leaderboard
+ROUND_UFO_COUNT = 24          # saucers per round; afterwards the UFO force is exhausted
+CONFIG_ENV = "TSL_CONFIG"          # same password file as transparent_screen_lock.py
+PASSWORD_ENV = "TSL_PASSWORD"      # optional password for testing only
+SCORES_ENV = "DINV_SCORES"         # optional override of the scores path
+PBKDF2_ITERATIONS = 600_000
+SALT_BYTES = 16
+KEEPALIVE_MS = 500
+MAX_ATTEMPTS_BEFORE_DELAY = 5
+IS_WINDOWS = sys.platform.startswith("win")
+IS_LINUX = sys.platform.startswith("linux")
+
+KEY = "#010101"      # Windows colour key: this colour becomes see-through
+WHITE = "#ffffff"
+DRAW_COLOR = "#ffffff"     # set per launch to contrast with the background
+DIM = "#6a6a6a"
+HUD_RED = "#ff3030"       # icons killed (HUD)
+HUD_GREEN = "#30ff30"     # icons still alive (HUD)
+TAU = math.tau
+
+# --------------------------------------------------------------------------
+# Randomness rule (Cindy, Dec 16 2026): no normal (Gaussian) or binomial
+# distributions anywhere.  Only memoryless distributions are used:
+#   * exponential (random.expovariate) for continuous waiting times between
+#     events: saucer waves, shots, wall builds, pilot decisions, fire-back;
+#   * geometric for discrete counts and per-try outcomes: wave sizes,
+#     whether a wall is a trap, brick materials, pilot moods, extra hits.
+# Gamma would only be allowed with shape 1 (which is just exponential).
+# Cindy 12:18: no uniform draws at all. Positions use exponential offsets
+# (reflected into range), directions use an exponential angle with a geometric
+# sign, and spreads use a geometric sign times an exponential size.
+# --------------------------------------------------------------------------
+RNG = random.Random()
+
+
+def wait_time(mean):
+    """Exponential waiting time with the given mean (seconds)."""
+    return RNG.expovariate(1.0 / mean)
+
+
+def geometric(p):
+    """Geometric count: number of tries up to and including the first
+    success (1, 2, 3, ...), success chance p per try (inverse transform)."""
+    if p >= 1.0:
+        return 1
+    u = RNG.random()
+    return max(1, int(math.ceil(math.log(1.0 - u) / math.log(1.0 - p))))
+
+
+def chance(p):
+    """A single try: True when the first geometric try succeeds (prob p)."""
+    return geometric(p) == 1
+
+
+def fair_choice(options):
+    """Uniform random choice: each option draws an exponential time and the
+    smallest wins, so every option is equally likely (no order bias)."""
+    best, bt = None, None
+    for o in options:
+        t = RNG.expovariate(1.0)
+        if bt is None or t < bt:
+            best, bt = o, t
+    return best
+
+
+def pick(options, p):
+    """Pick from an ordered list: geometric index, first options most likely."""
+    return options[min(geometric(p), len(options)) - 1]
+
+
+def angle(lo=0.0, hi=TAU):
+    """Cindy 12:18: no uniform angles. Full-circle call: exponential angle
+    (mean 1 rad) with a geometric sign, wrapped. Spread call angle(-a, a):
+    geometric sign times an exponential size (mean a/2), clamped to a."""
+    sign = 1.0 if chance(0.5) else -1.0
+    if lo == 0.0 and hi == TAU:
+        return (sign * RNG.expovariate(1.0)) % TAU
+    a = (hi - lo) / 2.0
+    mid = (lo + hi) / 2.0
+    return mid + sign * min(a, RNG.expovariate(2.0 / a))
+
+
+def exp_between(lo, hi):
+    """Cindy 12:18: position in [lo, hi] as an exponential offset (mean a
+    quarter of the range) from a geometrically chosen end, reflected back
+    into the range whenever it overshoots."""
+    span = hi - lo
+    if span <= 0:
+        return lo
+    off = RNG.expovariate(4.0 / span)
+    period = 2.0 * span
+    off = off % period
+    if off > span:
+        off = period - off
+    if chance(0.5):
+        return lo + off
+    return hi - off
+
+
+def exp_signed(a):
+    """Symmetric offset in [-a, a]: geometric sign times exponential size
+    (mean a/2), clamped to a."""
+    sign = 1.0 if chance(0.5) else -1.0
+    return sign * min(a, RNG.expovariate(2.0 / a))
+
+
+# --------------------------------------------------------------------------
+# Password storage (same format and file as transparent_screen_lock.py)
+# --------------------------------------------------------------------------
+def config_path():
+    override = os.environ.get(CONFIG_ENV)
+    if override:
+        return os.path.expanduser(override)
+    return os.path.join(os.path.expanduser("~"), ".transparent_screen_lock.json")
+
+
+def scores_path():
+    """Windows: %APPDATA%/DesktopInvaders/scores.json;
+    $XDG_DATA_HOME (or ~/.local/share)/DesktopInvaders/scores.json elsewhere."""
+    override = os.environ.get(SCORES_ENV)
+    if override:
+        return os.path.expanduser(override)
+    if IS_WINDOWS and os.environ.get("APPDATA"):
+        base = os.environ["APPDATA"]
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"),
+                                                                ".local", "share")
+    return os.path.join(base, "DesktopInvaders", "scores.json")
+
+
+def legacy_scores_path():
+    return os.path.join(os.path.dirname(os.path.abspath(config_path())),
+                        ".desktop_invaders_scores.json")
+
+
+def hash_password(password, salt=None, iterations=PBKDF2_ITERATIONS):
+    if salt is None:
+        salt = os.urandom(SALT_BYTES)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return {
+        "algo": "pbkdf2_sha256",
+        "iterations": int(iterations),
+        "salt": base64.b64encode(salt).decode("ascii"),
+        "hash": base64.b64encode(digest).decode("ascii"),
+    }
+
+
+def verify_password(password, record):
+    try:
+        if record.get("algo") != "pbkdf2_sha256":
+            return False
+        salt = base64.b64decode(record["salt"])
+        expected = base64.b64decode(record["hash"])
+        iterations = int(record["iterations"])
+        if iterations < 1 or not salt or not expected:
+            return False
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(actual, expected)
+
+
+def _restrict_permissions(path):
+    if IS_WINDOWS:
+        user = os.environ.get("USERNAME")
+        if user:
+            try:
+                import subprocess
+                subprocess.run(
+                    ["icacls", path, "/inheritance:r", "/grant:r", f"{user}:F"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    timeout=10, check=False,
+                )
+            except Exception:
+                pass
+    else:
+        try:
+            os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+        except OSError:
+            pass
+
+
+def write_json_atomic(path, data):
+    folder = os.path.dirname(os.path.abspath(path)) or "."
+    fd, tmp = tempfile.mkstemp(prefix=".dinv-", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2)
+        _restrict_permissions(tmp)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    _restrict_permissions(path)
+    return path
+
+
+def save_password(password, path=None):
+    return write_json_atomic(path or config_path(), hash_password(password))
+
+
+def load_record(path=None):
+    path = path or config_path()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            record = json.load(fh)
+        return record if isinstance(record, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------
+# High scores
+# --------------------------------------------------------------------------
+# Rolling 7-day window: every finished game is stored with its time; games
+# older than 7 days are dropped.  Each account's games inside the window are
+# summed, and the leaderboard shows the top 10 accounts by that weekly total.
+# Fictional rivals have a number appended (UFO1, WIN7, ...); this machine's
+# own accounts never do (UFO, WIN, TUX, CAR).
+SCORE_WINDOW = 7 * 24 * 3600.0
+BOARD_SIZE = 10
+MIN_RIVALS = 4
+
+
+def _read_score_file(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, UnicodeError):
+        return {}
+
+
+def load_games(path=None, now=None):
+    """All stored game results (list of dicts with name, score, t)."""
+    path = path or scores_path()
+    now = time.time() if now is None else now
+    data = _read_score_file(path)
+    games = data.get("games")
+    if games is None and not os.path.exists(path) and \
+            os.path.abspath(path) == os.path.abspath(scores_path()):
+        # carry over the old top-10 file once (its dates had no year: use 'now')
+        old = _read_score_file(legacy_scores_path()).get("top", [])
+        games = [dict(e, t=now) for e in old if isinstance(e, dict)]
+    out = []
+    if not isinstance(games, list):
+        games = []
+    for e in games:
+        if not isinstance(e, dict):
+            continue
+        try:
+            score = int(e["score"])
+            t = float(e.get("t", now))
+            name = e["name"]
+            if name is None or not math.isfinite(t):
+                continue
+            out.append({"name": str(name).upper(), "score": score,
+                        "t": t, "rival": bool(e.get("rival", False))})
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+    return out
+
+
+def prune_games(games, now=None):
+    now = time.time() if now is None else now
+    return [g for g in games if 0 <= now - g["t"] <= SCORE_WINDOW or g["t"] > now]
+
+
+def weekly_table(games, now=None):
+    """Top 10 accounts by summed score within the 7-day window."""
+    totals = {}
+    live = prune_games([g for g in games if not g.get("rival")], now)
+    live += [g for g in games if g.get("rival")]   # rivals leave only at their 24 h update
+    for g in live:
+        row = totals.setdefault(g["name"], {"name": g["name"], "score": 0, "t": 0.0,
+                                            "games": 0, "rival": g["rival"]})
+        row["score"] += g["score"]
+        row["games"] += 1
+        row["t"] = max(row["t"], g["t"])
+    rows = sorted(totals.values(), key=lambda r: (-r["score"], r["name"]))
+    for r in rows:
+        r["date"] = time.strftime("%b%d", time.localtime(r["t"])).upper()
+    return rows[:BOARD_SIZE]
+
+
+def load_scores(path=None):
+    return weekly_table(load_games(path))
+
+
+def _rival_names(dname):
+    return [f"{base}{n}" for base in ("UFO", dname) for n in range(1, 10)]
+
+
+def _rival_score():
+    # plausible 14-minute round scores: multiples of 50, roughly 500..6000
+    return int(50 * min(geometric(0.12) + geometric(0.12) + 6, 240))
+
+
+def refresh_rivals(games, dname, rival_updates, now=None):
+    """Keep a few fictional rivals in the 7-day window, but change their
+    tallies at most once per 24 hours: each rival gets at most one new score
+    per 24 h since its last update (stored in rival_updates in the scores
+    file).  A rival is first seeded with a few games dated within the week.
+    Counts come from geometric draws, ages from exponential draws (rejection
+    keeps ages inside the week); no other randomness.  Returns (games, updates)."""
+    now = time.time() if now is None else now
+    day = 24 * 3600.0
+    updates = dict(rival_updates or {})
+    live = [g for g in games if not g["rival"]]
+    for g in games:
+        if not g["rival"]:
+            continue
+        last = updates.get(g["name"])
+        try:
+            due = last is None or now - float(last) >= day
+        except (TypeError, ValueError):
+            due = True
+        if due and not (0 <= now - g["t"] <= SCORE_WINDOW or g["t"] > now):
+            continue                      # aged out, dropped at this update
+        live.append(g)
+    names = _rival_names(dname)
+    present = set(g["name"] for g in live if g["rival"])
+
+    def last_update(name):
+        try:
+            return float(updates.get(name))
+        except (TypeError, ValueError):
+            ts = [g["t"] for g in live if g["rival"] and g["name"] == name]
+            return max(ts) if ts else None
+
+    # existing rivals: at most one new game per 24 h
+    for name in sorted(present):
+        last = last_update(name)
+        if last is None or now - last >= day:
+            live.append({"name": name, "score": _rival_score(), "t": now, "rival": True})
+            updates[name] = now
+
+    # seed new rivals only if fewer than MIN_RIVALS remain, and at most once
+    # per 24 h (so a rival that aged out is not replaced within the same day
+    # unless none are left)
+    try:
+        seeded_at = float(updates.get("_seeded"))
+        if not math.isfinite(seeded_at):
+            seeded_at = None
+    except (TypeError, ValueError):
+        seeded_at = None
+    rivals = set(g["name"] for g in live if g["rival"])
+    may_seed = (not rivals) or seeded_at is None or now - seeded_at >= day
+    guard = 0
+    while len(rivals) < MIN_RIVALS and may_seed and guard < 50:
+        guard += 1
+        free = [n for n in names if n not in rivals]
+        if not free:
+            break
+        name = free[geometric(0.35) % len(free)] if len(free) > 1 else free[0]
+        rivals.add(name)
+        for _ in range(geometric(0.45)):          # a few games each
+            age = wait_time(2.5 * day)
+            while age > SCORE_WINDOW:
+                age = wait_time(2.5 * day)
+            live.append({"name": name, "score": _rival_score(), "t": now - age, "rival": True})
+        updates[name] = now
+        updates["_seeded"] = now
+    # forget update records of rivals that have left the window
+    updates = {k: v for k, v in updates.items() if k == "_seeded" or k in rivals}
+    return live, updates
+
+
+def _load_rival_updates(path):
+    data = _read_score_file(path)
+    ru = data.get("rival_updates", {})
+    return ru if isinstance(ru, dict) else {}
+
+
+def add_scores(entries, path=None, dname=None, now=None):
+    """Record this machine's game results, prune games older than 7 days,
+    refresh fictional rivals (at most once per 24 h each), save, and return
+    (top-10 weekly table, ranks of this machine's accounts in it)."""
+    path = path or scores_path()
+    now = time.time() if now is None else now
+    stored = load_games(path, now)
+    # this machine's games leave the window as soon as they are 7 days old;
+    # rival games are only dropped at a rival update (at most once per 24 h),
+    # so rival tallies stay the same within any 24 hours
+    games = [g for g in stored if g["rival"]] + prune_games(
+        [g for g in stored if not g["rival"]], now)
+    updates = _load_rival_updates(path)
+    mine = []
+    for name, score in entries:
+        name = str(name).upper()
+        if dname is None and name != "UFO":
+            dname = name
+        games.append({"name": name, "score": int(score), "t": now, "rival": False})
+        mine.append(name)
+    if dname is None:
+        dname = "WIN"
+    games, updates = refresh_rivals(games, dname, updates, now)
+    games.sort(key=lambda g: g["t"])
+    try:
+        folder = os.path.dirname(os.path.abspath(path))
+        os.makedirs(folder, exist_ok=True)
+        write_json_atomic(path, {"games": games, "rival_updates": updates})
+    except OSError:
+        pass
+    table = weekly_table(games, now)
+    ranks = [i for i, r in enumerate(table) if r["name"] in mine]
+    return table, ranks
+
+
+# --------------------------------------------------------------------------
+# Asteroids-style vector font (4 x 6 grid, slashed zero)
+# --------------------------------------------------------------------------
+_S = [[(4, 0), (0, 0), (0, 3), (4, 3), (4, 6), (0, 6)]]
+VFONT = {
+    "A": [[(0, 6), (0, 2), (2, 0), (4, 2), (4, 6)], [(0, 4), (4, 4)]],
+    "B": [[(0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)],
+          [(3, 3), (4, 4), (4, 5), (3, 6), (0, 6)]],
+    "C": [[(4, 0), (0, 0), (0, 6), (4, 6)]],
+    "D": [[(0, 0), (2, 0), (4, 2), (4, 4), (2, 6), (0, 6), (0, 0)]],
+    "E": [[(4, 0), (0, 0), (0, 6), (4, 6)], [(0, 3), (3, 3)]],
+    "F": [[(4, 0), (0, 0), (0, 6)], [(0, 3), (3, 3)]],
+    "G": [[(4, 1), (4, 0), (0, 0), (0, 6), (4, 6), (4, 3), (2, 3)]],
+    "H": [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]],
+    "I": [[(0, 0), (4, 0)], [(2, 0), (2, 6)], [(0, 6), (4, 6)]],
+    "J": [[(4, 0), (4, 6), (2, 6), (0, 4)]],
+    "K": [[(0, 0), (0, 6)], [(4, 0), (0, 3), (4, 6)]],
+    "L": [[(0, 0), (0, 6), (4, 6)]],
+    "M": [[(0, 6), (0, 0), (2, 2), (4, 0), (4, 6)]],
+    "N": [[(0, 6), (0, 0), (4, 6), (4, 0)]],
+    "O": [[(0, 0), (4, 0), (4, 6), (0, 6), (0, 0)]],
+    "P": [[(0, 6), (0, 0), (4, 0), (4, 3), (0, 3)]],
+    "Q": [[(0, 0), (4, 0), (4, 4), (2, 6), (0, 6), (0, 0)], [(2, 4), (4, 6)]],
+    "R": [[(0, 6), (0, 0), (4, 0), (4, 3), (0, 3), (4, 6)]],
+    "S": _S,
+    "T": [[(0, 0), (4, 0)], [(2, 0), (2, 6)]],
+    "U": [[(0, 0), (0, 6), (4, 6), (4, 0)]],
+    "V": [[(0, 0), (2, 6), (4, 0)]],
+    "W": [[(0, 0), (0, 6), (2, 4), (4, 6), (4, 0)]],
+    "X": [[(0, 0), (4, 6)], [(4, 0), (0, 6)]],
+    "Y": [[(0, 0), (2, 2), (4, 0)], [(2, 2), (2, 6)]],
+    "Z": [[(0, 0), (4, 0), (0, 6), (4, 6)]],
+    "0": [[(0, 0), (4, 0), (4, 6), (0, 6), (0, 0)], [(4, 0), (0, 6)]],
+    "1": [[(2, 0), (2, 6)]],
+    "2": [[(0, 0), (4, 0), (4, 3), (0, 3), (0, 6), (4, 6)]],
+    "3": [[(0, 0), (4, 0), (4, 6), (0, 6)], [(0, 3), (4, 3)]],
+    "4": [[(0, 0), (0, 3), (4, 3)], [(4, 0), (4, 6)]],
+    "5": _S,
+    "6": [[(0, 0), (0, 6), (4, 6), (4, 3), (0, 3)]],
+    "7": [[(0, 0), (4, 0), (4, 6)]],
+    "8": [[(0, 0), (4, 0), (4, 6), (0, 6), (0, 0)], [(0, 3), (4, 3)]],
+    "9": [[(4, 3), (0, 3), (0, 0), (4, 0), (4, 6)]],
+    "-": [[(1, 3), (3, 3)]],
+    ":": [[(2, 1), (2, 2)], [(2, 4), (2, 5)]],
+    ".": [[(2, 5), (2, 6)]],
+    "!": [[(2, 0), (2, 4)], [(2, 5), (2, 6)]],
+    "?": [[(0, 1), (0, 0), (4, 0), (4, 3), (2, 3), (2, 4)], [(2, 5), (2, 6)]],
+    "/": [[(0, 6), (4, 0)]],
+    "'": [[(2, 0), (2, 2)]],
+    ">": [[(0, 0), (4, 3), (0, 6)]],
+    " ": [],
+}
+
+
+def vtext_width(text, size):
+    u = size / 6.0
+    return max(0.0, len(text) * 6 * u - 2 * u)
+
+
+def vtext(canvas, text, x, y, size, anchor="c", fill=None, width=2, tags=("hud",)):
+    if fill is None:
+        fill = DRAW_COLOR
+    """Draw text with line segments; returns the list of canvas items.
+    anchor: 'c' centred on x, 'w' starts at x, 'e' ends at x; y is the top."""
+    u = size / 6.0
+    text = text.upper()
+    w = vtext_width(text, size)
+    x0 = x - w / 2 if anchor == "c" else (x - w if anchor == "e" else x)
+    items = []
+    for i, ch in enumerate(text):
+        cx = x0 + i * 6 * u
+        for stroke in VFONT.get(ch, []):
+            pts = []
+            for px, py in stroke:
+                pts.extend((cx + px * u, y + py * u))
+            if len(pts) == 4 and pts[0] == pts[2] and pts[1] == pts[3]:
+                pts[3] += 0.8
+            items.append(canvas.create_line(*pts, fill=fill, width=width,
+                                            capstyle="round", joinstyle="round", tags=tags))
+    return items
+
+
+# --------------------------------------------------------------------------
+# Command line
+# --------------------------------------------------------------------------
+def opacity_value(text):
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("opacity must be a number")
+    if not (0.0 <= value <= 1.0):
+        raise argparse.ArgumentTypeError("opacity must be between 0.0 and 1.0")
+    return value
+
+
+def positive_float(text):
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a number")
+    if value <= 0:
+        raise argparse.ArgumentTypeError("must be greater than 0")
+    return value
+
+
+def size_value(text):
+    try:
+        w, h = text.lower().split("x")
+        w, h = int(w), int(h)
+        if w < 320 or h < 240:
+            raise ValueError
+        return w, h
+    except ValueError:
+        raise argparse.ArgumentTypeError("size must look like 1280x720 (at least 320x240)")
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="desktop_invaders_screensaver.py",
+        description=("Asteroids-style screensaver that locks the screen: alien saucers "
+                     "attack game copies of your desktop icons over your real, "
+                     "unchanged desktop. Any input shows GAME OVER and the password box."),
+        epilog=f"Password file: {config_path()}   Scores: {scores_path()}",
+    )
+    parser.add_argument("--set-password", action="store_true",
+                        help="set or change the unlock password, then exit "
+                             "(shared with transparent_screen_lock.py)")
+    parser.add_argument("--round-minutes", type=positive_float, default=14.0,
+                        help="minutes of play per round (default 14)")
+    parser.add_argument("--gameover-seconds", type=positive_float, default=60.0,
+                        help="seconds 'GAME TIME OVER' and the leaderboard show "
+                             "between rounds (default 60; 14 + 1 = a 15 minute cycle)")
+    parser.add_argument("--demo", action="store_true",
+                        help="windowed test mode: no lock, no grab, no keyboard hook")
+    parser.add_argument("--demo-size", type=size_value, default=(1280, 720),
+                        help="demo window size, default 1280x720")
+    parser.add_argument("--platform", choices=("windows", "linux", "other", "amiga"), default=None,
+                        help="force the theme (default: windows or linux for those systems, "
+                             "'other' with carousel-horse pilots for macOS, Solaris, BSD...)")
+    parser.add_argument("--opacity", type=opacity_value, default=0.08,
+                        help="Windows: opacity of the input-catching tint under the "
+                             "game, default 0.08")
+    parser.add_argument("--fallback-alpha", type=opacity_value, default=0.6,
+                        help="Linux: window opacity when no desktop snapshot could "
+                             "be taken, default 0.6")
+    parser.add_argument("--box-opacity", type=opacity_value, default=0.92,
+                        help="opacity of the password box, default 0.92")
+    parser.add_argument("--prompt-timeout", type=positive_float, default=30.0,
+                        help="seconds without typing before the password box hides "
+                             "and the game resumes, default 30")
+    parser.add_argument("--move-threshold", type=int, default=12,
+                        help="pixels the mouse must move to count as input, default 12")
+    parser.add_argument("--fps", type=int, default=30, help="frames per second, default 30")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--windows-lock", action="store_true",
+                      help="Windows mode (default on Windows): on input show GAME OVER, "
+                           "then close the game and lock Windows, so you unlock with your "
+                           "normal Windows account password")
+    mode.add_argument("--custom-password", action="store_true",
+                      help="use the built-in password box (~/.transparent_screen_lock.json) "
+                           "instead of the Windows lock; default on Linux")
+    parser.add_argument("--pin", metavar="PASSWORD", default=None,
+                        help="use this password for this run only (testing)")
+    parser.add_argument("--no-hook", action="store_true",
+                        help="Windows: do not block the Windows keys / Alt+Tab")
+    parser.add_argument("--no-grab", action="store_true",
+                        help="do not take a global input grab")
+    parser.add_argument("--no-snapshot", action="store_true",
+                        help="Linux: skip the desktop snapshot backdrop")
+    parser.add_argument("--seed", type=int, default=None, help="random seed (testing)")
+    parser.add_argument("--log", action="store_true",
+                        help="print state changes and stats to stderr (testing)")
+    parser.add_argument("--background", choices=("desktop", "black"), default="desktop",
+                        help="Windows: 'desktop' (default) plays over a screenshot of your "
+                             "desktop with the icon spots covered by wallpaper; 'black' "
+                             "plays on plain black space (real icon sprites either way)")
+    parser.add_argument("--dump-icons", action="store_true",
+                        help="Windows: print the real desktop icons with positions and "
+                             "sizes (read-only), then exit")
+    parser.add_argument("--self-test", action="store_true",
+                        help="run built-in checks, then exit (no window)")
+    return parser
+
+
+# --------------------------------------------------------------------------
+# Windows helpers (ctypes) - read-only queries plus the keyboard hook.
+# Nothing here moves, hides or changes any real window or icon.
+# --------------------------------------------------------------------------
+class WindowsAPI:
+    SM_CXSCREEN, SM_CYSCREEN = 0, 1
+    SM_CXICONSPACING, SM_CYICONSPACING = 38, 39
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN = 76, 77
+    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 78, 79
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+        self.ctypes = ctypes
+        self.wintypes = wintypes
+        self.user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._make_dpi_aware()
+        self._setup_hook_types()
+        self.hook = None
+        self._hook_proc = None
+
+    def _make_dpi_aware(self):
+        try:
+            self.user32.SetProcessDpiAwarenessContext(self.ctypes.c_void_p(-4))
+            return
+        except Exception:
+            pass
+        try:
+            self.ctypes.WinDLL("shcore").SetProcessDpiAwareness(2)
+            return
+        except Exception:
+            pass
+        try:
+            self.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+    def metric(self, n):
+        return self.user32.GetSystemMetrics(n)
+
+    def virtual_screen(self):
+        x, y = self.metric(self.SM_XVIRTUALSCREEN), self.metric(self.SM_YVIRTUALSCREEN)
+        w, h = self.metric(self.SM_CXVIRTUALSCREEN), self.metric(self.SM_CYVIRTUALSCREEN)
+        if w <= 0 or h <= 0:
+            return None
+        return x, y, w, h
+
+    def primary_size(self):
+        return self.metric(self.SM_CXSCREEN), self.metric(self.SM_CYSCREEN)
+
+    def work_area(self):
+        rect = self.wintypes.RECT()
+        try:
+            if self.user32.SystemParametersInfoW(0x0030, 0, self.ctypes.byref(rect), 0):
+                return rect.left, rect.top, rect.right, rect.bottom
+        except Exception:
+            pass
+        w, h = self.primary_size()
+        return 0, 0, w, h - 40
+
+    def icon_spacing(self):
+        sx, sy = self.metric(self.SM_CXICONSPACING), self.metric(self.SM_CYICONSPACING)
+        return (sx if sx > 20 else 75), (sy if sy > 20 else 75)
+
+    def desktop_folders(self):
+        """Real paths of the user's and the public desktop (follows OneDrive
+        redirection).  Read only."""
+        folders = []
+        try:
+            shell32 = self.ctypes.WinDLL("shell32")
+            for csidl in (0x0010, 0x0019):  # DESKTOPDIRECTORY, COMMON_DESKTOPDIRECTORY
+                buf = self.ctypes.create_unicode_buffer(520)
+                if shell32.SHGetFolderPathW(None, csidl, None, 0, buf) == 0 and buf.value:
+                    folders.append(buf.value)
+        except Exception:
+            pass
+        return folders
+
+    # ---- low-level keyboard hook (same as transparent_screen_lock.py) --
+    def _setup_hook_types(self):
+        ctypes = self.ctypes
+        wintypes = self.wintypes
+        ULONG_PTR = ctypes.c_size_t
+
+        class KBDLLHOOKSTRUCT(ctypes.Structure):
+            _fields_ = [
+                ("vkCode", wintypes.DWORD),
+                ("scanCode", wintypes.DWORD),
+                ("flags", wintypes.DWORD),
+                ("time", wintypes.DWORD),
+                ("dwExtraInfo", ULONG_PTR),
+            ]
+
+        self.KBDLLHOOKSTRUCT = KBDLLHOOKSTRUCT
+        self.HOOKPROC = ctypes.WINFUNCTYPE(
+            ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+        u = self.user32
+        u.SetWindowsHookExW.argtypes = [ctypes.c_int, self.HOOKPROC,
+                                        wintypes.HINSTANCE, wintypes.DWORD]
+        u.SetWindowsHookExW.restype = wintypes.HHOOK
+        u.UnhookWindowsHookEx.argtypes = [wintypes.HHOOK]
+        u.UnhookWindowsHookEx.restype = wintypes.BOOL
+        u.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int,
+                                     wintypes.WPARAM, wintypes.LPARAM]
+        u.CallNextHookEx.restype = ctypes.c_ssize_t
+        u.GetAsyncKeyState.argtypes = [ctypes.c_int]
+        u.GetAsyncKeyState.restype = ctypes.c_short
+        self.kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+        self.kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+
+    def install_keyboard_hook(self):
+        """Block Win keys, Alt+Tab, Alt+Esc, Ctrl+Esc. Returns True on success."""
+        if self.hook:
+            return True
+        ctypes = self.ctypes
+        WH_KEYBOARD_LL = 13
+        WM_KEYDOWN, WM_KEYUP = 0x0100, 0x0101
+        WM_SYSKEYDOWN, WM_SYSKEYUP = 0x0104, 0x0105
+        VK_TAB, VK_ESCAPE = 0x09, 0x1B
+        VK_LWIN, VK_RWIN = 0x5B, 0x5C
+        VK_CONTROL = 0x11
+        LLKHF_ALTDOWN = 0x20
+
+        def callback(nCode, wParam, lParam):
+            try:
+                if nCode == 0:
+                    kb = ctypes.cast(lParam, ctypes.POINTER(self.KBDLLHOOKSTRUCT)).contents
+                    vk = kb.vkCode
+                    if vk in (VK_LWIN, VK_RWIN) and wParam in (
+                            WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP):
+                        return 1
+                if nCode == 0 and wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
+                    kb = ctypes.cast(lParam, ctypes.POINTER(self.KBDLLHOOKSTRUCT)).contents
+                    vk = kb.vkCode
+                    if vk == VK_TAB and ((kb.flags & LLKHF_ALTDOWN) or wParam == WM_SYSKEYDOWN):
+                        return 1
+                    if vk == VK_ESCAPE:
+                        if (kb.flags & LLKHF_ALTDOWN) or wParam == WM_SYSKEYDOWN:
+                            return 1
+                        if self.user32.GetAsyncKeyState(VK_CONTROL) & 0x8000:
+                            return 1
+            except Exception:
+                pass
+            return self.user32.CallNextHookEx(None, nCode, wParam, lParam)
+
+        try:
+            self._hook_proc = self.HOOKPROC(callback)
+            handle = self.user32.SetWindowsHookExW(
+                WH_KEYBOARD_LL, self._hook_proc, self.kernel32.GetModuleHandleW(None), 0)
+            if not handle:
+                self._hook_proc = None
+                return False
+            self.hook = handle
+            return True
+        except Exception:
+            self._hook_proc = None
+            self.hook = None
+            return False
+
+    def remove_keyboard_hook(self):
+        if self.hook:
+            try:
+                self.user32.UnhookWindowsHookEx(self.hook)
+            except Exception:
+                pass
+            self.hook = None
+        self._hook_proc = None
+
+    def hide_from_taskbar_style(self, hwnd):
+        # Only touches OUR OWN overlay windows (keeps them out of Alt+Tab).
+        try:
+            GWL_EXSTYLE = -20
+            WS_EX_TOOLWINDOW = 0x00000080
+            get_long = getattr(self.user32, "GetWindowLongPtrW", self.user32.GetWindowLongW)
+            set_long = getattr(self.user32, "SetWindowLongPtrW", self.user32.SetWindowLongW)
+            style = get_long(hwnd, GWL_EXSTYLE)
+            set_long(hwnd, GWL_EXSTYLE, style | WS_EX_TOOLWINDOW)
+        except Exception:
+            pass
+
+
+# --------------------------------------------------------------------------
+# Desktop icons (read only: folder listings, never touching the real icons)
+# --------------------------------------------------------------------------
+HIDDEN_NAMES = {"desktop.ini", "thumbs.db", ".ds_store"}
+APP_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".appimage", ".sh", ".py", ".jar"}
+LINK_EXT = {".lnk", ".url", ".desktop", ".website"}
+
+
+def linux_desktop_dir(home=None):
+    home = home or os.path.expanduser("~")
+    try:
+        with open(os.path.join(home, ".config", "user-dirs.dirs"), encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith("XDG_DESKTOP_DIR="):
+                    value = line.split("=", 1)[1].strip().strip('"')
+                    return value.replace("$HOME", home)
+    except OSError:
+        pass
+    return os.path.join(home, "Desktop")
+
+
+def _desktop_entry_name(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith("Name="):
+                    return line[5:].strip()
+    except OSError:
+        pass
+    return None
+
+
+def list_desktop_items(folders, theme):
+    """Return [(label, kind)] for the files on the given desktops, sorted by name."""
+    seen = set()
+    items = []
+    for folder in folders:
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            low = name.lower()
+            if low in HIDDEN_NAMES or name.startswith(".") or name.startswith("~$"):
+                continue
+            path = os.path.join(folder, name)
+            base, ext = os.path.splitext(name)
+            ext = ext.lower()
+            if os.path.isdir(path):
+                kind, label = "folder", name
+            elif ext in LINK_EXT:
+                kind = "link"
+                label = (_desktop_entry_name(path) if ext == ".desktop" else None) or base
+            elif ext in APP_EXT:
+                kind, label = "app", (base if theme == "windows" else name)
+            else:
+                kind, label = "doc", (base if theme == "windows" else name)
+            key = label.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append((label, kind))
+    items.sort(key=lambda it: it[0].casefold())
+    if theme == "windows":
+        items.insert(0, ("Recycle Bin", "bin"))
+    return items
+
+
+FALLBACK_ICONS = {
+    "windows": [("Recycle Bin", "bin"), ("This PC", "pc"), ("Documents", "folder"),
+                ("Microsoft Edge", "link"), ("Notes.txt", "doc"), ("Photos", "folder"),
+                ("Calculator", "app"), ("Spotify Web", "link")],
+    "linux": [("Home", "folder"), ("Trash", "bin"), ("Terminal", "app"),
+              ("notes.txt", "doc"), ("Pictures", "folder"), ("Firefox", "link")],
+    "other": [("Macintosh HD", "pc"), ("Documents", "folder"), ("Downloads", "folder"),
+              ("Notes.txt", "doc"), ("Pictures", "folder"), ("Safari", "app")],
+}
+
+
+def grid_positions(n, origin_x, origin_y, cell_w, cell_h, rows, cols_max=None):
+    """Column-major grid like the Windows/Ubuntu desktop (top-left first).
+    Returns centre points of the icon glyph for n items."""
+    rows = max(1, rows)
+    out = []
+    for i in range(n):
+        col, row = divmod(i, rows)
+        if cols_max is not None and col >= cols_max:
+            break
+        out.append((origin_x + col * cell_w + cell_w / 2.0,
+                    origin_y + row * cell_h + cell_h * 0.38))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Linux desktop snapshot (pure ctypes Xlib -> PPM bytes; nothing is saved)
+# --------------------------------------------------------------------------
+def x11_snapshot(x, y, w, h):
+    import ctypes
+    import ctypes.util
+    c = ctypes
+    lib = ctypes.util.find_library("X11") or "libX11.so.6"
+    try:
+        xl = c.CDLL(lib)
+    except OSError:
+        return None
+
+    class XImage(c.Structure):
+        _fields_ = [("width", c.c_int), ("height", c.c_int), ("xoffset", c.c_int),
+                    ("format", c.c_int), ("data", c.c_void_p), ("byte_order", c.c_int),
+                    ("bitmap_unit", c.c_int), ("bitmap_bit_order", c.c_int),
+                    ("bitmap_pad", c.c_int), ("depth", c.c_int),
+                    ("bytes_per_line", c.c_int), ("bits_per_pixel", c.c_int),
+                    ("red_mask", c.c_ulong), ("green_mask", c.c_ulong),
+                    ("blue_mask", c.c_ulong)]
+
+    xl.XOpenDisplay.restype = c.c_void_p
+    xl.XOpenDisplay.argtypes = [c.c_char_p]
+    xl.XDefaultRootWindow.restype = c.c_ulong
+    xl.XDefaultRootWindow.argtypes = [c.c_void_p]
+    xl.XGetImage.restype = c.POINTER(XImage)
+    xl.XGetImage.argtypes = [c.c_void_p, c.c_ulong, c.c_int, c.c_int, c.c_uint,
+                             c.c_uint, c.c_ulong, c.c_int]
+    # A failed XGetImage must return NULL, not abort the process (Xlib's
+    # default error handler calls exit()).
+    handler_t = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_void_p)
+    xl.XSetErrorHandler.argtypes = [handler_t]
+    xl.XSetErrorHandler.restype = handler_t
+    ignore = handler_t(lambda dpy_, err_: 0)
+    previous = xl.XSetErrorHandler(ignore)
+    xl.XFree.argtypes = [c.c_void_p]
+    xl.XCloseDisplay.argtypes = [c.c_void_p]
+    dpy = xl.XOpenDisplay(None)
+    if not dpy:
+        xl.XSetErrorHandler(previous)
+        return None
+    try:
+        root = xl.XDefaultRootWindow(dpy)
+        img = xl.XGetImage(dpy, root, x, y, w, h, c.c_ulong(-1).value, 2)
+        if not img:
+            return None
+        im = img.contents
+        try:
+            if im.bits_per_pixel != 32 or im.red_mask != 0xFF0000:
+                return None
+            bpl = im.bytes_per_line
+            raw = c.string_at(im.data, bpl * h)
+        finally:
+            xl.XFree(im.data)
+            xl.XFree(img)
+    finally:
+        xl.XCloseDisplay(dpy)
+        xl.XSetErrorHandler(previous)
+    if bpl != w * 4:
+        raw = b"".join(raw[r * bpl: r * bpl + w * 4] for r in range(h))
+    rgb = bytearray(w * h * 3)
+    rgb[0::3] = raw[2::4]
+    rgb[1::3] = raw[1::4]
+    rgb[2::3] = raw[0::4]
+    del raw
+    if not any(rgb[::4093]):
+        return None          # all black: Wayland/XWayland gives no real pixels
+    return b"P6 %d %d 255\n" % (w, h) + bytes(rgb)
+
+
+def external_snapshot():
+    """Wayland fallback: gnome-screenshot to a temp PNG; returns its path."""
+    import shutil
+    import subprocess
+    tool = shutil.which("gnome-screenshot")
+    if not tool:
+        return None
+    fd, path = tempfile.mkstemp(prefix="dinv-", suffix=".png")
+    os.close(fd)
+    try:
+        subprocess.run([tool, "-f", path], timeout=8, check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.getsize(path) > 0:
+            return path
+    except Exception:
+        pass
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    return None
+
+
+# --------------------------------------------------------------------------
+# Sprites (white outline line-art; points are relative to the centre)
+# --------------------------------------------------------------------------
+def _poly(canvas, pts, x, y, fill=None, width=2, tags=(), close=False):
+    if fill is None:
+        fill = DRAW_COLOR
+    flat = []
+    for px, py in pts:
+        flat.extend((x + px, y + py))
+    if close:
+        flat.extend((x + pts[0][0], y + pts[0][1]))
+    return canvas.create_line(*flat, fill=fill, width=width, joinstyle="round",
+                              capstyle="round", tags=tags)
+
+
+ICON_SHAPES = {
+    "doc": [[(-10, -14), (5, -14), (10, -9), (10, 14), (-10, 14), (-10, -14)],
+            [(5, -14), (5, -9), (10, -9)], [(-6, -3), (6, -3)], [(-6, 2), (6, 2)],
+            [(-6, 7), (3, 7)]],
+    "folder": [[(-14, -10), (-5, -10), (-2, -6), (14, -6), (14, 12), (-14, 12), (-14, -10)],
+               [(-14, -2), (14, -2)]],
+    "app": [[(-13, -11), (13, -11), (13, 11), (-13, 11), (-13, -11)], [(-13, -6), (13, -6)],
+            [(8, -9), (10, -9)]],
+    "link": [[(-10, -14), (5, -14), (10, -9), (10, 14), (-10, 14), (-10, -14)],
+             [(-8, 12), (-8, 4), (0, 4)], [(-8, 12), (2, 2)]],
+    "bin": [[(-11, -8), (-8, 14), (8, 14), (11, -8)], [(-13, -9), (13, -9)],
+            [(-4, -9), (-3, -13), (3, -13), (4, -9)], [(-4, -4), (-3, 10)], [(4, -4), (3, 10)]],
+    "pc": [[(-14, -11), (14, -11), (14, 7), (-14, 7), (-14, -11)], [(0, 7), (0, 11)],
+           [(-7, 12), (7, 12)]],
+}
+
+# Airplane-shaped alien ship, nose to the right (mirrored when flying left)
+PLANE_SHAPE = [
+    [(16, 0), (6, -3), (-8, -3), (-12, -1), (-12, 1), (-8, 3), (6, 3), (16, 0)],
+    [(4, -2), (-4, -13), (-9, -13), (-4, -2)],
+    [(4, 2), (-4, 13), (-9, 13), (-4, 2)],
+    [(-8, -2), (-13, -7), (-15, -7), (-12, -2)],
+    [(-8, 2), (-13, 7), (-15, 7), (-12, 2)],
+]
+
+SAUCER_SHAPE = [
+    [(-20, 0), (-8, -6), (8, -6), (20, 0), (8, 6), (-8, 6), (-20, 0)],
+    [(-20, 0), (20, 0)],
+    [(-8, -6), (-4, -12), (4, -12), (8, -6)],
+]
+
+ANTHROPIC_SHAPE = [
+    # rounded tile
+    [(-17, -13), (-13, -17), (13, -17), (17, -13), (17, 13), (13, 17), (-13, 17),
+     (-17, 13), (-17, -13)],
+    # the "A"
+    [(-12, 10), (-5, -10), (-1, -10), (6, 10), (2, 10), (0, 4), (-6, 4), (-8, 10), (-12, 10)],
+    [(-5, 0), (-3, -6), (-1, 0), (-5, 0)],
+    # the slash
+    [(2, -10), (6, -10), (13, 10), (9, 10), (2, -10)],
+]
+
+PENGUIN_SHAPE = [
+    [(-4, -7), (4, -7), (6, -2), (6, 5), (3, 8), (-3, 8), (-6, 5), (-6, -2), (-4, -7)],
+    [(-3, -1), (3, -1), (3, 6), (-3, 6), (-3, -1)],
+    [(-1, -4), (1, -4), (0, -2), (-1, -4)],
+    [(-4, 8), (-6, 10)], [(4, 8), (6, 10)],
+]
+
+CAROUSEL_HORSE_SHAPE = [
+    # outline carousel horse facing right, with its pole
+    [(0, -16), (0, 12)],
+    [(-9, 2), (-6, -3), (1, -4), (5, -3), (6, -7), (8, -11), (11, -10),
+     (10, -7), (9, -4), (8, 0), (7, 3), (-9, 2)],
+    [(11, -10), (12, -9)],
+    [(7, -12), (8, -11)],
+    [(-9, 1), (-13, -2), (-12, 3)],
+    [(-6, 3), (-8, 8), (-10, 10)],
+    [(5, 3), (7, 7), (5, 10)],
+    [(-2, -4), (3, -4), (2, -1), (-2, -1), (-2, -4)],
+]
+
+GNOME_SHAPE = [
+    [(-5, -3), (0, -15), (5, -3), (-5, -3)],
+    [(-4, -3), (4, -3), (4, 1), (-4, 1), (-4, -3)],
+    [(-4, 1), (0, 9), (4, 1)],
+    [(5, -1), (9, -5)],   # little blaster
+]
+
+WINDOWS_LOGO = [
+    [(-14, -14), (-1, -14), (-1, -1), (-14, -1), (-14, -14)],
+    [(1, -14), (14, -14), (14, -1), (1, -1), (1, -14)],
+    [(-14, 1), (-1, 1), (-1, 14), (-14, 14), (-14, 1)],
+    [(1, 1), (14, 1), (14, 14), (1, 14), (1, 1)],
+]
+
+MATERIALS = {
+    # name: (outline colour, base hits, crumble speed, label)
+    "earth": ("#8b5a2b", 4, 1.0, "BROWN EARTH"),
+    "red_clay": ("#c1440e", 3, 1.0, "RED CLAY"),
+    "gray_clay": ("#9c9c9c", 3, 1.0, "GRAY CLAY"),
+    "yellow_sand": ("#e8c96a", 1, 1.8, "YELLOW SAND"),
+    "white_sand": ("#f3ecd6", 1, 3.0, "WHITE SAND"),
+}
+# Cindy, Dec 16: every brick is one of the five colours; independently each
+# brick is solid or dashed/open with probability 1/2 (one Bernoulli trial).
+SAFE_ORDER = ["earth", "red_clay", "gray_clay", "yellow_sand", "white_sand"]
+TRAP_ORDER = ["earth", "yellow_sand", "white_sand", "red_clay", "gray_clay"]
+SAND = {"yellow_sand", "white_sand"}
+PILOT_COLORS = {"red": "#ff3030", "yellow": "#ffd800", "green": "#30ff50"}
+
+
+
+
+# --------------------------------------------------------------------------
+# Windows: the REAL desktop icons (read-only) and a pre-start screenshot
+# --------------------------------------------------------------------------
+# Same COM route as SortDesktopIconsByName.ps1: Shell.Application ->
+# FindWindowSW(SWC_DESKTOP) -> IServiceProvider -> IShellBrowser ->
+# IFolderView.  Only positions, names and spacing are read; nothing is moved.
+DESKTOP_ICONS_PS = r"""
+$ErrorActionPreference = 'Stop'
+$src = @"
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class DesktopIconDump {
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHGetNameFromIDList(IntPtr pidl, uint sigdn, out IntPtr name);
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("shell32.dll")] static extern int SHCreateItemFromIDList(IntPtr pidl, ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object ppv);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+  [DllImport("gdi32.dll")] static extern int GetObject(IntPtr h, int c, ref BITMAP b);
+  [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr hdc, IntPtr hbm, uint s, uint c, byte[] bits, ref BITMAPINFO bi, uint usage);
+  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+  [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE size, int flags, out IntPtr phbm); }
+  [StructLayout(LayoutKind.Sequential)] struct BITMAP { public int type, w, h, stride; public ushort planes, bpp; public IntPtr bits; }
+  [StructLayout(LayoutKind.Sequential)] struct BITMAPINFOHEADER { public int biSize, biWidth, biHeight; public short biPlanes, biBitCount; public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant; }
+  [StructLayout(LayoutKind.Sequential)] struct BITMAPINFO { public BITMAPINFOHEADER h; public int c; }
+  [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx; public int cy; }
+  public static int IconSize = 48;
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern uint ExtractIconExW(string file, int index, IntPtr[] large, IntPtr[] small, uint n);
+  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr h, out ICONINFO ii);
+  [StructLayout(LayoutKind.Sequential)] struct ICONINFO { public bool fIcon; public int xHot, yHot; public IntPtr hbmMask; public IntPtr hbmColor; }
+
+  // Cindy, Dec 16 11:06: advertised (MSI) shortcuts can make Windows Installer
+  // start a repair/install when the shell resolves them for an image. Detect
+  // them by reading the .lnk bytes only (HasDarwinID 0x1000, or an icon kept in
+  // the Windows Installer cache) and never ask the shell for their image.
+  static bool IsAdvertisedOrInstallerLink(string path, out string iconFile, out int iconIndex) {
+    iconFile = ""; iconIndex = 0;
+    try {
+      if (string.IsNullOrEmpty(path) || !path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(path)) return false;
+      byte[] d = System.IO.File.ReadAllBytes(path);
+      if (d.Length < 0x4C) return false;
+      uint flags = BitConverter.ToUInt32(d, 0x14);
+      int pos = 0x4C;
+      if ((flags & 0x01) != 0) pos += 2 + BitConverter.ToUInt16(d, pos);
+      if ((flags & 0x02) != 0) pos += BitConverter.ToInt32(d, pos);
+      bool uni = (flags & 0x80) != 0;
+      foreach (uint bit in new uint[] { 0x04, 0x08, 0x10, 0x20 }) {
+        if ((flags & bit) != 0) { int n = BitConverter.ToUInt16(d, pos); pos += 2 + (uni ? n * 2 : n); }
+      }
+      if ((flags & 0x40) != 0) {
+        int n = BitConverter.ToUInt16(d, pos); pos += 2;
+        iconFile = uni ? Encoding.Unicode.GetString(d, pos, n * 2) : Encoding.Default.GetString(d, pos, n);
+        pos += uni ? n * 2 : n;
+      }
+      iconIndex = BitConverter.ToInt32(d, 0x38);
+      bool darwin = (flags & 0x1000) != 0;
+      bool installerIcon = iconFile.IndexOf(@"\Installer\", StringComparison.OrdinalIgnoreCase) >= 0;
+      // extra data: check for a Darwin descriptor block signature 0xA0000006
+      bool darwinBlock = false;
+      for (int i = pos; i + 8 <= d.Length; i++) {
+        if (BitConverter.ToUInt32(d, i + 4) == 0xA0000006) { darwinBlock = true; break; }
+      }
+      return darwin || darwinBlock || installerIcon;
+    } catch (Exception) { return true; }   // unreadable .lnk: stay safe, don't ask the shell
+  }
+
+  static string IconFromFile(string file, int index) {
+    IntPtr[] large = new IntPtr[1];
+    try {
+      if (string.IsNullOrEmpty(file)) return "";
+      file = Environment.ExpandEnvironmentVariables(file);
+      if (ExtractIconExW(file, index, large, null, 1) == 0 || large[0] == IntPtr.Zero) return "";
+      ICONINFO ii;
+      if (!GetIconInfo(large[0], out ii)) return "";
+      IntPtr hbm = ii.hbmColor != IntPtr.Zero ? ii.hbmColor : ii.hbmMask;
+      BITMAP bm = new BITMAP(); GetObject(hbm, Marshal.SizeOf(typeof(BITMAP)), ref bm);
+      int h = bm.h; if (ii.hbmColor == IntPtr.Zero) h = h / 2;
+      BITMAPINFO bi = new BITMAPINFO();
+      bi.h.biSize = Marshal.SizeOf(typeof(BITMAPINFOHEADER));
+      bi.h.biWidth = bm.w; bi.h.biHeight = -h; bi.h.biPlanes = 1; bi.h.biBitCount = 32;
+      byte[] bits = new byte[bm.w * h * 4];
+      IntPtr dc = GetDC(IntPtr.Zero);
+      GetDIBits(dc, hbm, 0, (uint)h, bits, ref bi, 0);
+      ReleaseDC(IntPtr.Zero, dc);
+      if (ii.hbmColor != IntPtr.Zero) DeleteObject(ii.hbmColor);
+      if (ii.hbmMask != IntPtr.Zero) DeleteObject(ii.hbmMask);
+      bool anyAlpha = false;
+      for (int i = 3; i < bits.Length; i += 4) { if (bits[i] != 0) { anyAlpha = true; break; } }
+      if (!anyAlpha) for (int i = 3; i < bits.Length; i += 4) bits[i] = 255;
+      return bm.w + "," + h + "," + Convert.ToBase64String(bits);
+    } catch (Exception) { return ""; }
+    finally { if (large[0] != IntPtr.Zero) DestroyIcon(large[0]); }
+  }
+
+  // Real icon image with alpha from the shell (IShellItemImageFactory), as "w,h,base64(BGRA)".
+  static string IconImage(IntPtr pidl) { return IconImage(pidl, 0x0); }
+  static string IconImage(IntPtr pidl, int flags) {
+    try {
+      string pth = ""; IntPtr pp;
+      if (SHGetNameFromIDList(pidl, 0x80028000, out pp) == 0 && pp != IntPtr.Zero) { pth = Marshal.PtrToStringUni(pp); Marshal.FreeCoTaskMem(pp); }
+      string icf; int ici;
+      if (IsAdvertisedOrInstallerLink(pth, out icf, out ici)) {
+        return IconFromFile(icf, ici);   // never resolved through the shell
+      }
+      Guid fiid = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+      object o;
+      if (SHCreateItemFromIDList(pidl, ref fiid, out o) != 0 || o == null) return "";
+      var f = (IShellItemImageFactory)o;
+      SIZE sz; sz.cx = IconSize; sz.cy = IconSize;
+      IntPtr hbm;
+      // flags 0: allow the thumbnail / folder-content preview Explorer shows;
+      // flags 0x4 (SIIGBF_ICONONLY): the plain icon, for comparison
+      if (f.GetImage(sz, flags, out hbm) != 0 || hbm == IntPtr.Zero) {
+        if (flags == 0x4 || f.GetImage(sz, 0x4, out hbm) != 0 || hbm == IntPtr.Zero) return "";
+      }
+      BITMAP bm = new BITMAP(); GetObject(hbm, Marshal.SizeOf(typeof(BITMAP)), ref bm);
+      BITMAPINFO bi = new BITMAPINFO();
+      bi.h.biSize = Marshal.SizeOf(typeof(BITMAPINFOHEADER));
+      bi.h.biWidth = bm.w; bi.h.biHeight = -bm.h; bi.h.biPlanes = 1; bi.h.biBitCount = 32;
+      byte[] bits = new byte[bm.w * bm.h * 4];
+      IntPtr dc = GetDC(IntPtr.Zero);
+      GetDIBits(dc, hbm, 0, (uint)bm.h, bits, ref bi, 0);
+      ReleaseDC(IntPtr.Zero, dc);
+      DeleteObject(hbm);
+      return bm.w + "," + bm.h + "," + Convert.ToBase64String(bits);
+    } catch (Exception) { return ""; }
+  }
+  [DllImport("user32.dll")] static extern IntPtr FindWindowW(string c, string w);
+  [DllImport("user32.dll")] static extern IntPtr FindWindowExW(IntPtr p, IntPtr a, string c, string w);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IServiceProvider { [return: MarshalAs(UnmanagedType.IUnknown)] object QueryService(ref Guid s, ref Guid r); }
+  [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellBrowser {
+    void GetWindow(out IntPtr h); void ContextSensitiveHelp(bool f); void InsertMenusSB(IntPtr a, IntPtr b);
+    void SetMenuSB(IntPtr a, IntPtr b, IntPtr c); void RemoveMenusSB(IntPtr a);
+    void SetStatusTextSB([MarshalAs(UnmanagedType.LPWStr)] string s); void EnableModelessSB(bool f);
+    void TranslateAcceleratorSB(IntPtr m, short w); void BrowseObject(IntPtr p, uint f);
+    void GetViewStateStream(uint m, out IntPtr s); void GetControlWindow(uint id, out IntPtr h);
+    void SendControlMsg(uint id, uint msg, IntPtr w, IntPtr l, out IntPtr r);
+    [return: MarshalAs(UnmanagedType.IUnknown)] object QueryActiveShellView();
+  }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x; public int y; }
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int l, t, r, b; }
+  [ComImport, Guid("cde725b0-ccc9-4519-917e-325d72fab4ce"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IFolderView {
+    void GetCurrentViewMode(out uint m); void SetCurrentViewMode(uint m);
+    void GetFolder(ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object ppv);
+    void Item(int i, out IntPtr pidl); void ItemCount(uint flags, out int count);
+    void Items(uint flags, ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object ppv);
+    void GetSelectionMarkedItem(out int i); void GetFocusedItem(out int i);
+    void GetItemPosition(IntPtr pidl, out POINT pt); void GetSpacing(out POINT pt);
+    void GetDefaultSpacing(out POINT pt); void GetAutoArrange(); void SelectItem(int i, uint f);
+    [PreserveSig] int SelectAndPositionItems(uint c, IntPtr a, IntPtr p, uint f);
+  }
+  public static List<string> Dump(object desktopDispatch) {
+    var sp = (IServiceProvider)desktopDispatch;
+    Guid sid = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837");
+    Guid iid = new Guid("000214E2-0000-0000-C000-000000000046");
+    var br = (IShellBrowser)sp.QueryService(ref sid, ref iid);
+    var view = (IFolderView)br.QueryActiveShellView();
+    var outp = new List<string>();
+    IntPtr lv = IntPtr.Zero;
+    IntPtr progman = FindWindowW("Progman", null);
+    IntPtr def = FindWindowExW(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+    if (def == IntPtr.Zero) {
+      IntPtr ww = IntPtr.Zero;
+      while ((ww = FindWindowExW(IntPtr.Zero, ww, "WorkerW", null)) != IntPtr.Zero) {
+        def = FindWindowExW(ww, IntPtr.Zero, "SHELLDLL_DefView", null);
+        if (def != IntPtr.Zero) break;
+      }
+    }
+    if (def != IntPtr.Zero) lv = FindWindowExW(def, IntPtr.Zero, "SysListView32", null);
+    RECT r = new RECT();
+    if (lv != IntPtr.Zero) GetWindowRect(lv, out r);
+    POINT s; view.GetSpacing(out s);
+    outp.Add("meta\t" + r.l + "\t" + r.t + "\t" + r.r + "\t" + r.b + "\t" + s.x + "\t" + s.y);
+    int n; view.ItemCount(0, out n);
+    for (int i = 0; i < n; i++) {
+      IntPtr pidl; view.Item(i, out pidl);
+      POINT pt; view.GetItemPosition(pidl, out pt);
+      string name = ""; IntPtr pn;
+      if (SHGetNameFromIDList(pidl, 0, out pn) == 0 && pn != IntPtr.Zero) { name = Marshal.PtrToStringUni(pn); Marshal.FreeCoTaskMem(pn); }
+      string path = "";
+      if (SHGetNameFromIDList(pidl, 0x80028000, out pn) == 0 && pn != IntPtr.Zero) { path = Marshal.PtrToStringUni(pn); Marshal.FreeCoTaskMem(pn); }
+      outp.Add("item\t" + pt.x + "\t" + pt.y + "\t" + name.Replace("\t", " ") + "\t" + path.Replace("\t", " ") + "\t" + IconImage(pidl) + "\t" + IconImage(pidl, 0x4));
+    }
+    return outp;
+  }
+}
+"@
+Add-Type -TypeDefinition $src
+[DesktopIconDump]::SetThreadDpiAwarenessContext([IntPtr](-4)) | Out-Null
+try {
+  $isz = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\Shell\Bags\1\Desktop' -ErrorAction Stop).IconSize
+  if ($isz -ge 16 -and $isz -le 256) { [DesktopIconDump]::IconSize = [int]$isz }
+} catch {}
+$shellWindows = New-Object -ComObject Shell.Application
+$hwnd = 0
+$desktop = $shellWindows.Windows().FindWindowSW(0, $null, 8, [ref]$hwnd, 1)
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[DesktopIconDump]::Dump($desktop) | ForEach-Object { $_ }
+"""
+
+
+
+def shortcut_targets_game(path):
+    """True if path is a .lnk whose target is this game script (desktop_invaders_screensaver.py),
+    or an Asteroids launcher .exe (AsteroidsSC.exe / AsteroidsBC.exe) that starts it."""
+    try:
+        if path and path.lower().endswith(".exe") and os.path.isfile(path):
+            data = open(path, "rb").read()
+            if data[:2] != b"MZ":
+                return False
+            blob = (data.decode("utf-16-le", "ignore") + data[1:].decode("utf-16-le", "ignore")).lower()
+            return "desktop_invaders_screensaver.py" in blob and ("pythonw" in blob or "pyw.exe" in blob)
+        if not path or not path.lower().endswith(".lnk") or not os.path.isfile(path):
+            return False
+        import struct
+        data = open(path, "rb").read()
+        if len(data) < 0x4C or data[:4] != b"\x4c\x00\x00\x00":
+            return False
+        flags = struct.unpack_from("<I", data, 0x14)[0]
+        pos = 0x4C
+        if flags & 0x01:                      # HasLinkTargetIDList
+            pos += 2 + struct.unpack_from("<H", data, pos)[0]
+        target = ""
+        if flags & 0x02:                      # HasLinkInfo
+            info_size, hdr_size, info_flags = struct.unpack_from("<III", data, pos)
+            if info_flags & 0x01:
+                if hdr_size >= 0x24:
+                    off = struct.unpack_from("<I", data, pos + 0x1C)[0]
+                    raw = data[pos + off:]
+                    target = raw[:raw.index(b"\x00")].decode("mbcs" if IS_WINDOWS else "latin-1", "replace")
+                else:
+                    off = struct.unpack_from("<I", data, pos + 0x10)[0]
+                    raw = data[pos + off:]
+                    target = raw[:raw.index(b"\x00")].decode("latin-1", "replace")
+            pos += info_size
+        unicode = bool(flags & 0x80)
+        for bit in (0x04, 0x08, 0x10, 0x20):   # name, relative path, working dir, arguments
+            if flags & bit:
+                n = struct.unpack_from("<H", data, pos)[0]
+                pos += 2 + (n * 2 if unicode else n)
+        if flags & 0x40:                      # icon location
+            n = struct.unpack_from("<H", data, pos)[0]
+            pos += 2 + (n * 2 if unicode else n)
+        args = ""
+        # COMMAND_LINE_ARGUMENTS is the 4th string; re-scan simply for the script name
+        blob = data.decode("utf-16-le", "ignore") + data.decode("latin-1", "ignore")
+        hay = (target + " " + blob).lower()
+        return "desktop_invaders_screensaver.py" in hay
+    except Exception:
+        return False
+
+
+def parse_icon_dump(text):
+    """Parse the helper output -> dict(origin, size, spacing, items)."""
+    meta = None
+    items = []
+    for line in text.splitlines():
+        parts = line.rstrip("\r").split("\t")
+        if parts[0] == "meta" and len(parts) >= 7:
+            l, t, r, b, sx, sy = (int(v) for v in parts[1:7])
+            meta = {"origin": (l, t), "size": (r - l, b - t), "spacing": (sx, sy)}
+        elif parts[0] == "item" and len(parts) >= 4:
+            it = {"x": int(parts[1]), "y": int(parts[2]), "name": parts[3]}
+            if len(parts) >= 5:
+                it["path"] = parts[4]
+            if len(parts) >= 6 and parts[5]:
+                it["image"] = parts[5]
+            if len(parts) >= 7 and parts[6]:
+                it["image_icononly"] = parts[6]
+            items.append(it)
+    if meta is None:
+        return None
+    meta["items"] = items
+    return meta
+
+
+def windows_desktop_icons(timeout=10.0):
+    """Run the read-only PowerShell helper; returns parsed dump or None."""
+    if not IS_WINDOWS:
+        return None
+    import subprocess
+    import base64 as b64
+    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
+                       "WindowsPowerShell", "v1.0", "powershell.exe")
+    enc = b64.b64encode(DESKTOP_ICONS_PS.encode("utf-16-le")).decode("ascii")
+    try:
+        p = subprocess.run([exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
+                            "-EncodedCommand", enc],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return parse_icon_dump(p.stdout.decode("utf-8", "replace"))
+    except Exception:
+        return None
+
+
+class ScreenImage:
+    """An RGB image held as a bytearray (3 bytes per pixel)."""
+
+    def __init__(self, w, h, data=None):
+        self.w, self.h = w, h
+        self.px = data if data is not None else bytearray(w * h * 3)
+
+    def get(self, x, y):
+        i = (y * self.w + x) * 3
+        return self.px[i], self.px[i + 1], self.px[i + 2]
+
+    def set(self, x, y, rgb):
+        i = (y * self.w + x) * 3
+        self.px[i:i + 3] = bytes(rgb)
+
+    def copy(self):
+        return ScreenImage(self.w, self.h, bytearray(self.px))
+
+    def ppm(self):
+        return b"P6\n%d %d\n255\n" % (self.w, self.h) + bytes(self.px)
+
+
+def bgra_to_rgb(raw, w, h):
+    rgb = bytearray(w * h * 3)
+    rgb[0::3] = raw[2::4]
+    rgb[1::3] = raw[1::4]
+    rgb[2::3] = raw[0::4]
+    return rgb
+
+
+def windows_screenshot(x, y, w, h):
+    """GDI BitBlt of the virtual screen. Read-only."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.WinDLL("user32")
+    g = ctypes.WinDLL("gdi32")
+    u.GetDC.restype = ctypes.c_void_p
+    u.GetDC.argtypes = [ctypes.c_void_p]
+    g.CreateCompatibleDC.restype = ctypes.c_void_p
+    g.CreateCompatibleDC.argtypes = [ctypes.c_void_p]
+    g.CreateCompatibleBitmap.restype = ctypes.c_void_p
+    g.CreateCompatibleBitmap.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    g.SelectObject.restype = ctypes.c_void_p
+    g.SelectObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    g.BitBlt.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                         ctypes.c_void_p, ctypes.c_int, ctypes.c_int, wintypes.DWORD]
+    g.GetDIBits.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT, wintypes.UINT,
+                            ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+    g.DeleteObject.argtypes = [ctypes.c_void_p]
+    g.DeleteDC.argtypes = [ctypes.c_void_p]
+    u.ReleaseDC.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
+    class BIH(ctypes.Structure):
+        _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG),
+                    ("biHeight", wintypes.LONG), ("biPlanes", wintypes.WORD),
+                    ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                    ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
+                    ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD),
+                    ("biClrImportant", wintypes.DWORD)]
+    hdc = u.GetDC(None)
+    mem = g.CreateCompatibleDC(hdc)
+    bmp = g.CreateCompatibleBitmap(hdc, w, h)
+    old = g.SelectObject(mem, bmp)
+    try:
+        g.BitBlt(mem, 0, 0, w, h, hdc, x, y, 0x00CC0020 | 0x40000000)   # SRCCOPY | CAPTUREBLT
+        bih = BIH()
+        bih.biSize = ctypes.sizeof(BIH)
+        bih.biWidth, bih.biHeight = w, -h
+        bih.biPlanes, bih.biBitCount = 1, 32
+        buf = ctypes.create_string_buffer(w * h * 4)
+        g.SelectObject(mem, old)
+        if not g.GetDIBits(mem, bmp, 0, h, buf, ctypes.byref(bih), 0):
+            return None
+        return ScreenImage(w, h, bgra_to_rgb(buf.raw, w, h))
+    finally:
+        g.DeleteObject(bmp)
+        g.DeleteDC(mem)
+        u.ReleaseDC(None, hdc)
+
+
+def gdiplus_load_rgb(path, tw, th):
+    """Load an image file with GDI+ scaled to tw x th; returns ScreenImage or None."""
+    import ctypes
+    from ctypes import wintypes
+    try:
+        gp = ctypes.WinDLL("gdiplus")
+    except OSError:
+        return None
+    ULONG_PTR = ctypes.c_size_t
+
+    class StartupInput(ctypes.Structure):
+        _fields_ = [("GdiplusVersion", wintypes.UINT), ("DebugEventCallback", ctypes.c_void_p),
+                    ("SuppressBackgroundThread", wintypes.BOOL),
+                    ("SuppressExternalCodecs", wintypes.BOOL)]
+
+    class BitmapData(ctypes.Structure):
+        _fields_ = [("Width", wintypes.UINT), ("Height", wintypes.UINT), ("Stride", ctypes.c_int),
+                    ("PixelFormat", ctypes.c_int), ("Scan0", ctypes.c_void_p),
+                    ("Reserved", ULONG_PTR)]
+    token = ULONG_PTR()
+    si = StartupInput(1, None, False, False)
+    if gp.GdiplusStartup(ctypes.byref(token), ctypes.byref(si), None) != 0:
+        return None
+    src = ctypes.c_void_p()
+    dst = ctypes.c_void_p()
+    gfx = ctypes.c_void_p()
+    try:
+        if gp.GdipCreateBitmapFromFile(ctypes.c_wchar_p(path), ctypes.byref(src)) != 0:
+            return None
+        gp.GdipCreateBitmapFromScan0.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                                 ctypes.c_int, ctypes.c_void_p,
+                                                 ctypes.POINTER(ctypes.c_void_p)]
+        if gp.GdipCreateBitmapFromScan0(tw, th, 0, 0x26200A, None, ctypes.byref(dst)) != 0:
+            return None
+        if gp.GdipGetImageGraphicsContext(dst, ctypes.byref(gfx)) != 0:
+            return None
+        gp.GdipSetInterpolationMode(gfx, 7)       # high quality bicubic
+        gp.GdipDrawImageRectI.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
+                                          ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        gp.GdipDrawImageRectI(gfx, src, 0, 0, tw, th)
+        gp.GdipDeleteGraphics(gfx)
+        gfx = None
+        bd = BitmapData()
+        rect = (wintypes.INT * 4)(0, 0, tw, th)
+        gp.GdipBitmapLockBits.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT,
+                                          ctypes.c_int, ctypes.c_void_p]
+        if gp.GdipBitmapLockBits(dst, rect, 1, 0x26200A, ctypes.byref(bd)) != 0:
+            return None
+        rows = []
+        for r in range(th):
+            rows.append(ctypes.string_at(bd.Scan0 + r * bd.Stride, tw * 4))
+        gp.GdipBitmapUnlockBits(dst, ctypes.byref(bd))
+        return ScreenImage(tw, th, bgra_to_rgb(b"".join(rows), tw, th))
+    except Exception:
+        return None
+    finally:
+        if gfx:
+            gp.GdipDeleteGraphics(gfx)
+        if dst:
+            gp.GdipDisposeImage(dst)
+        if src:
+            gp.GdipDisposeImage(src)
+        gp.GdiplusShutdown(token)
+
+
+def wallpaper_settings():
+    """(image path or None, style, tile, background rgb) from HKCU. Read-only."""
+    import winreg
+    path, style, tile, bg = None, "0", "0", (0, 0, 0)
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop") as k:
+            for name in ("Wallpaper",):
+                try:
+                    path = winreg.QueryValueEx(k, name)[0] or None
+                except OSError:
+                    pass
+            for name, default in (("WallpaperStyle", "0"), ("TileWallpaper", "0")):
+                try:
+                    v = winreg.QueryValueEx(k, name)[0]
+                except OSError:
+                    v = default
+                if name == "WallpaperStyle":
+                    style = str(v)
+                else:
+                    tile = str(v)
+    except OSError:
+        pass
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Colors") as k:
+            bg = tuple(int(v) for v in winreg.QueryValueEx(k, "Background")[0].split()[:3])
+    except (OSError, ValueError):
+        pass
+    if not path or not os.path.isfile(path):
+        trans = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Themes",
+                             "TranscodedWallpaper")
+        # An empty Wallpaper value means a solid colour background.
+        path = trans if (path and os.path.isfile(trans)) else None
+    return path, style, tile, bg
+
+
+def wallpaper_canvas(bounds, monitors):
+    """Render the wallpaper as it appears on the virtual screen, or None."""
+    path, style, tile, bg = wallpaper_settings()
+    vx, vy, vw, vh = bounds
+    out = ScreenImage(vw, vh)
+    if not path:
+        out.px[:] = bytes(bg) * (vw * vh)
+        return out
+    result = out
+    targets = monitors or [(vx, vy, vw, vh)]
+    for (mx, my, mw, mh) in targets:
+        if tile == "1":
+            img = gdiplus_load_rgb(path, 1, 1)
+            iw, ih = image_size(path)
+            if not iw:
+                return None
+            img = gdiplus_load_rgb(path, iw, ih)
+            if img is None:
+                return None
+            for y in range(mh):
+                for x in range(mw):
+                    sx, sy = x % iw, y % ih
+                    if 0 <= mx - vx + x < vw and 0 <= my - vy + y < vh:
+                        result.set(mx - vx + x, my - vy + y, img.get(sx, sy))
+            continue
+        iw, ih = image_size(path)
+        if not iw:
+            return None
+        if style == "22":       # span across all monitors
+            mx, my, mw, mh = vx, vy, vw, vh
+        if style in ("2", "22"):          # stretch
+            dw, dh = mw, mh
+        elif style == "6":                # fit
+            sc = min(mw / iw, mh / ih)
+            dw, dh = max(1, int(iw * sc)), max(1, int(ih * sc))
+        elif style == "10":               # fill
+            sc = max(mw / iw, mh / ih)
+            dw, dh = max(1, int(round(iw * sc))), max(1, int(round(ih * sc)))
+        else:                             # centre
+            dw, dh = iw, ih
+        img = gdiplus_load_rgb(path, dw, dh)
+        if img is None:
+            return None
+        ox, oy = mx + (mw - dw) // 2, my + (mh - dh) // 2
+        # start with background colour (fit leaves borders)
+        for y in range(my, my + mh):
+            for x in range(mx, mx + mw):
+                if 0 <= x - vx < vw and 0 <= y - vy < vh:
+                    result.set(x - vx, y - vy, bg)
+        for y in range(max(oy, my), min(oy + dh, my + mh)):
+            ty = y - vy
+            if not (0 <= ty < vh):
+                continue
+            x0 = max(ox, mx)
+            x1 = min(ox + dw, mx + mw)
+            if x1 <= x0:
+                continue
+            src0 = ((y - oy) * dw + (x0 - ox)) * 3
+            dst0 = (ty * vw + (x0 - vx)) * 3
+            result.px[dst0:dst0 + (x1 - x0) * 3] = img.px[src0:src0 + (x1 - x0) * 3]
+        if style == "22":
+            break
+    return result
+
+
+def image_size(path):
+    """Image pixel size via GDI+."""
+    import ctypes
+    from ctypes import wintypes
+    try:
+        gp = ctypes.WinDLL("gdiplus")
+    except OSError:
+        return None, None
+
+    class StartupInput(ctypes.Structure):
+        _fields_ = [("GdiplusVersion", wintypes.UINT), ("DebugEventCallback", ctypes.c_void_p),
+                    ("SuppressBackgroundThread", wintypes.BOOL),
+                    ("SuppressExternalCodecs", wintypes.BOOL)]
+    token = ctypes.c_size_t()
+    si = StartupInput(1, None, False, False)
+    if gp.GdiplusStartup(ctypes.byref(token), ctypes.byref(si), None) != 0:
+        return None, None
+    img = ctypes.c_void_p()
+    try:
+        if gp.GdipCreateBitmapFromFile(ctypes.c_wchar_p(path), ctypes.byref(img)) != 0:
+            return None, None
+        w, h = wintypes.UINT(), wintypes.UINT()
+        gp.GdipGetImageWidth(img, ctypes.byref(w))
+        gp.GdipGetImageHeight(img, ctypes.byref(h))
+        return w.value, h.value
+    finally:
+        if img:
+            gp.GdipDisposeImage(img)
+        gp.GdiplusShutdown(token)
+
+
+def shell_icon_rgba(spec):
+    """Decode "w,h,base64(BGRA)" from the dump helper -> (w, h, rows of RGBA)."""
+    import base64 as b64
+    try:
+        w, h, data = spec.split(",", 2)
+        w, h = int(w), int(h)
+        raw = b64.b64decode(data)
+        if w <= 0 or h <= 0 or len(raw) < w * h * 4:
+            return None
+    except (ValueError, AttributeError):
+        return None
+    # premultiplied BGRA -> straight RGBA
+    px = []
+    any_alpha = False
+    for k in range(w * h):
+        b, g, r, a = raw[4 * k:4 * k + 4]
+        if a:
+            any_alpha = True
+        if 0 < a < 255:
+            r, g, b = min(255, r * 255 // a), min(255, g * 255 // a), min(255, b * 255 // a)
+        px.append((r, g, b, a))
+    if not any_alpha:
+        # no alpha channel at all (old-style icon): treat the corner colour as background
+        corners = [px[0], px[w - 1], px[(h - 1) * w], px[w * h - 1]]
+        if all(c[:3] == corners[0][:3] for c in corners):
+            cr, cg, cb = corners[0][:3]
+            px = [(r, g, b, 0 if abs(r - cr) + abs(g - cg) + abs(b - cb) <= 24 else 255)
+                  for r, g, b, a in px]
+        else:
+            px = [(r, g, b, 255) for r, g, b, a in px]
+    else:
+        # icons whose file has no transparency come back fully opaque; if the
+        # four corners are the same (near-black) colour, that is its background
+        if all(p[3] == 255 for p in px):
+            corners = [px[0], px[w - 1], px[(h - 1) * w], px[w * h - 1]]
+            if all(c[:3] == corners[0][:3] for c in corners) and sum(corners[0][:3]) < 60:
+                px = [(r, g, b, 0 if r + g + b < 60 else 255) for r, g, b, a in px]
+    return w, h, px
+
+
+def compose_icon_sprite(icon, cell_w, cell_h, icon_x, icon_y, link=False):
+    """Transparent PNG of cell_w x cell_h with the shell icon placed at
+    (icon_x, icon_y); shortcut (.lnk) icons get the small shortcut arrow."""
+    cw, ch = cell_w, cell_h
+    canvas = bytearray(cw * ch * 4)
+    if icon is not None:
+        iw, ih, px = icon
+        for y in range(ih):
+            ty = icon_y + y
+            if not (0 <= ty < ch):
+                continue
+            for x in range(iw):
+                tx = icon_x + x
+                if not (0 <= tx < cw):
+                    continue
+                r, g, b, a = px[y * iw + x]
+                if a == 0:
+                    continue
+                o = (ty * cw + tx) * 4
+                if a == 255 or canvas[o + 3] == 0:
+                    canvas[o:o + 4] = bytes((r, g, b, a))
+    if link and icon is not None:
+        iw, ih, _ = icon
+        size = max(10, iw // 3 + 2)
+        ax, ay = icon_x, icon_y + ih - size
+        arrow = [   # Windows-style shortcut overlay: white box, blue arrow
+            "WWWWWWWWWWWW",
+            "WWWWWWWWWWWW",
+            "WWWWWWBBBBWW",
+            "WWWWWWWBBBWW",
+            "WWWWWWBBBBWW",
+            "WWWWWBBWBBWW",
+            "WWWWBBWWWBWW",
+            "WWWBBWWWWWWW",
+            "WWBBWWWWWWWW",
+            "WWWWWWWWWWWW",
+            "WWWWWWWWWWWW",
+            "GGGGGGGGGGGG",
+        ]
+        colours = {"W": (255, 255, 255, 255), "B": (0, 70, 200, 255),
+                   "G": (150, 150, 150, 255)}
+        for yy in range(size):
+            for xx in range(size):
+                chx = arrow[yy * 12 // size][xx * 12 // size]
+                tx, ty = ax + xx, ay + yy
+                if 0 <= tx < cw and 0 <= ty < ch:
+                    o = (ty * cw + tx) * 4
+                    canvas[o:o + 4] = bytes(colours[chx])
+    rows = [bytes(canvas[y * cw * 4:(y + 1) * cw * 4]) for y in range(ch)]
+    return png_rgba(cw, ch, rows)
+
+
+def windows_icon_size():
+    """Desktop icon size in pixels (HKCU Bags IconSize, default 48)."""
+    if not IS_WINDOWS:
+        return 48
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\Shell\Bags\1\Desktop") as k:
+            v = int(winreg.QueryValueEx(k, "IconSize")[0])
+            if 16 <= v <= 256:
+                return v
+    except (OSError, ValueError):
+        pass
+    return 48
+
+
+def windows_monitors():
+    """Monitor rectangles in screen coordinates."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.WinDLL("user32")
+    rects = []
+    proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC,
+                                ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def cb(hmon, hdc, lprc, data):
+        r = lprc.contents
+        rects.append((r.left, r.top, r.right - r.left, r.bottom - r.top))
+        return True
+    try:
+        u.EnumDisplayMonitors(None, None, proc_t(cb), 0)
+    except Exception:
+        pass
+    return rects
+
+
+def _median(vals):
+    vals = sorted(vals)
+    return vals[len(vals) // 2] if vals else 0
+
+
+def surround_colour(shot, rect, others):
+    """Median colour of pixels in a ring just outside rect (skipping other icons)."""
+    x0, y0, x1, y1 = rect
+    rs, gs, bs = [], [], []
+    ring = 6
+    for y in range(max(0, y0 - ring), min(shot.h, y1 + ring), 2):
+        for x in range(max(0, x0 - ring), min(shot.w, x1 + ring), 2):
+            if x0 <= x < x1 and y0 <= y < y1:
+                continue
+            if any(a <= x < c and b <= y < d for a, b, c, d in others):
+                continue
+            r, g, b = shot.get(x, y)
+            rs.append(r); gs.append(g); bs.append(b)
+    if not rs:
+        return None
+    return _median(rs), _median(gs), _median(bs)
+
+
+def erase_icons(shot, rects, wall):
+    """Return a copy of shot with each icon rectangle replaced by wallpaper."""
+    out = shot.copy()
+    for idx, rect in enumerate(rects):
+        x0, y0, x1, y1 = rect
+        x0, y0 = max(0, x0), max(0, y0)
+        x1, y1 = min(shot.w, x1), min(shot.h, y1)
+        others = [r for j, r in enumerate(rects) if j != idx]
+        fill = None
+        use_wall = False
+        if wall is not None:
+            # Does the rendered wallpaper match the screen around this icon?
+            ring = surround_colour(shot, (x0, y0, x1, y1), others)
+            if ring is not None:
+                wr, wg, wb = wall.get(min(shot.w - 1, max(0, (x0 + x1) // 2)),
+                                      min(shot.h - 1, max(0, (y0 + y1) // 2)))
+                if abs(wr - ring[0]) + abs(wg - ring[1]) + abs(wb - ring[2]) < 60:
+                    use_wall = True
+            if not use_wall:
+                fill = ring
+        else:
+            fill = surround_colour(shot, (x0, y0, x1, y1), others)
+        if not use_wall and fill is None:
+            fill = (0, 0, 0)
+        for y in range(y0, y1):
+            if use_wall:
+                s0 = (y * shot.w + x0) * 3
+                out.px[s0:s0 + (x1 - x0) * 3] = wall.px[s0:s0 + (x1 - x0) * 3]
+            else:
+                fb = bytes(fill)
+                s0 = (y * shot.w + x0) * 3
+                out.px[s0:s0 + (x1 - x0) * 3] = fb * (x1 - x0)
+    return out
+
+
+
+def add_screen_overlay(png, icon, shot, wall, it, rect, vx, vy, ox, oy, link):
+    """Copy overlay badges (e.g. the OneDrive check mark) that Explorer draws on
+    top of an icon from the startup screenshot onto the transparent sprite.
+    Only pixels where the screenshot differs from the shell icon laid over the
+    wallpaper, inside the icon area (never the label), are copied.  Shortcut
+    (.lnk) icons keep the drawn shortcut arrow instead."""
+    if link or png is None or icon is None or shot is None or wall is None:
+        return png
+    try:
+        iw, ih, px = icon
+        sx = int(it["x"] + ox - vx)
+        sy = int(it["y"] + oy - vy)
+        x0, y0 = rect[0], rect[1]
+        cw = rect[2] - rect[0]
+        ix = (cw - iw) // 2
+        iy = 2
+        best = None
+        for dy in range(-2, 12):
+            tot = 0
+            for y in range(0, ih, 2):
+                for x in range(0, iw, 2):
+                    r, g, b, a = px[y * iw + x]
+                    X, Y = sx + x, sy + dy + y
+                    if not (0 <= X < shot.w and 0 <= Y < shot.h):
+                        tot += 300
+                        continue
+                    wr, wg, wb = wall.get(X, Y)
+                    er = (r * a + wr * (255 - a)) // 255
+                    eg = (g * a + wg * (255 - a)) // 255
+                    eb = (b * a + wb * (255 - a)) // 255
+                    sr, sg, sb = shot.get(X, Y)
+                    tot += abs(sr - er) + abs(sg - eg) + abs(sb - eb)
+            if best is None or tot < best[0]:
+                best = (tot, dy)
+        dy = best[1]
+        img = _png_read_rgba(png)
+        if img is None:
+            return png
+        cw2, ch2, canvas = img
+        changed = 0
+        # Cindy 12:31: copy nothing below the icon picture; the rows under it
+        # picked up a white bar from the label area (Research folder).
+        for y in range(-4, ih):
+            for x in range(-12, iw + 4):
+                X, Y = sx + x, sy + dy + y
+                if not (0 <= X < shot.w and 0 <= Y < shot.h):
+                    continue
+                if 0 <= x < iw and 0 <= y < ih:
+                    r, g, b, a = px[y * iw + x]
+                else:
+                    r, g, b, a = 0, 0, 0, 0
+                wr, wg, wb = wall.get(X, Y)
+                er = (r * a + wr * (255 - a)) // 255
+                eg = (g * a + wg * (255 - a)) // 255
+                eb = (b * a + wb * (255 - a)) // 255
+                sr, sg, sb = shot.get(X, Y)
+                if abs(sr - er) + abs(sg - eg) + abs(sb - eb) <= 60:
+                    continue
+                if abs(sr - wr) + abs(sg - wg) + abs(sb - wb) <= 40:
+                    continue          # background showing: not an overlay
+                tx, ty = ix + x, iy + y
+                if 0 <= tx < cw2 and 0 <= ty < ch2:
+                    o = (ty * cw2 + tx) * 4
+                    canvas[o:o + 4] = bytes((sr, sg, sb, 255))
+                    changed += 1
+        if not changed:
+            return png
+        rows = [bytes(canvas[y * cw2 * 4:(y + 1) * cw2 * 4]) for y in range(ch2)]
+        return png_rgba(cw2, ch2, rows)
+    except Exception:
+        return png
+
+
+def _png_read_rgba(png):
+    """Decode our own 8-bit RGBA PNG -> (w, h, bytearray RGBA)."""
+    import zlib, struct
+    if png[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos = 8
+    w = h = None
+    idat = b""
+    while pos < len(png):
+        n = struct.unpack(">I", png[pos:pos + 4])[0]
+        tag = png[pos + 4:pos + 8]
+        data = png[pos + 8:pos + 8 + n]
+        if tag == b"IHDR":
+            w, h, depth, ctype = struct.unpack(">IIBB", data[:10])
+            if depth != 8 or ctype != 6:
+                return None
+        elif tag == b"IDAT":
+            idat += data
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    stride = w * 4
+    out = bytearray(w * h * 4)
+    prev = bytearray(stride)
+    p = 0
+    for y in range(h):
+        f = raw[p]
+        line = bytearray(raw[p + 1:p + 1 + stride])
+        p += 1 + stride
+        for i in range(stride):
+            a = line[i - 4] if i >= 4 else 0
+            b = prev[i]
+            c = prev[i - 4] if i >= 4 else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                pp = a + b - c
+                pa, pb, pc = abs(pp - a), abs(pp - b), abs(pp - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 255
+        out[y * stride:(y + 1) * stride] = line
+        prev = line
+    return w, h, out
+
+
+def sprite_ppm_alpha(shot, clean, rect, tol=40):
+    """Crop of the icon from the screenshot; pixels equal to the cleaned
+    background become transparent.  Returns PPM (P6) bytes with alpha via a
+    Tk-friendly approach: returns (ppm bytes, mask rows) -> we encode PNG."""
+    x0, y0, x1, y1 = rect
+    w, h = x1 - x0, y1 - y0
+    rows = []
+    for y in range(y0, y1):
+        row = bytearray()
+        for x in range(x0, x1):
+            r, g, b = shot.get(x, y)
+            cr, cg, cb = clean.get(x, y)
+            a = 0 if abs(r - cr) + abs(g - cg) + abs(b - cb) <= tol else 255
+            row += bytes((r, g, b, a))
+        rows.append(bytes(row))
+    return png_rgba(w, h, rows)
+
+
+def png_rgba(w, h, rows):
+    import zlib
+    import struct
+
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data +
+                struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+    raw = b"".join(b"\x00" + r for r in rows)
+    return (b"\x89PNG\r\n\x1a\n" +
+            chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def contrast_colour(img):
+    """White on dark backgrounds, near-black on light ones (dominant colour)."""
+    rs, gs, bs = [], [], []
+    step = max(1, (img.w * img.h) // 20000)
+    px = img.px
+    for i in range(0, img.w * img.h, step):
+        rs.append(px[i * 3]); gs.append(px[i * 3 + 1]); bs.append(px[i * 3 + 2])
+    r, g, b = _median(rs), _median(gs), _median(bs)
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    return "#ffffff" if lum < 140 else "#101010"
+
+
+class Pool:
+    """Reusable canvas items (bullets / debris) - no per-frame create/delete."""
+
+    def __init__(self, canvas, cap, factory):
+        self.c = canvas
+        self.cap = cap
+        self.factory = factory
+        self.free = []
+        self.live = []
+        self.created = 0
+
+    def take(self):
+        if len(self.live) >= self.cap:
+            return None
+        if self.free:
+            item = self.free.pop()
+        else:
+            item = self.factory()
+            self.created += 1
+        self.c.itemconfigure(item, state="normal")
+        return item
+
+    def release(self, item):
+        self.c.itemconfigure(item, state="hidden")
+        self.free.append(item)
+
+    def clear(self):
+        for rec in self.live:
+            self.release(rec[0])
+        self.live = []
+
+
+class Icon:
+    def __init__(self, label, kind, x, y):
+        self.label, self.kind = label, kind
+        self.home = (x, y)
+        self.x, self.y = x, y
+        self.vx = self.vy = 0.0
+        self.alive = True
+        self.tag = None
+        self.pilot = None          # dot item / penguin tag
+        self.mode = "green"
+        self.mode_t = 0.0
+        self.heading = 0.0
+        self.speed = 0.0
+        self.target_wall = None
+        self.slot = None
+        self.sheltered = None
+        self.shot_t = 0.0
+        self.blink = False
+        self.bob_y = 0.0
+        self.shove_t = 0.0
+        self.bump_until = 0.0
+        self.rescue_t = 0.0
+
+
+class Saucer:
+    def __init__(self, small, x, y, vx, vy):
+        self.small = small
+        self.scale = 0.65 if small else 1.3
+        self.r = 20 * self.scale
+        self.x, self.y, self.vx, self.vy = x, y, vx, vy
+        self.turn_t = 0.0
+        self.shot_t = 0.0
+        self.leave_t = 0.0
+        self.leaving = False
+        self.tag = None
+
+
+class Brick:
+    def __init__(self, x, y, w, h, material, hits):
+        self.x, self.y, self.w, self.h = x, y, w, h
+        self.material = material
+        self.hits = hits
+        self.alive = True
+        self.items = []
+        self.leak = 0.0            # sand: 0 = solid, grows to 1 = gone
+        self.dashed = False        # dashed/open brick: leaks like sand, scores nothing
+        self.leak_acc = 0.0
+
+
+class Wall:
+    def __init__(self, x, y, trap):
+        self.x, self.y = x, y            # top-left of the shelter
+        self.trap = trap
+        self.bricks = []
+        self.complete = False
+        self.occupants = []
+        self.end_t = 0.0
+        self.collapse_t = None
+        self.joke_t = 0.0
+        self.joke = None
+        self.tag = None
+        self.bw, self.bh = 30, 14
+        self.cols, self.rows = 7, 6
+        self.zone = (x + self.bw, y + self.bh, x + self.bw * (self.cols - 1),
+                     y + self.bh * self.rows)
+
+    def slots(self):
+        x0, y0, x1, y1 = self.zone
+        cy = (y0 + y1) / 2.0 + 2
+        cx = (x0 + x1) / 2.0
+        return [(cx - 48, cy), (cx, cy), (cx + 48, cy)]
+
+    def free_slot(self):
+        taken = {ic.slot for ic in self.occupants}
+        for i, s in enumerate(self.slots()):
+            if i not in taken:
+                return i
+        return None
+
+    def standing(self):
+        return self.complete and any(b.alive for b in self.bricks)
+
+
+# --------------------------------------------------------------------------
+# The screensaver
+# --------------------------------------------------------------------------
+class DesktopInvaders:
+    def __init__(self, tk, args, check_password, theme):
+        self.tk = tk
+        self.args = args
+        self.check_password = check_password
+        self.theme = theme
+        self.demo = args.demo
+        self.win_api = None
+        self.unlocked = False
+        self.lock_windows = False
+        self.windows_mode = bool(getattr(args, "windows_mode", False))
+        self.failed_attempts = 0
+        self.locked_until = 0.0
+        self._keepalive_id = None
+        self._tick_id = None
+        self._grab_active = False
+        self.frame_ms = max(10, int(1000 / max(5, args.fps)))
+        self.bg_photo = None
+        if IS_WINDOWS:
+            try:
+                self.win_api = WindowsAPI()
+            except Exception:
+                self.win_api = None
+
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.root.title(APP_NAME)
+        if self.demo:
+            dw, dh = args.demo_size
+            self.bounds = (60, 40, dw, dh)
+        else:
+            self.bounds = self.screen_bounds()
+        x, y, w, h = self.bounds
+        self.W, self.H = w, h
+        # Primary monitor rectangle in canvas coordinates (HUD and box go there).
+        if self.win_api and not self.demo:
+            pw, ph = self.win_api.primary_size()
+            self.prim = (-x, -y, pw, ph)
+        else:
+            self.prim = (0, 0, w, h)
+        self.colorkey = False          # Windows now uses an opaque pre-start screenshot
+        self.real_icons = None         # Windows: real desktop icons with sprites
+        self.asteroids_spots = []      # Asteroids shortcut spots that become saucers
+        self.win_shot = None
+        self.fg = WHITE                # contrast colour for lines, ships, bullets
+        if IS_WINDOWS and not self.demo:
+            self._prepare_windows_scene()
+        self._build_windows()
+        self._build_box()
+        self._bind_keys()
+        self._global_input_setup()
+        self.particles = Pool(self.canvas, 260, lambda: self.canvas.create_line(
+            0, 0, 0, 0, fill=DRAW_COLOR, width=1.5, state="hidden", tags=("fx",)))
+        self.bullets = Pool(self.canvas, 90, lambda: self.canvas.create_oval(
+            0, 0, 0, 0, outline=DRAW_COLOR, fill=DRAW_COLOR, state="hidden", tags=("fx",)))
+        self.hud_items = {}
+        self.hud_text = {}
+        self.hud_csize = {}
+        self.score_ufo = 0
+        self.score_def = 0
+        self.input_state = None
+        self.pointer_base = None
+        self.pending = ""
+        self.gameover_items = []
+        self.board_items = []
+        self.banner_items = []
+        self.banner_until = 0.0
+        self.labels = []          # (item, until) small Tk text popups
+        self.craters = []
+        self.icons = []
+        self.saucers = []
+        self.walls = []
+        self.ship = None
+        self.builder = None
+        self.desktop_items = None if self.real_icons else self._find_icons()
+        self.stats = {"frames": 0, "kills": 0, "saucers_shot": 0, "rounds": 0}
+
+    # ---- logging --------------------------------------------------------
+    def log(self, msg):
+        if self.args.log:
+            print(f"[dinv {time.strftime('%H:%M:%S')}] {msg}", file=sys.stderr, flush=True)
+
+    # ---- geometry & windows ------------------------------------------------
+    def screen_bounds(self):
+        if self.win_api:
+            b = self.win_api.virtual_screen()
+            if b:
+                return b
+        return 0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+
+    @staticmethod
+    def geometry_string(x, y, w, h):
+        return f"{w}x{h}+{x}+{y}"
+
+    def _set_alpha(self, window, value):
+        try:
+            window.attributes("-alpha", value)
+        except self.tk.TclError:
+            pass
+
+    def _take_snapshot(self):
+        """Linux: picture of the desktop as it is right now (memory only)."""
+        if not IS_LINUX or self.args.no_snapshot:
+            return None
+        x, y, w, h = self.bounds
+        try:
+            ppm = x11_snapshot(x, y, w, h)
+        except Exception:
+            ppm = None
+        if ppm:
+            try:
+                return self.tk.PhotoImage(master=self.root, data=ppm, format="ppm")
+            except self.tk.TclError:
+                fd, path = tempfile.mkstemp(prefix="dinv-", suffix=".ppm")
+                try:
+                    with os.fdopen(fd, "wb") as fh:
+                        fh.write(ppm)
+                    return self.tk.PhotoImage(master=self.root, file=path)
+                except Exception:
+                    return None
+                finally:
+                    try:
+                        os.unlink(path)
+                    except OSError:
+                        pass
+        if not self.demo:
+            path = external_snapshot()
+            if path:
+                try:
+                    img = self.tk.PhotoImage(master=self.root, file=path)
+                    if img.width() == w and img.height() == h:
+                        return img
+                except Exception:
+                    pass
+                finally:
+                    try:
+                        os.unlink(path)
+                    except OSError:
+                        pass
+        return None
+
+    def _build_windows(self):
+        tk = self.tk
+        root = self.root
+        x, y, w, h = self.bounds
+        geo = self.geometry_string(x, y, w, h)
+        if self.colorkey:
+            # Back window: nearly invisible tint that catches clicks (like the
+            # original lock).  Front window: colour-keyed, so only the white
+            # game lines are drawn and the live desktop shows everywhere else.
+            root.overrideredirect(True)
+            root.geometry(geo)
+            root.configure(bg="#000000", cursor="arrow")
+            root.attributes("-topmost", True)
+            root.protocol("WM_DELETE_WINDOW", lambda: None)
+            root.deiconify()
+            root.update()
+            self._set_alpha(root, self.args.opacity)
+            self.game = tk.Toplevel(root)
+            self.game.overrideredirect(True)
+            self.game.geometry(geo)
+            self.game.configure(bg=KEY)
+            self.game.attributes("-topmost", True)
+            try:
+                self.game.attributes("-transparentcolor", KEY)
+            except tk.TclError:
+                self._set_alpha(self.game, 0.7)
+            self.game.protocol("WM_DELETE_WINDOW", lambda: None)
+            self.canvas = tk.Canvas(self.game, width=w, height=h, bg=KEY,
+                                    highlightthickness=0, bd=0, cursor="arrow")
+            self.canvas.pack(fill="both", expand=True)
+            self.game.update()
+            if self.win_api:
+                for win in (root, self.game):
+                    try:
+                        self.win_api.hide_from_taskbar_style(int(win.wm_frame(), 16))
+                    except Exception:
+                        pass
+            return
+        # Single window (Linux, or demo anywhere)
+        self.game = root
+        snap = self._take_snapshot()
+        if self.win_shot is not None and not self.demo:
+            try:
+                snap = self.tk.PhotoImage(master=self.root, data=self.win_shot.ppm(), format="ppm")
+            except self.tk.TclError:
+                snap = None
+        if self.demo:
+            root.title(APP_NAME + " (demo - any input shows GAME OVER)")
+            root.resizable(False, False)
+        else:
+            root.overrideredirect(True)
+            try:
+                root.attributes("-topmost", True)
+            except tk.TclError:
+                pass
+        root.geometry(geo)
+        root.configure(bg="#000000", cursor="arrow")
+        root.protocol("WM_DELETE_WINDOW", (lambda: None) if not self.demo else self._demo_close)
+        self.canvas = tk.Canvas(root, width=w, height=h, bg="#05050a",
+                                highlightthickness=0, bd=0, cursor="arrow")
+        self.canvas.pack(fill="both", expand=True)
+        if snap is not None:
+            self.bg_photo = snap
+            self.canvas.create_image(0, 0, anchor="nw", image=snap, tags=("bg",))
+            self.log("backdrop: desktop snapshot")
+        else:
+            self.log("backdrop: none (dimmed see-through)" if not self.demo else "backdrop: dark")
+        root.deiconify()
+        root.update()
+        if snap is None and not self.demo:
+            self.canvas.configure(bg="#000000")
+            if not IS_WINDOWS:
+                self._set_alpha(root, self.args.fallback_alpha)
+
+    def _demo_close(self):
+        self.trigger_input("")
+
+    # ---- password box (from transparent_screen_lock.py) -----------------------
+    def _build_box(self):
+        tk = self.tk
+        self.box = tk.Toplevel(self.root)
+        self.box.withdraw()
+        self.box.overrideredirect(True)
+        self.box.configure(bg="#1e1e1e", highlightthickness=1, highlightbackground="#888888")
+        try:
+            self.box.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        self._set_alpha(self.box, self.args.box_opacity)
+        self.box.protocol("WM_DELETE_WINDOW", lambda: None)
+        frame = tk.Frame(self.box, bg="#1e1e1e", padx=18, pady=14)
+        frame.pack()
+        tk.Label(frame, text="Screen locked", fg="#ffffff", bg="#1e1e1e",
+                 font=("TkDefaultFont", 12, "bold")).pack(pady=(0, 8))
+        self.entry = tk.Entry(frame, show="\u2022", width=24, font=("TkDefaultFont", 12),
+                              bg="#2d2d2d", fg="#ffffff", insertbackground="#ffffff",
+                              relief="flat")
+        self.entry.pack(ipady=4)
+        self.status = tk.Label(frame, text="Type your password and press Enter",
+                               fg="#bbbbbb", bg="#1e1e1e")
+        self.status.pack(pady=(8, 0))
+        self.entry.bind("<Return>", self._on_submit)
+        self.entry.bind("<KP_Enter>", self._on_submit)
+        self.box_visible = False
+        self.box_x = self.box_y = 0
+
+    def show_box(self):
+        self.box.update_idletasks()
+        bw, bh = self.box.winfo_reqwidth(), self.box.winfo_reqheight()
+        x, y = self.bounds[0], self.bounds[1]
+        px, py, pw, ph = self.prim
+        bx = int(x + px + (pw - bw) / 2)
+        by = int(y + py + (ph - bh) / 2 + ph * 0.08)
+        self.box_x, self.box_y = bx, by
+        self.box.geometry(self.geometry_string(bx, by, bw, bh))
+        self.box.deiconify()
+        self.box.update()
+        self._set_alpha(self.box, self.args.box_opacity)
+        self.box_visible = True
+        try:
+            self.box.lift()
+            self.box.attributes("-topmost", True)
+            self.entry.focus_force()
+        except self.tk.TclError:
+            pass
+
+    def hide_box(self):
+        self.box_visible = False
+        try:
+            self.entry.delete(0, "end")
+            self.box.withdraw()
+            self.game.focus_force()
+        except self.tk.TclError:
+            pass
+
+    # ---- input: anything at all => GAME OVER, then the password box ------------
+    def _bind_keys(self):
+        root = self.root
+        for seq in ("<Alt-F4>", "<Escape>", "<Alt-Escape>", "<Control-Escape>",
+                    "<Super_L>", "<Super_R>", "<Alt-Tab>"):
+            root.bind_all(seq, self._swallow)
+        root.bind_all("<Key>", self._on_key, add="+")
+        root.bind_all("<Button>", self._on_click, add="+")
+        root.bind_all("<Button-1>", self._on_click, add="+")
+        root.bind_all("<Button-2>", self._on_click, add="+")
+        root.bind_all("<Button-3>", self._on_click, add="+")
+        root.bind_all("<Motion>", self._on_motion, add="+")
+
+    def _swallow(self, event=None):
+        self._on_key(event)
+        return "break"
+
+    def _on_key(self, event=None):
+        if self.unlocked:
+            return None
+        # Cindy 12:02: any key press quits the screensaver
+        if time.monotonic() >= getattr(self, "_gin_ready_t", 0.0):
+            self.input_quit("key")
+        return None
+        ch = getattr(event, "char", "") if event is not None else ""
+        if self.input_state is None:
+            self.trigger_input(ch)
+        elif self.input_state == "gameover":
+            if ch and ch.isprintable():
+                self.pending += ch
+        elif self.input_state == "prompt":
+            self.prompt_deadline = time.monotonic() + self.args.prompt_timeout
+        return None
+
+    def _on_click(self, event=None):
+        # Cindy 12:02: any mouse click quits the screensaver and locks Windows (Cindy 12:32)
+        if self.unlocked or self.input_state == "locking":
+            return
+        if time.monotonic() >= getattr(self, "_gin_ready_t", 0.0):
+            self.input_quit("click")
+        return
+        if self.windows_mode and IS_WINDOWS and not self.demo:
+            self.click_exit_lock()
+            return
+        if self.input_state is None:
+            self.trigger_input("")
+
+    def click_exit_lock(self):
+        self.input_state = "locking"
+        self.save_on_exit()
+        self.lock_windows = True
+        self.start_watcher = True
+        self.log("STATE click -> save scores, exit, lock Windows")
+        try:
+            self.root.quit()
+        except self.tk.TclError:
+            pass
+
+    def save_on_exit(self):
+        """Bank the current round's scores unless they were already banked."""
+        if self.phase == "play":
+            self.record_scores()
+        elif self.phase == "ufowin":
+            self.record_scores()
+
+    # ---- Cindy 12:02: quit on ANY mouse click (left/right/middle) or ANY key ----
+    QUIT_VKS = (0x01, 0x02, 0x04) + tuple(range(0x08, 0xFF))
+
+    def _global_input_setup(self):
+        """Windows: poll GetAsyncKeyState so clicks/keys quit even when the
+        screensaver window is not focused. Clears the 'pressed since last call' bit."""
+        self._gin_user32 = None
+        if IS_WINDOWS:
+            try:
+                import ctypes
+                u = ctypes.windll.user32
+                for vk in self.QUIT_VKS:
+                    u.GetAsyncKeyState(vk)
+                self._gin_user32 = u
+            except Exception:
+                self._gin_user32 = None
+        self._gin_ready_t = time.monotonic() + 0.5   # ignore the launching click/key
+
+    def _global_input_quit(self):
+        u = getattr(self, "_gin_user32", None)
+        if u is None or self.unlocked:
+            return False
+        hit = False
+        for vk in self.QUIT_VKS:
+            st = u.GetAsyncKeyState(vk)
+            if (st & 0x0001) or (st & 0x8000):
+                hit = True
+        if hit and time.monotonic() >= self._gin_ready_t and self.input_state != "locking":
+            self.input_quit("global click/key")
+            return True
+        return False
+
+    def input_quit(self, why):
+        """Close the screensaver cleanly with scores saved, then lock Windows.
+        Cindy 12:32: a click or key press must ALWAYS lock the screen."""
+        if self.input_state == "locking":
+            return
+        self.input_state = "locking"
+        self.save_on_exit()
+        self.lock_windows = True
+        self.start_watcher = False
+        self.log(f"STATE {why} -> save scores, quit screensaver")
+        try:
+            self.root.quit()
+        except self.tk.TclError:
+            pass
+
+    def _on_motion(self, event=None):
+        # Cindy, Dec 16: moving the mouse must not end the game; only a click
+        # (any button) or a keypress does.
+        return
+
+    def _pointer_check(self, px, py):
+        if self.demo:
+            x, y, w, h = self.root.winfo_rootx(), self.root.winfo_rooty(), self.W, self.H
+            if not (x <= px < x + w and y <= py < y + h):
+                self.pointer_base = None
+                return
+        if self.pointer_base is None:
+            self.pointer_base = (px, py)
+            return
+        bx, by = self.pointer_base
+        if abs(px - bx) + abs(py - by) > self.args.move_threshold:
+            self.trigger_input("")
+
+    def trigger_input(self, ch):
+        if self.input_state is not None or self.unlocked:
+            return
+        self.input_state = "gameover"
+        self.pending = ch if (ch and ch.isprintable()) else ""
+        now = time.monotonic()
+        self.gameover_until = now + 1.6
+        px, py, pw, ph = self.prim
+        self._clear_items(self.gameover_items)
+        size = max(36, int(ph / 11))
+        self.gameover_items = vtext(self.canvas, "ROUND OVER", px + pw / 2,
+                                    py + ph * 0.30, size, width=3, tags=("over",))
+        self.log("STATE gameover (input)")
+
+    def show_prompt(self):
+        self.input_state = "prompt"
+        self.show_box()
+        now = time.monotonic()
+        self.prompt_deadline = now + self.args.prompt_timeout
+        self.entry.delete(0, "end")
+        if now < self.locked_until:
+            self.status.configure(text=f"Please wait {int(self.locked_until - now) + 1} s",
+                                  fg="#ffcc66")
+        else:
+            self.status.configure(text="Type your password and press Enter", fg="#bbbbbb")
+            if self.pending:
+                self.entry.insert("end", self.pending)
+        self.pending = ""
+        self.log("STATE prompt")
+
+    def back_to_game(self, why):
+        self.hide_box()
+        self._clear_items(self.gameover_items)
+        self.input_state = None
+        self.pointer_base = None
+        self.last = time.monotonic()
+        self.log(f"STATE game ({why})")
+
+    def _on_submit(self, event=None):
+        if self.unlocked or self.input_state != "prompt":
+            return "break"
+        now = time.monotonic()
+        if now < self.locked_until:
+            self.status.configure(text=f"Please wait {int(self.locked_until - now) + 1} s",
+                                  fg="#ffcc66")
+            self.entry.delete(0, "end")
+            return "break"
+        typed = self.entry.get()
+        self.entry.delete(0, "end")
+        if self.check_password(typed):
+            self.log("STATE unlocked")
+            self.unlock()
+            return "break"
+        self.failed_attempts += 1
+        msg = "Wrong password"
+        if self.failed_attempts >= MAX_ATTEMPTS_BEFORE_DELAY:
+            delay = min(30, 5 * (self.failed_attempts - MAX_ATTEMPTS_BEFORE_DELAY + 1))
+            self.locked_until = time.monotonic() + delay
+            msg = f"Wrong password - wait {delay} s"
+        self.status.configure(text=msg, fg="#ff6666")
+        self.log("wrong password")
+        self._shake()
+        self.input_state = "wrong"
+        self.root.after(1400, lambda: self.back_to_game("wrong password"))
+        return "break"
+
+    def _shake(self, step=0):
+        offsets = (-12, 12, -9, 9, -5, 5, 0)
+        if step >= len(offsets) or self.unlocked or not self.box_visible:
+            return
+        try:
+            bw, bh = self.box.winfo_width(), self.box.winfo_height()
+            self.box.geometry(self.geometry_string(self.box_x + offsets[step],
+                                                   self.box_y, bw, bh))
+        except self.tk.TclError:
+            return
+        self.root.after(35, self._shake, step + 1)
+
+    # ---- grab / keepalive ----------------------------------------------------
+    def _try_grab(self):
+        if self.demo or self.args.no_grab or self._grab_active:
+            return
+        try:
+            self.root.grab_set_global()
+            self._grab_active = True
+        except self.tk.TclError:
+            self._grab_active = False
+
+    def _keepalive(self):
+        if self.unlocked:
+            return
+        try:
+            self.root.attributes("-topmost", True)
+            self.root.lift()
+            if self.game is not self.root:
+                self.game.attributes("-topmost", True)
+                self.game.lift()
+            if self.box_visible:
+                self.box.attributes("-topmost", True)
+                self.box.lift()
+                if self.root.focus_get() is not self.entry:
+                    self.entry.focus_force()
+            else:
+                self.game.focus_force()
+            if not self.args.no_grab:
+                try:
+                    if self.root.grab_status() != "global":
+                        self._grab_active = False
+                except Exception:
+                    pass
+                self._try_grab()
+        except self.tk.TclError:
+            pass
+        self._keepalive_id = self.root.after(KEEPALIVE_MS, self._keepalive)
+
+    # ---- desktop icons (game copies only) --------------------------------------
+    # ---- Windows real-desktop scene ---------------------------------------
+    def _prepare_windows_scene(self):
+        """Screenshot first (before any window of ours), read the real icons,
+        cut each icon out as a sprite and cover its spot with wallpaper."""
+        bounds = self.bounds
+        vx, vy, vw, vh = bounds
+        try:
+            shot = windows_screenshot(vx, vy, vw, vh)
+        except Exception as exc:
+            self.log(f"screenshot failed: {exc!r}")
+            shot = None
+        dump = windows_desktop_icons()
+        # The first read can fail or come back empty (helper hiccup); retry a
+        # couple of times before falling back to drawn placeholder icons.
+        tries = 1
+        while (dump is None or not dump.get("items")) and tries < 3:
+            time.sleep(0.6)
+            tries += 1
+            again = windows_desktop_icons()
+            if again is not None and (dump is None or again.get("items")):
+                dump = again
+            if dump is not None and dump.get("items"):
+                self.log(f"icon list read on try {tries}")
+                break
+        if shot is None:
+            return
+        rects = []
+        icons = []
+        if dump and dump["items"]:
+            ox, oy = dump["origin"]
+            lw, lh = dump["size"]
+            if lw <= 0 or lh <= 0:          # desktop list view window not found
+                ox, oy = 0, 0
+            sx, sy = dump["spacing"]
+            if sx < 20 or sy < 20:
+                sx, sy = self.win_api.icon_spacing() if self.win_api else (75, 87)
+            isz = windows_icon_size()
+            pad = max(0, (sx - isz) // 2)
+            self.label_top = isz + 6
+            pts = [(it["x"] + ox - vx, it["y"] + oy - vy, it["name"], it) for it in dump["items"]]
+            cols = sorted(set(px for px, _, _, _ in pts))
+            for px, py, name, src_it in pts:
+                left_gap = min([px - c for c in cols if c < px] or [sx])
+                right_gap = min([c - px for c in cols if c > px] or [sx])
+                # The IFolderView position is the top-left of the icon image; the
+                # cell (and its centred label) starts 'pad' pixels to the left.
+                ext_l = pad          # exactly the cell: labels are centred in it
+                ext_r = pad
+                x0 = px - ext_l
+                x1 = px + sx - pad + (ext_r - pad)
+                y0 = py - 2
+                y1 = py - 2 + sy + 4
+                rect = (int(x0), int(y0), int(x1), int(y1))
+                if rect[2] <= 0 or rect[3] <= 0 or rect[0] >= vw or rect[1] >= vh:
+                    continue
+                rects.append(rect)
+                icons.append((name, rect, src_it))
+        wall = None
+        try:
+            wall = wallpaper_canvas(bounds, windows_monitors())
+        except Exception as exc:
+            self.log(f"wallpaper render failed: {exc!r}")
+        # Background = the real wallpaper rendered to the screen (Cindy approved
+        # covering taskbars, side panels and open windows with wallpaper).  The
+        # screenshot is only a fallback when the wallpaper cannot be rendered.
+        if wall is None and IS_WINDOWS:
+            try:
+                _, _, _, bg_rgb = wallpaper_settings()
+                wall = ScreenImage(vw, vh)
+                wall.px[:] = bytes(tuple(int(v) & 255 for v in bg_rgb)) * (vw * vh)
+                self.log("wallpaper image unreadable: using the background colour")
+            except Exception:
+                wall = None
+        if wall is not None:
+            clean = wall
+        else:
+            clean = erase_icons(shot, rects, wall) if rects else shot
+        self.win_clean = clean
+        global DRAW_COLOR
+        self.fg = contrast_colour(clean)
+        DRAW_COLOR = self.fg
+        sprites = []
+        isz_ = windows_icon_size()
+        for name, rect, it in icons:
+            x0, y0, x1, y1 = rect
+            r = (max(0, x0), max(0, y0), min(vw, x1), min(vh, y1))
+            png = png2 = None
+            shell_img = None
+            if it and it.get("image"):
+                try:
+                    shell_img = shell_icon_rgba(it.get("image"))
+                except Exception:
+                    shell_img = None
+            if shell_img is not None and r == (x0, y0, x1, y1):
+                # transparent shell icon, centred horizontally in its cell
+                cw, ch = x1 - x0, y1 - y0
+                ix = (cw - shell_img[0]) // 2
+                link = str(it.get("path", "")).lower().endswith(".lnk")
+                try:
+                    png2 = compose_icon_sprite(shell_img, cw, ch, ix, 2, link)
+                    # overlay badges only for icons whose Explorer picture is a
+                    # thumbnail / folder preview (differs from the plain icon)
+                    preview = bool(it.get("image_icononly")) and it.get("image_icononly") != it.get("image")
+                    if wall is not None and not link and preview:
+                        png2 = add_screen_overlay(png2, shell_img, shot, wall, it,
+                                                  (x0, y0, x1, y1), vx, vy, ox, oy, link)
+                    png = png2          # label is a separate text item
+                except Exception:
+                    png = png2 = None
+            if png is None:
+                try:
+                    png = sprite_ppm_alpha(shot, clean, r)
+                except Exception:
+                    png = None
+                try:
+                    cut = r[1] + 2 + self.label_top
+                    if cut < r[3]:
+                        png2 = sprite_ppm_alpha(shot, clean, (r[0], r[1], r[2], cut))
+                except Exception:
+                    png2 = None
+                sprites.append((name, r, png, png2, False,
+                                shortcut_targets_game(str(it.get("path", "")))))
+                continue
+            sprites.append((name, r, png, png2, True,
+                            shortcut_targets_game(str(it.get("path", "")))))
+        if sprites:
+            self.real_icons = sprites
+        self.win_shot = clean
+        if self.args.background == "black":
+            black = ScreenImage(vw, vh)
+            self.win_shot = black
+            DRAW_COLOR = "#ffffff"
+            self.fg = DRAW_COLOR
+        self.log(f"windows scene: {len(sprites)} real icons, fg {self.fg}, "
+                 f"background {self.args.background}")
+
+    def _find_icons(self):
+        theme = self.theme
+        if theme == "other":
+            folders = [os.path.join(os.path.expanduser("~"), "Desktop")]
+        elif IS_WINDOWS and self.win_api:
+            folders = self.win_api.desktop_folders()
+            prof = os.environ.get("USERPROFILE", os.path.expanduser("~"))
+            for extra in (os.path.join(os.environ.get("OneDrive", ""), "Desktop"),
+                          os.path.join(prof, "OneDrive", "Desktop"),
+                          os.path.join(prof, "Desktop"),
+                          os.path.join(os.environ.get("PUBLIC", ""), "Desktop")):
+                if extra and os.path.isdir(extra) and extra not in folders:
+                    folders.append(extra)
+        else:
+            folders = [linux_desktop_dir()]
+        items = list_desktop_items(folders, theme)
+        if len(items) <= (1 if theme == "windows" else 0):
+            items = list(FALLBACK_ICONS[theme])
+        return items
+
+    def _icon_layout(self, n):
+        px, py, pw, ph = self.prim
+        if self.win_api and not self.demo:
+            l, t, r, b = self.win_api.work_area()
+            sx, sy = self.win_api.icon_spacing()
+            ox, oy = l - self.bounds[0], t - self.bounds[1]
+            rows = max(1, int((b - t) // sy))
+            return grid_positions(n, ox + 2, oy + 2, sx, sy, rows, cols_max=12)
+        sx, sy = (78, 82) if self.theme == "windows" else (96, 100)
+        top = 6 if self.theme == "windows" else (6 if self.demo else 36)
+        rows = max(1, int((ph - top - 50) // sy))
+        return grid_positions(n, px + 6, py + top, sx, sy, rows, cols_max=10)
+
+    def _draw_icon(self, ic, idx):
+        c = self.canvas
+        tag = f"icon{idx}"
+        ic.tag = tag
+        for stroke in ICON_SHAPES.get(ic.kind, ICON_SHAPES["doc"]):
+            _poly(c, stroke, ic.x, ic.y, width=2, tags=("icon", tag))
+        label = ic.label if len(ic.label) <= 22 else ic.label[:20] + "\u2026"
+        ic.label_item = c.create_text(ic.x, ic.y + 19, text=label, fill=DRAW_COLOR, width=74,
+                                      anchor="n", justify="center", font=self.label_font,
+                                      tags=("icon", tag))
+
+    def _add_pilot(self, ic):
+        c = self.canvas
+        if self.theme == "other":
+            ic.pilot = "horse"
+            ic.horse_items = []
+            for stroke in CAROUSEL_HORSE_SHAPE:
+                ic.horse_items.append(_poly(c, stroke, ic.x, ic.y - 27, width=1.5,
+                                            tags=("icon", ic.tag)))
+            ic.bob = angle()
+        elif self.theme == "windows":
+            top = getattr(ic, "cell_top", -21) + 4
+            ic.pilot = c.create_oval(ic.x - 4, ic.y + top - 8, ic.x + 4, ic.y + top,
+                                     fill=PILOT_COLORS["green"], outline=WHITE, width=1,
+                                     tags=("icon", ic.tag))
+        else:
+            for stroke in PENGUIN_SHAPE:
+                _poly(c, stroke, ic.x - 8, ic.y - 25, width=1.5, tags=("icon", ic.tag))
+            for stroke in GNOME_SHAPE:
+                _poly(c, stroke, ic.x + 8, ic.y - 22, width=1.5, tags=("icon", ic.tag))
+            ic.pilot = True
+
+    def build_icons(self):
+        for ic in self.icons:
+            if ic.tag:
+                self.canvas.delete(ic.tag)
+        self.icons = []
+        self.asteroids_spots = []
+        if self.real_icons:
+            self.sprite_photos = []
+            for i, entry in enumerate(self.real_icons):
+                label, rect, png, png2 = entry[:4]
+                shell_sprite = len(entry) > 4 and entry[4]
+                # Cindy, Dec 16 10:46: Asteroids icons/launchers are normal icons and
+                # targets again (no longer turned into saucers).
+                x0, y0, x1, y1 = rect
+                ic = Icon(label, "real", (x0 + x1) / 2.0, (y0 + y1) / 2.0)
+                ic.half = ((x1 - x0) / 2.0, (y1 - y0) / 2.0)
+                ic.cell_top = y0 - (y0 + y1) / 2.0
+                ic.tag = f"icon{i}"
+                def load(data):
+                    if not data:
+                        return None
+                    try:
+                        ph = self.tk.PhotoImage(master=self.root, data=data, format="png")
+                        self.sprite_photos.append(ph)
+                        return ph
+                    except self.tk.TclError:
+                        return None
+                photo = load(png)
+                if photo is not None:
+                    ic.sprite = photo
+                    ic.photo_full = photo
+                    ic.photo_nolabel = load(png2)
+                    ic.nolabel_dy = 0.0
+                    if ic.photo_nolabel is not None:
+                        ic.nolabel_dy = (ic.photo_nolabel.height() - photo.height()) / 2.0
+                    ic.image_item = self.canvas.create_image(ic.x, ic.y, image=photo,
+                                                             tags=("icon", ic.tag))
+                    if shell_sprite:
+                        # names are drawn as text under the picture and hidden once moving
+                        lab = label if len(label) <= 40 else label[:38] + "\u2026"
+                        ic.label_item = self.canvas.create_text(
+                            ic.x, y0 + 2 + windows_icon_size() + 4, text=lab, fill=DRAW_COLOR,
+                            width=max(40, x1 - x0 - 2), anchor="n", justify="center",
+                            font=self.label_font, tags=("icon", ic.tag))
+                else:
+                    self._draw_icon(ic, i)
+                self.icons.append(ic)
+            self.panic = False
+            self.kills_this_set = 0
+            self.restore_at = None
+            return
+        pos = self._icon_layout(len(self.desktop_items))
+        for i, ((label, kind), (x, y)) in enumerate(zip(self.desktop_items, pos)):
+            ic = Icon(label, kind, x, y)
+            self._draw_icon(ic, i)
+            self.icons.append(ic)
+        self.panic = False
+        self.kills_this_set = 0
+        self.restore_at = None
+
+    def _move_icon(self, ic, nx, ny):
+        self.canvas.move(ic.tag, nx - ic.x, ny - ic.y)
+        ic.x, ic.y = nx, ny
+
+    # ---- helpers ----------------------------------------------------------
+    @staticmethod
+    def _clear_items_static(canvas, items):
+        for it in items:
+            canvas.delete(it)
+        items.clear()
+
+    def _clear_items(self, items):
+        self._clear_items_static(self.canvas, items)
+
+
+
+    def explode(self, x, y, n=12, color=None, speed=110.0, life=0.8, length=8.0, gravity=0.0,
+                hazard=None):
+        c = self.canvas
+        if color is None:
+            color = DRAW_COLOR
+        for _ in range(n):
+            item = self.particles.take()
+            if item is None:
+                return
+            a = angle()
+            sp = min(speed * 3, wait_time(speed))
+            ln = length * (0.5 + 0.5 * min(1.0, wait_time(1.0)))
+            c.itemconfigure(item, fill=color, width=1.5)
+            self.particles.live.append([item, x, y, math.cos(a) * sp, math.sin(a) * sp,
+                                       angle(), angle(-6, 6), ln,
+                                       min(life * 2.5, wait_time(life)), gravity, hazard])
+
+    def fire(self, x, y, ang, speed, team, life=None):
+        item = self.bullets.take()
+        if item is None:
+            return
+        if life is None:
+            life = min(2.4, 0.55 * max(self.W, self.H) / speed)
+        self.canvas.coords(item, x - 2, y - 2, x + 2, y + 2)
+        self.bullets.live.append([item, x, y, math.cos(ang) * speed, math.sin(ang) * speed,
+                                  life, team])
+
+    def wrap(self, x, y, m=24):
+        if x < -m:
+            x += self.W + 2 * m
+        elif x > self.W + m:
+            x -= self.W + 2 * m
+        if y < -m:
+            y += self.H + 2 * m
+        elif y > self.H + m:
+            y -= self.H + 2 * m
+        return x, y
+
+    def bounce(self, x, y, vx, vy, mx, my):
+        """Cindy 12:10: bounce off the display edges instead of wrapping.
+        Returns (x, y, vx, vy, hit_x, hit_y)."""
+        hx = hy = False
+        if x < mx:
+            x, vx, hx = mx + (mx - x), abs(vx), True
+        elif x > self.W - mx:
+            x, vx, hx = self.W - mx - (x - (self.W - mx)), -abs(vx), True
+        if y < my:
+            y, vy, hy = my + (my - y), abs(vy), True
+        elif y > self.H - my:
+            y, vy, hy = self.H - my - (y - (self.H - my)), -abs(vy), True
+        return x, y, vx, vy, hx, hy
+
+    def alive_icons(self):
+        return [ic for ic in self.icons if ic.alive]
+
+    def builder_alive(self):
+        """The Anthropic builder counts as an icon until it is destroyed."""
+        return not getattr(self, "builder_dead", False)
+
+    def icons_alive_count(self):
+        # Cindy 11:35: the builder is counted nowhere (win check, survivor bonus)
+        return len(self.alive_icons())
+
+    def icons_dead_count(self):
+        return len(self.icons) - len(self.alive_icons())
+
+    def bricks_on_screen(self):
+        """Solid bricks still on screen (dashed bricks score nothing)."""
+        return sum(1 for w in self.walls for b in w.bricks
+                   if b.alive and not getattr(b, "dashed", False))
+
+    @staticmethod
+    def nearest(objs, x, y):
+        best, bd = None, 1e18
+        for o in objs:
+            d = (o.x - x) ** 2 + (o.y - y) ** 2
+            if d < bd:
+                best, bd = o, d
+        return best, math.sqrt(bd) if best else 1e9
+
+    # ---- round management ------------------------------------------------
+    def start_round(self):
+        c = self.canvas
+        for s in self.saucers:
+            c.delete(s.tag)
+        self.saucers = []
+        for w in self.walls:
+            c.delete(w.tag)
+        self.walls = []
+        if self.ship:
+            c.delete("ship")
+        self.ship = None
+        if self.builder:
+            c.delete("builder")
+        self.builder = None
+        for it, _ in self.labels:
+            c.delete(it)
+        self.labels = []
+        for it in self.craters:
+            c.delete(it)
+        self.craters = []
+        self.particles.clear()
+        self.bullets.clear()
+        self._clear_items(self.board_items)
+        self._clear_items(self.banner_items)
+        self.score_ufo = 0
+        self.score_def = 0
+        self.build_icons()
+        now = time.monotonic()
+        self.phase = "play"
+        self.round_start = now
+        self.round_end = now + self.args.round_minutes * 60.0
+        self.next_wave = now + 1.5
+        self.defender_due = None
+        # Cindy 13:06: every round always gets at least one triangle: it is due
+        # 20 s + exponential (mean 8 s) after the round starts, redrawn past 45 s
+        # (panic can still bring it sooner).
+        if self.theme == "windows":
+            d = 20.0 + wait_time(8.0)
+            while d > 45.0:
+                d = 20.0 + wait_time(8.0)
+            self.defender_due = now + d
+        self.defender_arrived = False
+        self.next_build = None
+        self.saucers_spawned = 0
+        self.saucers_killed = 0
+        self.builder_used = False
+        self.builder_dead = False
+        self.builder_trips = 0
+        self.houses_built = 0         # Cindy 12:30: at most two Anthropic houses per round
+        # Cindy 11:42: the builder enters every round 30-60 s after the round starts:
+        # 30 s + exponential delay (mean 10 s), resampled if it would pass 60 s.
+        delay = 30.0 + wait_time(10.0)
+        while delay > 60.0:
+            delay = 30.0 + wait_time(10.0)
+        self.next_build = now + delay
+        self.builder_due = self.next_build
+        self.round_recorded = False
+        self.round_winner = None      # "ufo", "def", "tie" once the round has ended
+        self.stats["rounds"] += 1
+        self.log(f"STATE round {self.stats['rounds']} start ({len(self.icons)} icons, "
+                 f"theme {self.theme})")
+
+    def ufos_left(self):
+        """Saucers still alive in the round's finite force: not yet spawned
+        plus those on screen."""
+        unspawned = max(0, ROUND_UFO_COUNT - getattr(self, "saucers_spawned", 0))
+        return unspawned + len(self.saucers)
+
+    def ufo_wipeout(self):
+        """True when no icon is left alive (Cindy, Dec 16: either side's alive
+        count reaching zero ends the round)."""
+        if not self.icons:
+            return False
+        # Cindy 11:34: the builder can no longer die, so the UFO wipeout depends
+        # only on the real icons; otherwise the round could never end this way.
+        return not self.alive_icons()
+
+    def start_ufo_win(self, now):
+        """UFO wiped out every icon and every defender ship: big bonus, brief
+        'UFO WINS' message, then a new round starts automatically."""
+        self.score_ufo += UFO_WIN_BONUS
+        self.phase = "ufowin"
+        self.ufowin_end = now + UFO_WIN_SECONDS
+        self.restore_at = None
+        px, py, pw, ph = self.prim
+        big = max(30, int(ph / 13))
+        mid = max(14, int(ph / 42))
+        self._clear_items(self.banner_items)
+        self.banner_items = []
+        self.round_winner = "ufo"
+        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        big = self.fit_size("ROUND OVER: UFO SIDE WON", big, pw)
+        self.banner_items.extend(vtext(self.canvas, "ROUND OVER: UFO SIDE WON", px + pw / 2, py + ph * 0.38,
+                                       big, width=3, tags=("banner",)))
+        # Cindy 11:39: show SCORE = round score + bonus (already in score_ufo)
+        self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_ufo:06d}",
+                                       px + pw / 2, py + ph * 0.38 + big * 1.6, mid,
+                                       tags=("banner",)))
+        for k, line in enumerate(self.bank_lines(dname)):
+            self.banner_items.extend(vtext(self.canvas, line, px + pw / 2,
+                                           py + ph * 0.38 + big * 1.6 + mid * (2.0 + 1.5 * k), mid,
+                                           tags=("banner",)))
+        self.banner_until = self.ufowin_end
+        self.update_hud(force=True)
+        self.log(f"STATE ufo wins: all icons and defenders destroyed, bonus {UFO_WIN_BONUS}")
+
+    def win_side_wins(self):
+        """True when no saucer of the round's force is left alive while at
+        least one icon survives."""
+        if not self.icons or self.icons_alive_count() == 0:
+            return False
+        return self.ufos_left() == 0
+
+    def start_side_win(self, now, side):
+        """side 'win': every saucer of the round gone, ship and icon left."""
+        self.score_def += UFO_WIN_BONUS
+        self.phase = "ufowin"
+        self.ufowin_end = now + UFO_WIN_SECONDS
+        self.restore_at = None
+        px, py, pw, ph = self.prim
+        big = max(30, int(ph / 13))
+        mid = max(14, int(ph / 42))
+        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        self._clear_items(self.banner_items)
+        self.banner_items = []
+        self.round_winner = "def"
+        big = self.fit_size(f"ROUND OVER: {dname} SIDE WON", big, pw)
+        self.banner_items.extend(vtext(self.canvas, f"ROUND OVER: {dname} SIDE WON", px + pw / 2, py + ph * 0.38,
+                                       big, width=3, tags=("banner",)))
+        # Cindy 11:39: show SCORE = round score + bonus (already in score_def)
+        self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_def:06d}",
+                                       px + pw / 2, py + ph * 0.38 + big * 1.6, mid,
+                                       tags=("banner",)))
+        for k, line in enumerate(self.bank_lines(dname)):
+            self.banner_items.extend(vtext(self.canvas, line, px + pw / 2,
+                                           py + ph * 0.38 + big * 1.6 + mid * (2.0 + 1.5 * k), mid,
+                                           tags=("banner",)))
+        self.banner_until = self.ufowin_end
+        self.update_hud(force=True)
+        self.log(f"STATE {dname} wins: all saucers gone, ship and icons survive, "
+                 f"bonus {UFO_WIN_BONUS}")
+
+    @staticmethod
+    def fit_size(text, size, pw):
+        """Shrink a banner size until the text fits the screen width."""
+        while size > 12 and vtext_width(text, size) > pw * 0.92:
+            size -= 1
+        return size
+
+    def banked_scores(self):
+        """Cindy 11:37: only the round winner's score is added to its aggregate;
+        the loser gets zero, and a tie banks nothing. A round left unfinished
+        (quit mid-round) banks both scores as before."""
+        w = getattr(self, "round_winner", None)
+        if w == "ufo":
+            return self.score_ufo, 0
+        if w == "def":
+            return 0, self.score_def
+        if w == "tie":
+            return 0, 0
+        return self.score_ufo, self.score_def
+
+    def bank_lines(self, dname):
+        u, d = self.banked_scores()
+        w = getattr(self, "round_winner", None)
+        if w == "tie":
+            return ["TIE: NEITHER SIDE ADDS TO ITS TOTAL"]
+        # Cindy 12:48/12:49: only the winner, shown as its GAME TOTAL (the running
+        # total on the high-score board, including this round)
+        if w == "ufo":
+            return [f"GAME TOTAL  UFO {self.game_total('UFO', u):06d}"]
+        if w == "def":
+            return [f"GAME TOTAL  {dname} {self.game_total(dname, d):06d}"]
+        return [f"GAME TOTAL  UFO {self.game_total('UFO', 0):06d}   "
+                f"{dname} {self.game_total(dname, 0):06d}"]
+
+    def game_total(self, name, added):
+        """Running total for one side over the high-score window, plus this
+        round's banked score when it is not on disk yet."""
+        try:
+            games = prune_games([g for g in load_games() if not g.get("rival")])
+            tot = sum(int(g["score"]) for g in games if g["name"] == name)
+        except Exception:
+            tot = 0
+        if not getattr(self, "round_recorded", False):
+            tot += int(added)
+        return tot
+
+    def record_scores(self):
+        """Add this round's scores to the weekly totals on disk (once per round).
+        Only the winner's score counts; the loser banks zero (Cindy 11:37)."""
+        if getattr(self, "round_recorded", False):
+            return [], []
+        self.round_recorded = True
+        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        u, d = self.banked_scores()
+        try:
+            return add_scores([("UFO", u), (dname, d)], dname=dname)
+        except Exception as exc:          # a bad scores file must not stop the game
+            self.log(f"scores unavailable: {exc!r}")
+            return [], []
+
+    def start_timeover(self):
+        survivors = self.icons_alive_count()   # real icons only (Cindy 11:35)
+        self.score_def += 50 * survivors
+        # Cindy 11:37: time ran out: the higher round score wins; a tie banks nothing
+        if self.score_ufo > self.score_def:
+            self.round_winner = "ufo"
+        elif self.score_def > self.score_ufo:
+            self.round_winner = "def"
+        else:
+            self.round_winner = "tie"
+        self.phase = "timeover"
+        self.timeover_end = time.monotonic() + self.args.gameover_seconds
+        c = self.canvas
+        for s in self.saucers:
+            c.delete(s.tag)
+        self.saucers = []
+        for w in self.walls:
+            c.delete(w.tag)
+        self.walls = []
+        c.delete("ship")
+        self.ship = None
+        c.delete("builder")
+        self.builder = None
+        for ic in self.icons:
+            if ic.tag:
+                c.delete(ic.tag)
+        self.icons = []
+        for it in self.craters:
+            c.delete(it)
+        self.craters = []
+        self.bullets.clear()
+        self._clear_items(self.banner_items)
+        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        table, ranks = self.record_scores()
+        self.draw_board(table, ranks, dname)
+        self.update_hud(force=True)
+        self.log(f"STATE timeover (UFO {self.score_ufo}, {dname} {self.score_def}, "
+                 f"{survivors} survivors)")
+
+    def draw_board(self, table, ranks, dname):
+        self._clear_items(self.board_items)
+        px, py, pw, ph = self.prim
+        cx = px + pw / 2
+        big = max(30, int(ph / 13))
+        mid = max(14, int(ph / 42))
+        y = py + ph * 0.10
+        add = self.board_items.extend
+        w = getattr(self, "round_winner", None)
+        who = {"ufo": "UFO SIDE WON", "def": f"{dname} SIDE WON", "tie": "TIE"}.get(w, "")
+        title = f"ROUND OVER: {who}" if who else "GAME TIME OVER"
+        add(vtext(self.canvas, title, cx, y, self.fit_size(title, big, pw), width=3,
+                  tags=("board",)))
+        y += big * 1.7
+        add(vtext(self.canvas, f"ROUND TOTAL   UFO {self.score_ufo:06d}     {dname} {self.score_def:06d}",
+                  cx, y, mid, tags=("board",)))
+        y += mid * 1.6
+        for line in self.bank_lines(dname):
+            add(vtext(self.canvas, line, cx, y, mid * 0.85, tags=("board",)))
+            y += mid * 1.5
+        y += mid * 1.1
+        add(vtext(self.canvas, "HIGH SCORES", cx, y, mid, tags=("board",)))
+        y += mid * 2.0
+        rows = list(table[:BOARD_SIZE])
+        # always exactly 10 rows: pad with blank "---" placeholders scoring 0
+        while len(rows) < BOARD_SIZE:
+            rows.append({"name": "---", "score": 0, "date": ""})
+        for i, e in enumerate(rows):
+            mark = ">" if i in ranks else " "
+            line = f"{mark}{i + 1:2d}. {e.get('name', '???'):4s}  {int(e.get('score', 0)):06d}  {e.get('date', '')}"
+            add(vtext(self.canvas, line, cx, y, mid * 0.85, tags=("board",)))
+            y += mid * 1.55
+        self.countdown_y = y + mid
+        self.countdown_items = []
+        self.countdown_text = None
+
+    def step_timeover(self, now, dt):
+        left = max(0, int(math.ceil(self.timeover_end - now)))
+        text = f"NEW GAME IN {left:02d}"
+        if text != self.countdown_text:
+            self._clear_items(self.countdown_items)
+            px, py, pw, ph = self.prim
+            self.countdown_items = vtext(self.canvas, text, px + pw / 2, self.countdown_y,
+                                         max(14, int(ph / 42)), tags=("board",))
+            self.countdown_text = text
+        self.update_particles(dt)
+        if now >= self.timeover_end:
+            self._clear_items(self.countdown_items)
+            self.start_round()
+
+    # ---- HUD -------------------------------------------------------------
+    def update_hud(self, force=False):
+        px, py, pw, ph = self.prim
+        size = max(14, int(ph / 45))
+        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        if self.phase == "play":
+            left = max(0, self.round_end - time.monotonic())
+            clock = f"{int(left // 60):02d}:{int(left % 60):02d}"
+        else:
+            clock = "00:00"
+        want = {
+            "ufo": (f"UFO {self.score_ufo:06d}", px + pw * 0.30, "c"),
+            "clock": (clock, px + pw * 0.5, "c"),
+            "def": (f"{dname} {self.score_def:06d}", px + pw * 0.70, "c"),
+        }
+        # live counts for both sides (Cindy, Dec 16): kills in red, alive in green.
+        # UFO side: saucers killed / saucers left in the round's finite force.
+        # WIN side: icons killed / icons alive.  Each pair is stacked in the gap
+        # between the UFO score and the clock, and between the clock and WIN.
+        # Cindy 11:31: the HUD icon count includes only real target icons, not the builder
+        ialive = len(self.alive_icons())
+        ikilled = len(self.icons) - ialive
+        ukilled = getattr(self, "saucers_killed", 0)
+        ualive = self.ufos_left()
+        pairs = {
+            "ufo": ((f"DEAD {ukilled:02d}", HUD_RED), (f"ALIENS {ualive:02d}", HUD_GREEN)),
+            "win": ((f"DEAD {ikilled:02d}", HUD_RED), (f"ICONS {ialive:02d}", HUD_GREEN)),
+        }
+        half = lambda t, sz: vtext_width(t, sz) / 2.0
+        gap_u = (want["ufo"][1] + half(want["ufo"][0], size),
+                 want["clock"][1] - half(clock, size))
+        gap_w = (want["clock"][1] + half(clock, size),
+                 want["def"][1] - half(want["def"][0], size))
+        texts = [t for pr in pairs.values() for t, _ in pr]
+        csize = size
+        # stacked in each gap: KILLS (red) over ALIVE (green)
+        while csize > 8 and any(
+                max(vtext_width(t, csize) for t in texts) > (g[1] - g[0]) - 18
+                for g in (gap_u, gap_w)):
+            csize -= 1
+        # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
+        csize = max(6, int(round(csize * 0.75)))
+        line = csize * 1.3
+        for key, spec in want.items():
+            text, x, anchor = spec[:3]
+            if force or self.hud_text.get(key) != text:
+                for it in self.hud_items.get(key, []):
+                    self.canvas.delete(it)
+                self.hud_items[key] = vtext(self.canvas, text, x, py + 10, size,
+                                            anchor=anchor, tags=("hud",))
+                self.hud_text[key] = text
+        # Cindy, Dec 16: UFO pair at the far left, WIN pair at the far right
+        # Cindy, Dec 16: about 1.5 inches (140 px at 1440 wide) in from the edges;
+        # the label word is white, the number keeps its red/green colour.
+        inset = pw * 140.0 / 1440.0
+        gap_px = 8.0
+        ufo_left_limit = want["ufo"][1] - vtext_width(want["ufo"][0], size) / 2.0
+        win_right_limit = want["def"][1] + vtext_width(want["def"][0], size) / 2.0
+        ufo_w = max(vtext_width(t, csize) for t, _ in pairs["ufo"])
+        win_w = max(vtext_width(t, csize) for t, _ in pairs["win"])
+        left_x = px + inset
+        if left_x + ufo_w > ufo_left_limit - gap_px:      # would reach the UFO score
+            left_x = max(px + 4, ufo_left_limit - gap_px - ufo_w)
+        right_x = px + pw - inset
+        if right_x - win_w < win_right_limit + gap_px:    # would reach the WIN score
+            right_x = min(px + pw - 4, win_right_limit + gap_px + win_w)
+        for side, ex, anchor in (("ufo", left_x, "w"), ("win", right_x, "e")):
+            for row, (text, fill) in enumerate(pairs[side]):
+                key = f"{side}{row}"
+                if force or self.hud_text.get(key) != text or self.hud_csize.get(key) != csize:
+                    for it in self.hud_items.get(key, []):
+                        self.canvas.delete(it)
+                    word, _, num = text.partition(" ")
+                    yy = py + 3 + row * line
+                    if anchor == "w":
+                        items = vtext(self.canvas, word, ex, yy, csize, anchor="w",
+                                      fill=DRAW_COLOR, tags=("hud",))
+                        nx = ex + vtext_width(word + " ", csize)
+                        items += vtext(self.canvas, num, nx, yy, csize, anchor="w",
+                                       fill=fill, tags=("hud",))
+                    else:
+                        items = vtext(self.canvas, num, ex, yy, csize, anchor="e",
+                                      fill=fill, tags=("hud",))
+                        wx = ex - vtext_width(num + " ", csize)
+                        items += vtext(self.canvas, word, wx, yy, csize, anchor="e",
+                                       fill=DRAW_COLOR, tags=("hud",))
+                    self.hud_items[key] = items
+                    self.hud_text[key] = text
+                    self.hud_csize[key] = csize
+
+    # ---- spawning ----------------------------------------------------------
+    def spawn_saucer(self, small, at=None):
+        c = self.canvas
+        left = chance(0.5)
+        x = -25.0 if left else self.W + 25.0
+        y = exp_between(self.H * 0.1, self.H * 0.9)
+        speed = 115.0 if small else 70.0
+        if at is not None:              # an Asteroids shortcut icon turned saucer
+            x, y = at
+        s = Saucer(small, x, y, speed if left else -speed, 0.0)
+        now = time.monotonic()
+        s.turn_t = now + wait_time(2.5)
+        s.shot_t = now + wait_time(1.8 if small else 2.6)
+        s.leave_t = now + wait_time(75.0)
+        self._saucer_seq = getattr(self, "_saucer_seq", 0) + 1
+        s.tag = f"saucer{self._saucer_seq}"
+        sc = s.scale
+        s.plane = False          # airplanes removed at Cindy's request
+        shape = PLANE_SHAPE if s.plane else SAUCER_SHAPE
+        flip = -1.0 if (s.plane and s.vx < 0) else 1.0
+        for stroke in shape:
+            _poly(c, [(px * sc * flip, py * sc) for px, py in stroke], x, y,
+                  width=2 if not small else 1.5, tags=("saucer", s.tag))
+        self.saucers.append(s)
+
+    def spawn_wave(self):
+        cap = 3                 # Cindy 12:11: cap simultaneous UFOs at 3 (was 9)
+        left = ROUND_UFO_COUNT - getattr(self, "saucers_spawned", 0)
+        if left <= 0:
+            return                      # the round's UFO force is used up
+        # Cindy 12:20: original 09:29 wave sizes (geometric); only the cap is 3
+        if self.defender_arrived:
+            n = min(geometric(0.4), 6)
+        else:
+            n = min(geometric(0.55), 3) + (1 if not self.saucers else 0)
+        n = min(n, left)
+        for _ in range(n):
+            if len(self.saucers) >= cap:
+                break
+            self.spawn_saucer(small=chance(0.3))
+            self.saucers_spawned = getattr(self, "saucers_spawned", 0) + 1
+        self.log(f"wave of {n} (now {len(self.saucers)} saucers)")
+
+    def launch_ship(self):
+        c = self.canvas
+        px, py, pw, ph = self.prim
+        x, y = px + 34, py + ph - 34
+        self.ship = {"x": x, "y": y, "vx": 0.0, "vy": -90.0, "a": -math.pi / 2,
+                     "fire_t": time.monotonic() + 0.8, "thrust": False}
+        self.ship_item = c.create_line(0, 0, 0, 0, fill=DRAW_COLOR, width=2, joinstyle="round",
+                                       tags=("ship",))
+        self.flame_item = c.create_line(0, 0, 0, 0, fill=DRAW_COLOR, width=1.5, tags=("ship",))
+        logo = []
+        for stroke in WINDOWS_LOGO:
+            logo.append(_poly(c, stroke, x, y, width=2, tags=("fx",)))
+        for it in logo:
+            self.labels.append((it, time.monotonic() + 1.4))
+        if not self.defender_arrived:
+            self.defender_arrived = True
+            self.next_wave = time.monotonic() + wait_time(4.0)   # ...and more aliens arrive
+        self.log("defender ship launched")
+
+    def draw_ship(self):
+        s = self.ship
+        a, x, y = s["a"], s["x"], s["y"]
+        ca, sa = math.cos(a), math.sin(a)
+
+        def p(fx, fy):
+            return x + fx * ca - fy * sa, y + fx * sa + fy * ca
+        pts = [p(16, 0), p(-10, 9), p(-6, 0), p(-10, -9), p(16, 0)]
+        self.canvas.coords(self.ship_item, *[v for pt in pts for v in pt])
+        if s["thrust"] and (self.frame_no % 4) < 2:
+            fl = [p(-7, 4), p(-16, 0), p(-7, -4)]
+            self.canvas.coords(self.flame_item, *[v for pt in fl for v in pt])
+            self.canvas.itemconfigure(self.flame_item, state="normal")
+        else:
+            self.canvas.itemconfigure(self.flame_item, state="hidden")
+
+    def make_wall(self):
+        """Pick a site and plan one Anthropic house. Cindy 12:54: the builder
+        lays two houses a round, so the site avoids any standing wall."""
+        px, py, pw, ph = self.prim
+        for _try in range(40):
+            tx = exp_between(px + pw * 0.22, px + pw * 0.78 - 210)
+            ty = exp_between(py + ph * 0.25, py + ph * 0.75 - 84)
+            clash = False
+            for o in self.walls:
+                ow, oh = o.cols * o.bw, o.rows * o.bh
+                if tx < o.x + ow + 60 and o.x < tx + ow + 60 and \
+                        ty < o.y + oh + 60 and o.y < ty + oh + 60:
+                    clash = True
+                    break
+            if not clash:
+                break
+        trap = chance(0.4)
+        wall = Wall(tx, ty, trap)
+        self._wall_seq = getattr(self, "_wall_seq", 0) + 1
+        wall.tag = f"wall{self._wall_seq}"
+        order = TRAP_ORDER if trap else SAFE_ORDER
+        p = 0.42 if trap else 0.5
+        plan = []
+        for col in range(wall.cols):                       # roof
+            plan.append((tx + col * wall.bw, ty))
+        for row in range(1, wall.rows):                    # two pillars
+            plan.append((tx, ty + row * wall.bh))
+            plan.append((tx + (wall.cols - 1) * wall.bw, ty + row * wall.bh))
+        wall.plan = [(bx, by, pick(order, p)) for bx, by in plan]
+        self.walls.append(wall)
+        self.houses_built = getattr(self, "houses_built", 0) + 1
+        self.log(f"house {self.houses_built} planned (trap={trap})")
+        return wall
+
+    def start_builder(self):
+        c = self.canvas
+        # Cindy 12:55: two enclosures per trip when no walls are already up
+        # Cindy 12:57: not always two, but with high probability (90%, geometric try)
+        pair = (not any(o.standing() or not o.complete for o in self.walls)) and chance(0.9)
+        self.builder_trips = getattr(self, "builder_trips", 0) + 1
+        wall = self.make_wall()
+        tx, ty = wall.x, wall.y
+        sx = -30 if chance(0.5) else self.W + 30
+        self.builder = {"x": sx, "y": ty - 40, "wall": wall, "state": "fly", "pair": pair,
+                        "next_brick": 0.0, "beam": None}
+        for stroke in ANTHROPIC_SHAPE:
+            _poly(c, stroke, sx, ty - 40, width=2, tags=("builder",))
+        self.builder["beam"] = c.create_line(0, 0, 0, 0, fill=DRAW_COLOR, width=1, dash=(3, 3),
+                                             state="hidden", tags=("builder",))
+        # Cindy 11:58/11:59: no floor yet; in AD the builder lays the whole marble
+        # floor when it arrives at the site, then builds the wall on top of it.
+        self.builder_used = True          # one builder at a time
+
+    def destroy_builder(self, by="ufo"):
+        """The Anthropic builder was shot: it is gone for the rest of the round
+        and lays no more bricks; walls already built stay."""
+        b = self.builder
+        if b is None:
+            return
+        self.explode(b["x"], b["y"], n=16, length=10)
+        self.canvas.delete("builder")
+        w = b["wall"]
+        if not w.complete:
+            w.plan = []
+            w.complete = True
+            w.end_t = time.monotonic() + wait_time(70.0)
+            self.drop_unlaid_floor(w)
+        self.builder = None
+        self.builder_used = True
+        self.builder_dead = True          # counts as a dead icon for WIN
+        if by == "ufo":
+            # icon value plus 10 for every brick on screen at that moment
+            self.score_ufo += 100 + 10 * self.bricks_on_screen()
+        # a WIN bullet: dead icon, but no points to either side
+        self.log(f"builder destroyed by {by}: no more walls this round")
+
+    def draw_floor(self, wall):
+        """Cindy, Dec 16 11:14: white marble floor under the wall: white / off-white
+        slabs with soft gray veining and subtle tile seams, so the bricks stand out
+        from the background. Decoration only: icons move over it, shots pass as before."""
+        c = self.canvas
+        pad = 6
+        x0 = wall.x - pad
+        y0 = wall.y - pad
+        x1 = wall.x + wall.cols * wall.bw + pad
+        y1 = wall.y + wall.rows * wall.bh + pad
+        slabs = ("#f7f7f5", "#efefec", "#fbfbf9", "#e9e9e6")
+        veins = ("#c9c9c6", "#d6d6d3", "#bcbcb8")
+        seam = "#cfcfcc"
+        items = []
+        # base: the interior floor only (inside the brick ring); the tiles under the
+        # bricks are drawn per brick in draw_floor_tile and go when the brick goes
+        items.append(c.create_rectangle(wall.x + wall.bw, wall.y + wall.bh,
+                                        wall.x + (wall.cols - 1) * wall.bw,
+                                        wall.y + wall.rows * wall.bh + pad,
+                                        fill=slabs[0], outline="",
+                                        tags=("wall", wall.tag, "floor")))
+        tile_w, tile_h = 44, 30
+        row = 0
+        x0, y0 = wall.x + wall.bw, wall.y + wall.bh
+        x1, y1 = wall.x + (wall.cols - 1) * wall.bw, wall.y + wall.rows * wall.bh + pad
+        y = y0
+        while y < y1:
+            yb = min(y + tile_h, y1)
+            col = 0
+            x = x0 + (-tile_w / 2 if row % 2 else 0)
+            while x < x1:
+                xa, xe = max(x, x0), min(x + tile_w, x1)
+                if xe - xa > 1:
+                    items.append(c.create_rectangle(xa, y, xe, yb, fill=slabs[(row + col) % len(slabs)],
+                                                    outline=seam, width=1,
+                                                    tags=("wall", wall.tag, "floor")))
+                    for v in range(3):
+                        vx = xa + 4 + ((row * 7 + col * 11 + v * 13) % max(1, int(xe - xa - 12)))
+                        vy = y + 4 + ((row * 5 + col * 3 + v * 9) % max(1, int(yb - y - 10)))
+                        items.append(c.create_line(vx, vy + 5, vx + 5, vy + 2, vx + 9, vy + 4, vx + 13, vy,
+                                                   fill=veins[(row + col + v) % len(veins)], width=1,
+                                                   smooth=True, tags=("wall", wall.tag, "floor")))
+                x += tile_w
+                col += 1
+            y = yb
+            row += 1
+        wall.floor_items = items
+        # Cindy 11:21: the marble floor belongs to its bricks. Each planned brick
+        # position owns the floor tile under it (the pad border goes with the
+        # nearest edge brick); the interior floor stays until the whole wall goes.
+        wall.floor_tiles = {}
+        wall.floor_plan = [(bx, by) for bx, by, _m in wall.plan]
+        for ic in self.icons:          # keep icons above the floor
+            if ic.tag:
+                c.tag_raise(ic.tag)
+
+    def draw_floor_tile(self, wall, b):
+        """Marble tile under brick b (AD only). Removed when the brick goes."""
+        c = self.canvas
+        pad = 6
+        x0, y0 = b.x, b.y
+        x1, y1 = b.x + b.w, b.y + b.h
+        wl, wt = wall.x - pad, wall.y - pad
+        wr = wall.x + wall.cols * wall.bw + pad
+        wb = wall.y + wall.rows * wall.bh + pad
+        if b.x <= wall.x + 0.5:
+            x0 = wl
+        if b.x + b.w >= wall.x + wall.cols * wall.bw - 0.5:
+            x1 = wr
+        if b.y <= wall.y + 0.5:
+            y0 = wt
+        if b.y + b.h >= wall.y + wall.rows * wall.bh - 0.5:
+            y1 = wb
+        k = len(wall.floor_tiles)
+        items = [c.create_rectangle(x0, y0, x1, y1, fill=("#f7f7f5", "#efefec", "#fbfbf9")[k % 3],
+                                    outline="#cfcfcc", width=1,
+                                    tags=("wall", wall.tag, "floor"))]
+        vx, vy = x0 + 4, y0 + 3
+        items.append(c.create_line(vx, vy + 4, vx + 6, vy + 1, vx + 11, vy + 3, vx + 16, vy,
+                                   fill=("#c9c9c6", "#d6d6d3", "#bcbcb8")[k % 3], width=1,
+                                   smooth=True, tags=("wall", wall.tag, "floor")))
+        wall.floor_tiles[(round(b.x), round(b.y))] = items
+        b.floor_key = (round(b.x), round(b.y))
+        for it in b.items:
+            c.tag_raise(it)
+        for ic in self.icons:
+            if ic.tag:
+                c.tag_raise(ic.tag)
+
+    def drop_floor_tile(self, b):
+        """Remove the marble tile under a brick that was destroyed or disappeared."""
+        key = getattr(b, "floor_key", None)
+        if key is None:
+            return
+        for w in self.walls:
+            tiles = getattr(w, "floor_tiles", None)
+            if tiles and key in tiles and b in w.bricks:
+                for it in tiles.pop(key):
+                    self.canvas.delete(it)
+                break
+        b.floor_key = None
+
+    def drop_unlaid_floor(self, wall):
+        """Planned bricks that were never laid own no floor: remove their tiles."""
+        tiles = getattr(wall, "floor_tiles", None)
+        if tiles is None:
+            return
+        laid = {(round(b.x), round(b.y)) for b in wall.bricks}
+        for bx, by in getattr(wall, "floor_plan", []):
+            key = (round(bx), round(by))
+            if key not in laid and key in tiles:
+                for it in tiles.pop(key):
+                    self.canvas.delete(it)
+
+    def lay_brick(self, wall, bx, by, material):
+        c = self.canvas
+        color, hits, _, _ = MATERIALS[material]
+        dashed = chance(0.5)
+        if not dashed:
+            hits += geometric(0.6) - 1
+        b = Brick(bx, by, wall.bw, wall.bh, material, hits)
+        b.dashed = dashed
+        j = 1 if wall.trap else 0      # the subtle tell: trap mortar is a hair crooked
+        if dashed:
+            # old dashed/open outline brick
+            dash = {"dash": (3, 3)}
+            if material in ("white_sand", "yellow_sand"):
+                # faint gray outline so light dashed bricks stand out on the marble floor
+                b.items.append(c.create_rectangle(bx, by, bx + wall.bw, by + wall.bh,
+                                                  outline="#8a8a86", width=1, tags=("wall", wall.tag)))
+            b.items.append(c.create_rectangle(bx + 1, by + 1, bx + wall.bw - 1, by + wall.bh - 1,
+                                              outline=color, width=2, tags=("wall", wall.tag), **dash))
+            b.items.append(c.create_line(bx + 4, by + wall.bh / 2 + j, bx + wall.bw - 4,
+                                         by + wall.bh / 2 - j, fill=color, width=1,
+                                         tags=("wall", wall.tag), **dash))
+        else:
+            # whole, solid-filled brick with a darker mortar edge
+            edge = {"earth": "#4a2e14", "red_clay": "#6e2206", "gray_clay": "#4e4e4e",
+                    "yellow_sand": "#8a7326", "white_sand": "#8c8672"}.get(material, color)
+            b.items.append(c.create_rectangle(bx + 1, by + 1, bx + wall.bw - 1, by + wall.bh - 1,
+                                              outline=edge, fill=color, width=1, tags=("wall", wall.tag)))
+        wall.bricks.append(b)
+        if getattr(wall, "floor_tiles", None) is not None:
+            key = (round(b.x), round(b.y))
+            if key in wall.floor_tiles:      # floor was laid first: the brick owns its tile
+                b.floor_key = key
+                for it in b.items:
+                    c.tag_raise(it)
+            else:
+                self.draw_floor_tile(wall, b)
+        # Cindy 13:19: icons and their dots always show over the bricks (BC too)
+        for ic in self.icons:
+            if ic.tag:
+                c.tag_raise(ic.tag)
+
+    def crumble(self, wall, b, gentle=False):
+        if not b.alive:
+            return
+        if getattr(b, "dashed", False) and not gentle:
+            b.leak = max(b.leak, 0.01)
+            return
+        b.alive = False
+        self.drop_floor_tile(b)
+        color, _, speed, _ = MATERIALS[b.material]
+        for it in b.items:
+            self.canvas.delete(it)
+        b.items = []
+        hz = "sand" if getattr(b, "dashed", False) else "heavy"
+        bx, by = b.x + b.w / 2, b.y + b.h / 2
+        # the brick itself drops as a chunk, then breaks into debris
+        item = self.particles.take()
+        if item is not None:
+            self.canvas.itemconfigure(item, fill=color, width=3)
+            self.particles.live.append([item, bx, by, exp_signed(25.0), 10.0, 0.0,
+                                        angle(-3, 3), b.w * 0.8, 1.1, 300.0, hz])
+        self.explode(bx, by, n=5 if gentle else 8, color=color,
+                     speed=30 * speed, life=0.9 / speed + 0.4, length=3, gravity=260 * speed,
+                     hazard=hz)
+
+    def collapse(self, wall):
+        # Not every trap destroys what is inside: when it starts collapsing,
+        # the sand bricks (yellow + white) may leak away and open a gap the
+        # trapped icons escape through.  Escape odds grow with the share of
+        # sand in the wall; decided by one geometric try (memoryless rule).
+        sand = [b for b in wall.bricks if getattr(b, "dashed", False)]
+        share = len(sand) / max(1, len(wall.bricks))
+        if wall.occupants and sand and chance(min(0.9, share * 1.5)):
+            self.log(f"trap leak: sand share {share:.2f}, {len(wall.occupants)} icons escape")
+            for b in sand:
+                self.crumble(wall, b)
+            for b in wall.bricks:           # the rest of the trap gives way soon after
+                if b.alive and chance(0.5):
+                    self.crumble(wall, b)
+            now = time.monotonic()
+            cx = (wall.zone[0] + wall.zone[2]) / 2.0
+            for ic in list(wall.occupants):
+                ic.sheltered = None
+                ic.slot = None
+                ic.target_wall = None
+                away = -1.0 if ic.x < cx else 1.0
+                if abs(ic.x - cx) < 4:
+                    away = -1.0 if chance(0.5) else 1.0
+                ic.heading = 0.0 if away > 0 else math.pi
+                ic.heading += angle(-0.35, 0.35)
+                ic.speed = 150.0
+                ic.vx = math.cos(ic.heading) * 150.0
+                ic.vy = math.sin(ic.heading) * 150.0
+                ic.mode = "red"          # Cindy 12:41: never leave a wall on green
+                ic.leaving = False
+                ic.mode_t = now + wait_time(1.5)
+            wall.occupants = []
+            wall.trap = False
+            wall.end_t = now + 1.0
+            self.stats["escapes"] = self.stats.get("escapes", 0) + 1
+            return
+        self.log(f"trap wall collapses on {len(wall.occupants)} icons")
+        for b in wall.bricks:
+            self.crumble(wall, b)
+        x0, y0, x1, y1 = wall.zone
+        for ic in list(wall.occupants):
+            self.kill_icon(ic, by="ufo")
+        wall.occupants = []
+
+    def kill_icon(self, ic, by="ufo"):
+        if not ic.alive:
+            return
+        ic.alive = False
+        self.stats["kills"] += 1
+        self.kills_this_set += 1
+        if by == "ufo":
+            self.score_ufo += 100
+        self.explode(ic.x, ic.y, n=14, speed=120)
+        if ic.sheltered and ic in ic.sheltered.occupants:
+            ic.sheltered.occupants.remove(ic)
+        ic.sheltered = None
+        ic.target_wall = None
+        if (ic.x, ic.y) == ic.home:
+            # Cindy 11:40: in AD (wallpaper) the fallen M and its head are white; BC keeps DIM
+            crater_col = "#ffffff" if self.args.background != "black" else DIM
+            # a little crater where the game copy stood (the real icon is untouched)
+            self.craters.append(self.canvas.create_line(
+                ic.x - 12, ic.y + 12, ic.x - 6, ic.y + 6, ic.x, ic.y + 11, ic.x + 6, ic.y + 5,
+                ic.x + 12, ic.y + 12, fill=crater_col, width=1.5, tags=("fx",)))
+            # round head beside the M, just right of its rightmost stroke (ends at
+            # ic.x + 12) with a small gap, level with the M's body (Cindy, Dec 16)
+            self.craters.append(self.canvas.create_oval(
+                ic.x + 15, ic.y + 4, ic.x + 23, ic.y + 12, outline=crater_col, width=1.5, tags=("fx",)))
+        self.canvas.delete(ic.tag)
+        ic.tag = None
+        if not self.panic and self.kills_this_set >= 2:
+            self.start_panic()
+
+    def start_panic(self):
+        self.panic = True
+        now = time.monotonic()
+        for ic in self.alive_icons():
+            self._add_pilot(ic)
+            # names disappear once the icons start moving (Cindy, Dec 16)
+            if getattr(ic, "photo_nolabel", None) is not None and getattr(ic, "image_item", None):
+                self.canvas.itemconfigure(ic.image_item, image=ic.photo_nolabel)
+                self.canvas.move(ic.image_item, 0, ic.nolabel_dy)
+            if getattr(ic, "label_item", None):
+                self.canvas.itemconfigure(ic.label_item, state="hidden")
+            ic.mode_t = now
+            ic.shot_t = now + wait_time(2.8)
+            ic.heading = angle()
+        if self.theme == "windows" and self.defender_due is not None:
+            self.defender_due = min(self.defender_due, now + wait_time(25.0))
+        self.log("panic: icons start moving")
+
+    # ---- pilots ------------------------------------------------------------
+    def decide(self, ic, now):
+        """Pick where the pilot flies next.  Windows dots bumble on purpose."""
+        sau, dist = self.nearest(self.saucers, ic.x, ic.y)
+        walls = [w for w in self.walls if w.standing() and w.free_slot() is not None]
+        # Cindy 12:50 (comedy): the Recycle Bin races to a standing wall and hides
+        # there on green as long as it can; it only turns yellow/red to leave when
+        # it is the last real icon alive.
+        is_bin = "recycle" in str(getattr(ic, "label", "")).lower()
+        # Cindy 12:51: but not always: with fewer than 5 icons alive the bin acts
+        # like any other icon and its dot can go yellow or red.
+        bin_hides = is_bin and self.icons_alive_count() >= 5
+        if bin_hides and ic.sheltered is not None and not getattr(ic, "leaving", False):
+            ic.mode = "green"
+            ic.mode_t = now + wait_time(3.0)
+            return
+        if bin_hides and ic.sheltered is None and walls:
+            w, _ = self.nearest(walls, ic.x, ic.y)
+            ic.target_wall = w
+            ic.slot = w.free_slot()
+            ic.mode = "green"
+            ic.speed = 170.0              # it RACES for the wall
+            ic.mode_t = now + wait_time(3.0)
+            return
+        if ic.sheltered is not None:
+            if self.theme in ("linux", "other"):
+                ic.mode_t = now + wait_time(3.0)
+                return
+            # Cindy 11:50: a hiding icon never leaves while its dot is green.
+            # Its dot first turns yellow or red (visible for a moment), then it leaves.
+            if not getattr(ic, "leaving", False):
+                ic.mode = pick(["green", "yellow", "red"], 0.6)
+                if ic.mode == "green":
+                    ic.mode_t = now + wait_time(3.0)
+                    return
+                ic.leaving = True
+                ic.mode_t = now + 0.8
+                return
+            ic.leaving = False
+            w = ic.sheltered
+            if ic in w.occupants:
+                w.occupants.remove(ic)
+            ic.sheltered = None
+            ic.slot = None
+            ic.just_left = True
+        if self.theme == "windows":
+            if getattr(ic, "just_left", False):
+                ic.just_left = False   # Cindy 12:41: walk out on the yellow/red it showed
+            else:
+                ic.mode = pick(["green", "yellow", "red"], 0.45)
+            ic.target_wall = None
+            if ic.mode == "green":
+                if walls and chance(0.6):
+                    w, _ = self.nearest(walls, ic.x, ic.y)
+                    ic.target_wall = w
+                    ic.slot = w.free_slot()
+                elif sau:
+                    ic.heading = math.atan2(ic.y - sau.y, ic.x - sau.x) + angle(-0.7, 0.7)
+                ic.speed = 85.0
+            elif ic.mode == "yellow":
+                ic.heading = angle()
+                ic.speed = 55.0
+            else:
+                if sau:
+                    ic.heading = math.atan2(sau.y - ic.y, sau.x - ic.x) + angle(-0.35, 0.35)
+                ic.speed = 70.0
+            ic.mode_t = now + wait_time(2.2)
+        else:
+            # Linux penguins, and carousel horses on other systems, steer sensibly
+            ic.target_wall = None
+            if walls and chance(0.7):
+                w, _ = self.nearest(walls, ic.x, ic.y)
+                ic.target_wall = w
+                ic.slot = w.free_slot()
+            elif sau:
+                ic.heading = math.atan2(ic.y - sau.y, ic.x - sau.x) + angle(-0.25, 0.25)
+            ic.mode = "green"
+            ic.speed = 80.0
+            ic.mode_t = now + wait_time(1.5)
+
+    def danger_point(self, ic):
+        """Nearest threat to ic: a saucer, an alien shot, or falling brick debris."""
+        best, bd = None, 1e9
+        for s in self.saucers:
+            d = math.hypot(s.x - ic.x, s.y - ic.y)
+            if d < bd:
+                best, bd = (s.x, s.y), d
+        for rec in self.bullets.live:
+            if rec[6] == "ufo":
+                d = math.hypot(rec[1] - ic.x, rec[2] - ic.y)
+                if d < bd:
+                    best, bd = (rec[1], rec[2]), d
+        for p in self.particles.live:
+            if len(p) > 10 and p[10] is not None:
+                d = math.hypot(p[1] - ic.x, p[2] - ic.y)
+                if d < bd:
+                    best, bd = (p[1], p[2]), d
+        return best, bd
+
+    def maybe_shove(self, ic, now, alive):
+        """Selfish icons: an icon may save itself by bumping a
+        nearby icon that is closer to danger into the path of the threat, using
+        it as a shield.  Occasional: exponential timer, geometric chance."""
+        if now < ic.shove_t:
+            return
+        ic.shove_t = now + wait_time(7.0)
+        danger, dd = self.danger_point(ic)
+        if danger is None or dd > 320:
+            return
+        if geometric(0.5) > 2:          # only sometimes, even when tempted
+            return
+        dx, dy = danger[0] - ic.x, danger[1] - ic.y
+        dn = math.hypot(dx, dy) or 1.0
+        ux, uy = dx / dn, dy / dn
+        victim, vd = None, 1e9
+        for o in alive:
+            if o is ic or o.sheltered is not None:
+                continue
+            ox, oy = o.x - ic.x, o.y - ic.y
+            d = math.hypot(ox, oy)
+            if d > 110 or d < 1:
+                continue
+            if math.hypot(o.x - danger[0], o.y - danger[1]) >= dd:
+                continue                 # only one that is closer to the danger
+            if d < vd:
+                victim, vd = o, d
+        if victim is None:
+            return
+        # push the neighbour onto the line between this icon and the danger
+        tx, ty = ic.x + ux * (vd + 34), ic.y + uy * (vd + 34)
+        px, py = tx - victim.x, ty - victim.y
+        pn = math.hypot(px, py) or 1.0
+        victim.vx += px / pn * 260 + ux * 60
+        victim.vy += py / pn * 260 + uy * 60
+        victim.bump_until = now + 0.35
+        ic.vx -= ux * 70                 # the shover's own little recoil
+        ic.vy -= uy * 70
+        ic.bump_until = now + 0.25
+        self.stats["shoves"] = self.stats.get("shoves", 0) + 1
+        self.log(f"shove: {ic.label!r} bumps {victim.label!r}")
+
+    def maybe_rescue(self, ic, now, alive):
+        """Rescues happen only when directed by a pilot (AI dot on Windows,
+        penguin/gnome on Linux): the pilot steers its icon to nudge another
+        icon out of a shot's path or toward a wall.  Windows dots bumble, so
+        their rescue sometimes goes wrong and pushes the other icon into
+        danger instead.  Occasional: exponential timer, geometric chance."""
+        if ic.pilot is None or now < ic.rescue_t:
+            return
+        ic.rescue_t = now + wait_time(6.0)
+        walls = [w for w in self.walls if w.standing()]
+        target, threat = None, None
+        for o in alive:
+            if o is ic or o.sheltered is not None:
+                continue
+            if math.hypot(o.x - ic.x, o.y - ic.y) > 120:
+                continue
+            dpt, dd = self.danger_point(o)
+            if dpt is not None and dd < 260:
+                target, threat = o, dpt
+                break
+        if target is None:
+            return
+        if self.theme == "windows" and chance(0.4):
+            # bumbling dot: gets it wrong, nudges the other icon toward the danger
+            dx, dy = threat[0] - target.x, threat[1] - target.y
+            dn = math.hypot(dx, dy) or 1.0
+            target.vx += dx / dn * 220
+            target.vy += dy / dn * 220
+            target.bump_until = now + 0.35
+            ic.bump_until = now + 0.2
+            self.stats["botched_rescues"] = self.stats.get("botched_rescues", 0) + 1
+            self.log(f"rescue gone wrong: {ic.label!r} nudges {target.label!r} toward danger")
+            return
+        if geometric(0.6) > 2 and self.theme == "windows":
+            return                                   # bumbling dot: hesitates, misses it
+        w, wd = self.nearest(walls, target.x, target.y) if walls else (None, 1e9)
+        if w is not None and wd < 320 and w.free_slot() is not None:
+            sx, sy = w.slots()[w.free_slot()]
+            dx, dy = sx - target.x, sy - target.y          # toward the wall
+        else:
+            dx, dy = threat[0] - target.x, threat[1] - target.y
+            dn = math.hypot(dx, dy) or 1.0
+            side = -1.0 if chance(0.5) else 1.0
+            dx, dy = -dy / dn * side, dx / dn * side       # sideways, out of the shot's path
+            dx += (target.x - threat[0]) / dn * 0.4
+            dy += (target.y - threat[1]) / dn * 0.4
+        dn = math.hypot(dx, dy) or 1.0
+        push = 240.0 if self.theme in ("linux", "other") else 190.0
+        target.vx += dx / dn * push
+        target.vy += dy / dn * push
+        target.bump_until = now + 0.35
+        ic.vx += (target.x - ic.x) * 1.5                   # pilot steers its icon into the nudge
+        ic.vy += (target.y - ic.y) * 1.5
+        ic.bump_until = now + 0.25
+        if self.theme == "windows" and isinstance(ic.pilot, int):
+            ic.mode = "green"
+        self.stats["rescues"] = self.stats.get("rescues", 0) + 1
+        self.log(f"rescue: {ic.label!r} nudges {target.label!r} to safety")
+
+    def step_icons(self, dt, now):
+        c = self.canvas
+        alive_now = self.alive_icons()
+        blink = (self.frame_no // 6) % 2 == 0
+        for ic in self.icons:
+            if not ic.alive:
+                continue
+            if not self.panic:
+                continue
+            if now >= ic.mode_t:
+                self.decide(ic, now)
+            if ic.sheltered is None:
+                self.maybe_shove(ic, now, alive_now)
+                self.maybe_rescue(ic, now, alive_now)
+            if ic.sheltered is not None:
+                tvx = tvy = 0.0
+            elif ic.target_wall is not None:
+                w = ic.target_wall
+                if not w.standing() or ic.slot is None:
+                    ic.target_wall = None
+                    ic.mode_t = now
+                    tvx = tvy = 0.0
+                else:
+                    sx, sy = w.slots()[ic.slot]
+                    dx, dy = sx - ic.x, sy - ic.y
+                    d = math.hypot(dx, dy)
+                    if d < 6:
+                        taken = {o.slot for o in w.occupants}
+                        if ic.slot in taken or len(w.occupants) >= 3:
+                            ic.slot = w.free_slot()
+                            if ic.slot is None:
+                                ic.target_wall = None
+                                ic.mode_t = now
+                            tvx = tvy = 0.0
+                        else:
+                            w.occupants.append(ic)
+                            ic.sheltered = w
+                            ic.target_wall = None
+                            ic.mode = "green"      # hiding starts green (Cindy 11:50)
+                            ic.leaving = False
+                            self._move_icon(ic, sx, sy)
+                            ic.vx = ic.vy = 0.0
+                            tvx = tvy = 0.0
+                            if w.trap and w.collapse_t is None:
+                                w.collapse_t = now + wait_time(9.0)
+                    else:
+                        sp = min(ic.speed + 20, d * 2.5)
+                        tvx, tvy = dx / d * sp, dy / d * sp
+            else:
+                tvx, tvy = math.cos(ic.heading) * ic.speed, math.sin(ic.heading) * ic.speed
+            k = min(1.0, 3.0 * dt)
+            ic.vx += (tvx - ic.vx) * k
+            ic.vy += (tvy - ic.vy) * k
+            if ic.sheltered is None:
+                nx, ny = ic.x + ic.vx * dt, ic.y + ic.vy * dt
+                # Cindy 12:10: icons bounce off the edges instead of wrapping
+                hx0, hy0 = getattr(ic, "half", (15, 17))
+                nx, ny, nvx, nvy, hx, hy = self.bounce(nx, ny, ic.vx, ic.vy, hx0 + 2, hy0 + 2)
+                if hx or hy:
+                    ic.vx, ic.vy = nvx, nvy
+                    ic.heading = math.atan2(ic.vy, ic.vx)
+                self._move_icon(ic, nx, ny)
+            if ic.pilot == "horse":
+                # carousel bob: the horse rides up and down its pole
+                want = 3.0 * math.sin(now * 4.0 + ic.bob)
+                for it in ic.horse_items:
+                    c.move(it, 0, want - ic.bob_y)
+                ic.bob_y = want
+            if now < ic.bump_until and (self.frame_no % 2 == 0):
+                # visible bump: a quick jitter while being shoved / recoiling
+                c.move(ic.tag, exp_signed(3.0), exp_signed(3.0))
+            if self.theme == "windows" and isinstance(ic.pilot, int):
+                col = PILOT_COLORS[ic.mode if ic.sheltered else ("green" if ic.target_wall else ic.mode)]
+                c.itemconfigure(ic.pilot, fill=col if blink else "#202020")
+            elif self.theme == "linux" and now >= ic.shot_t:
+                ic.shot_t = now + wait_time(2.8)
+                sau, dist = self.nearest(self.saucers, ic.x, ic.y)
+                if sau and dist < 520:
+                    a = math.atan2(sau.y - ic.y, sau.x - ic.x) + angle(-0.15, 0.15)
+                    self.fire(ic.x + 14, ic.y - 30, a, 330.0, "def", life=1.6)
+
+    # ---- one simulation step ----------------------------------------------
+    def step(self, dt, now):
+        c = self.canvas
+        # waves
+        if now >= self.next_wave:
+            self.spawn_wave()
+            # Cindy 12:20: original 09:29 spawn waits
+            self.next_wave = now + wait_time(14.0 if self.defender_arrived else 22.0)
+        # saucers
+        icons = self.alive_icons()
+        for s in list(self.saucers):
+            tgt = getattr(s, "target", None)
+            if (tgt is None or not tgt.alive or tgt not in icons) and icons:
+                tgt = fair_choice(icons)      # fair pick (exponential race), kept until that icon dies
+                s.target = tgt
+            if tgt is not None and (not tgt.alive or tgt not in icons):
+                tgt = None
+            if now >= s.turn_t:   # Cindy 12:20: original 09:29 saucer movement
+                s.turn_t = now + wait_time(2.5)
+                sp = abs(s.vx)
+                s.vy = pick([0.0, sp * 0.6, -sp * 0.6], 0.4)
+            # Cindy 12:10: saucers no longer leave the screen; once fully visible
+            # they stay on screen and bounce off the edges (only the builder leaves).
+            nx, ny = s.x + s.vx * dt, s.y + s.vy * dt
+            mxs, mys = s.r + 2, s.r * 0.7 + 2
+            if not getattr(s, "entered", False) and mxs <= nx <= self.W - mxs and mys <= ny <= self.H - mys:
+                s.entered = True
+            if getattr(s, "entered", False):
+                nx, ny, s.vx, s.vy, _hx, _hy = self.bounce(nx, ny, s.vx, s.vy, mxs, mys)
+            elif ny < mys or ny > self.H - mys:
+                _x, ny, _vx, s.vy, _hx, _hy = self.bounce(s.x, ny, s.vx, s.vy, mxs, mys)
+            c.move(s.tag, nx - s.x, ny - s.y)
+            s.x, s.y = nx, ny
+            if now >= s.shot_t:
+                # Cindy 12:20: original 09:29 fire rate
+                s.shot_t = now + wait_time(1.8 if s.small else 2.6)
+                # Cindy, Dec 16 11:03: fair random target, no positional bias
+                # (nearest-icon aiming hit the left column, where the Asteroids
+                # icons sit, first). Uniform pick by exponential race.
+                # Cindy, Dec 16 11:15: each saucer keeps its fairly (exponential-race) chosen target
+                # until that icon dies (or is gone), then picks another the same way.
+                # Cindy 11:53: old shot life restored (2.4 s, ~670 px).
+                target = getattr(s, "target", None)
+                if target is None or not target.alive or target not in icons:
+                    target = fair_choice(icons)
+                    s.target = target
+                life = None
+                if self.ship and chance(0.3):
+                    a = math.atan2(self.ship["y"] - s.y, self.ship["x"] - s.x)
+                elif target:
+                    # original 09:29 aim (straight at the target), fair-picked target
+                    a = math.atan2(target.y - s.y, target.x - s.x)
+                else:
+                    a = angle()
+                a += angle(-0.15, 0.15) if s.small else angle(-0.5, 0.5)
+                self.fire(s.x, s.y + 4, a, 280.0, "ufo", life=life)
+        # Windows defender
+        if self.theme == "windows":
+            if self.ship is None and self.defender_due is not None and now >= self.defender_due:
+                self.defender_due = None
+                self.launch_ship()
+            if self.ship is not None:
+                self.step_ship(dt, now)
+        # Anthropic builder & walls
+        if (self.next_build is not None and now >= self.next_build and self.builder is None
+                and not getattr(self, "builder_used", False)):
+            # Cindy, Dec 16: the Anthropic builder is unique, only one per round
+            if len([w for w in self.walls if w.standing() or not w.complete]) < 2:
+                self.start_builder()
+            else:
+                self.next_build = now + 1.0   # walls in the way: try again shortly
+        if self.builder is not None:
+            self.step_builder(dt, now)
+        self.step_walls(now)
+        self.step_leaks(dt)
+        self.step_icons(dt, now)
+        self.step_bullets(dt)
+        self.update_particles(dt)
+        # all icons gone and the defender wiped out too: UFO wins the round
+        if self.ufo_wipeout():
+            self.start_ufo_win(now)
+            return
+        # every saucer of the round gone, ship and an icon left: WIN wins
+        if self.win_side_wins():
+            self.start_side_win(now, "win")
+            return
+        # all icons gone: restore them after a moment
+        if self.icons and not self.alive_icons():
+            if self.restore_at is None:
+                self.restore_at = now + 6.0
+            elif now >= self.restore_at:
+                for it in self.craters:
+                    c.delete(it)
+                self.craters = []
+                for w in self.walls:
+                    w.occupants = []
+                self.build_icons()
+                self.log("icons restored")
+
+    def step_ship(self, dt, now):
+        s = self.ship
+        target, dist = self.nearest(self.saucers, s["x"], s["y"])
+        if target:
+            lead = dist / 420.0
+            tx, ty = target.x + target.vx * lead, target.y + target.vy * lead
+            want = math.atan2(ty - s["y"], tx - s["x"])
+        else:
+            want = s["a"] + 0.6
+        err = (want - s["a"] + math.pi) % TAU - math.pi
+        s["a"] += max(-4.0 * dt, min(4.0 * dt, err))
+        s["thrust"] = bool(target) and abs(err) < 0.6 and dist > 230
+        if s["thrust"]:
+            s["vx"] += math.cos(s["a"]) * 170 * dt
+            s["vy"] += math.sin(s["a"]) * 170 * dt
+        fr = max(0.0, 1.0 - 0.7 * dt)
+        s["vx"] *= fr
+        s["vy"] *= fr
+        sp = math.hypot(s["vx"], s["vy"])
+        if sp > 230:
+            s["vx"] *= 230 / sp
+            s["vy"] *= 230 / sp
+        # Cindy 12:10: the triangle ship bounces off the edges instead of wrapping
+        nx, ny, s["vx"], s["vy"], _hx, _hy = self.bounce(
+            s["x"] + s["vx"] * dt, s["y"] + s["vy"] * dt, s["vx"], s["vy"], 20, 20)
+        s["x"], s["y"] = nx, ny
+        if target and abs(err) < 0.2 and now >= s["fire_t"]:
+            s["fire_t"] = now + wait_time(0.5)
+            self.fire(s["x"] + math.cos(s["a"]) * 16, s["y"] + math.sin(s["a"]) * 16,
+                      s["a"] + (1 if chance(0.5) else -1) * RNG.expovariate(1.0 / 0.02),
+                      420.0, "def")
+        self.draw_ship()
+
+    def step_builder(self, dt, now):
+        b = self.builder
+        c = self.canvas
+        w = b["wall"]
+        if b["state"] == "fly":
+            tx, ty = w.x + w.bw * w.cols / 2.0, w.y - 40
+            dx, dy = tx - b["x"], ty - b["y"]
+            d = math.hypot(dx, dy)
+            step = min(d, 220 * dt)
+            if d < 3:
+                b["state"] = "build"
+                b["next_brick"] = now
+                if self.args.background != "black":   # Cindy 11:22: marble floor only in AD, not BC
+                    # Cindy 11:59: the builder lays the marble floor FIRST, before any brick
+                    self.draw_floor(w)
+                    for bx, by, _m in list(w.plan):
+                        fb = Brick(bx, by, w.bw, w.bh, "earth", 1)
+                        self.draw_floor_tile(w, fb)
+            else:
+                mx, my = dx / d * step, dy / d * step
+                c.move("builder", mx, my)
+                c.coords(b["beam"], 0, 0, 0, 0)
+                b["x"] += mx
+                b["y"] += my
+        elif b["state"] == "build":
+            if now >= b["next_brick"]:
+                if w.plan:
+                    bx, by, mat = w.plan.pop(0)
+                    self.lay_brick(w, bx, by, mat)
+                    c.itemconfigure(b["beam"], state="normal")
+                    c.coords(b["beam"], b["x"], b["y"] + 17, bx + w.bw / 2, by + w.bh / 2)
+                    b["next_brick"] = now + 0.12
+                else:
+                    w.complete = True
+                    w.end_t = now + wait_time(70.0)
+                    self.drop_unlaid_floor(w)
+                    for ic in self.icons:     # Cindy 12:50: the Recycle Bin notices at once
+                        if ic.alive and ic.sheltered is None and \
+                                "recycle" in str(getattr(ic, "label", "")).lower():
+                            ic.mode_t = now
+                    w.joke_t = now + wait_time(12.0)
+                    if w.trap:
+                        w.collapse_t = now + 8.0 + wait_time(20.0)
+                    c.itemconfigure(b["beam"], state="hidden")
+                    # Cindy 12:54: build a second enclosure before leaving
+                    if (b.get("pair") and self.round_winner is None
+                            and len([o for o in self.walls if o.standing() or not o.complete]) < 2):
+                        b["wall"] = self.make_wall()
+                        b["pair"] = False
+                        b["state"] = "fly"
+                        return
+                    b["state"] = "leave"
+                    b["vx"] = -200.0 if b["x"] < self.W / 2 else 200.0
+        else:
+            c.move("builder", b["vx"] * dt, 0)
+            b["x"] += b["vx"] * dt
+            if b["x"] < -60 or b["x"] > self.W + 60:
+                c.delete("builder")
+                self.builder = None
+
+    def step_leaks(self, dt):
+        """Yellow and white sand bricks leak sand of their own colour and
+        shrink away; white sand leaks faster."""
+        c = self.canvas
+        for w in self.walls:
+            for b in w.bricks:
+                if not b.alive or b.leak <= 0:
+                    continue
+                rate = 0.9 if b.material == "white_sand" else 0.4
+                b.leak += rate * dt
+                color = MATERIALS[b.material][0]
+                b.leak_acc += dt * (14 if b.material == "white_sand" else 8)
+                while b.leak_acc >= 1:
+                    b.leak_acc -= 1
+                    item = self.particles.take()
+                    if item is None:
+                        break
+                    px = exp_between(b.x + 2, b.x + b.w - 2)
+                    py = b.y + b.h * (1 - min(1.0, b.leak))
+                    c.itemconfigure(item, fill=color, width=3)
+                    c.tag_raise(item)
+                    if self.args.background == "black":
+                        # BC: grains drift off in random directions
+                        ang = angle()
+                        sp = 15.0 + min(45.0, wait_time(25.0))
+                        vx, vy, grav = math.cos(ang) * sp, math.sin(ang) * sp, 0.0
+                    else:
+                        # SC: grains fall down
+                        vx, vy, grav = exp_signed(6.0), 20.0, 220.0
+                    self.particles.live.append([item, px, py, vx, vy,
+                                                math.pi / 2, 0.0, 3.0,
+                                                1.2 + wait_time(0.6), grav, "sand"])
+                if b.leak >= 1.0:
+                    b.alive = False
+                    self.drop_floor_tile(b)
+                    for it in b.items:
+                        c.delete(it)
+                    b.items = []
+                    continue
+                k = 1.0 - b.leak
+                cx = b.x + b.w / 2
+                if len(b.items) >= 1:
+                    c.coords(b.items[0], cx - (b.w / 2 - 1) * k, b.y + 1 + b.h * b.leak * 0.5,
+                             cx + (b.w / 2 - 1) * k, b.y + b.h - 1)
+                if len(b.items) >= 2:
+                    c.coords(b.items[1], cx - (b.w / 2 - 4) * k, b.y + b.h / 2 + b.h * b.leak * 0.25,
+                             cx + (b.w / 2 - 4) * k, b.y + b.h / 2 + b.h * b.leak * 0.25)
+
+    def step_walls(self, now):
+        c = self.canvas
+        for w in list(self.walls):
+            if not w.complete:
+                continue
+            if w.trap and w.collapse_t is not None and now >= w.collapse_t and w.standing():
+                self.collapse(w)
+            elif not w.trap and now >= w.end_t and w.standing():
+                for b in w.bricks:            # the safe wall gently dissolves
+                    if getattr(b, "dashed", False):
+                        b.leak = max(b.leak, 0.01)
+                    else:
+                        self.crumble(w, b, gentle=True)
+                for ic in w.occupants:
+                    ic.sheltered = None
+                    ic.mode = "yellow"   # Cindy 12:41: never leave a wall on green
+                    ic.leaving = False
+                    ic.mode_t = now + 0.8
+                w.occupants = []
+            if w.standing() and now >= w.joke_t and w.joke is None:
+                w.joke_t = now + wait_time(15.0)
+                browns = [b for b in w.bricks if b.alive and b.material == "earth"]
+                if browns:
+                    b = browns[min(geometric(0.4), len(browns)) - 1]
+                    c.itemconfigure(b.items[0], outline=MATERIALS["yellow_sand"][0])
+                    w.joke = (b, now + 0.7)
+            if w.joke is not None and now >= w.joke[1]:
+                b = w.joke[0]
+                if b.alive and b.items:
+                    c.itemconfigure(b.items[0], outline=MATERIALS["earth"][0])
+                w.joke = None
+            if not w.standing():
+                for ic in w.occupants:
+                    ic.sheltered = None
+                    ic.mode = "red"      # Cindy 12:41: never leave a wall on green
+                    ic.leaving = False
+                    ic.mode_t = now + 0.8
+                w.occupants = []
+                c.delete(w.tag)
+                self.walls.remove(w)
+                # Cindy 12:30: when the Anthropic house is destroyed, another appears
+                # 15-30 s later (15 s + exponential, redrawn past 30 s); at most two per round.
+                if (getattr(self, "builder_trips", 0) < 2 and self.round_winner is None
+                        and not self.walls and not getattr(self, "builder_dead", False)):
+                    delay = 15.0 + wait_time(5.0)
+                    while delay > 30.0:
+                        delay = 15.0 + wait_time(5.0)
+                    self.next_build = now + delay
+                    self.builder_due = self.next_build
+                    self.builder_used = False
+                    self.log(f"house gone: second house due in {delay:.1f} s")
+
+    def step_bullets(self, dt):
+        c = self.canvas
+        keep = []
+        icons = self.alive_icons()
+        for rec in self.bullets.live:
+            item, x, y, vx, vy, life, team = rec
+            life -= dt
+            x, y = self.wrap(x + vx * dt, y + vy * dt, 4)
+            dead = life <= 0
+            if not dead:
+                for w in self.walls:
+                    if not w.complete and not w.bricks:
+                        continue
+                    if not (w.x - 2 <= x <= w.x + w.bw * w.cols + 2 and
+                            w.y - 2 <= y <= w.y + w.bh * w.rows + 2):
+                        continue
+                    for b in w.bricks:
+                        if b.alive and b.x <= x <= b.x + b.w and b.y <= y <= b.y + b.h:
+                            if team == "def":
+                                break          # friendly fire passes the wall
+                            b.hits -= 1
+                            if getattr(b, "dashed", False):
+                                b.leak = max(b.leak, 0.01)   # starts leaking its own sand
+                                if b.material == "white_sand":
+                                    b.leak = max(b.leak, 0.2)
+                            elif b.hits <= 0:
+                                self.crumble(w, b)
+                                self.score_ufo += 10
+                                dead = True
+                            else:
+                                self.explode(x, y, n=3, color=MATERIALS[b.material][0],
+                                             speed=40, life=0.5, length=2, gravity=200)
+                                dead = True
+                            break
+                    if dead:
+                        break
+            if not dead and team == "ufo":
+                for ic in icons:
+                    if ic.alive and abs(ic.x - x) < getattr(ic, "half", (15, 17))[0] \
+                            and abs(ic.y - y) < getattr(ic, "half", (15, 17))[1]:
+                        self.kill_icon(ic, by="ufo")
+                        dead = True
+                        break
+                if not dead and self.ship is not None:
+                    if abs(self.ship["x"] - x) < 11 and abs(self.ship["y"] - y) < 11:
+                        self.explode(self.ship["x"], self.ship["y"], n=16, length=10)
+                        self.canvas.delete("ship")
+                        self.ship = None
+                        # Cindy 13:06: a lost triangle may or may not be replaced
+                        self.defender_due = (time.monotonic() + wait_time(12.0)
+                                             if chance(0.5) else None)
+                        # UFO fire destroyed the defender ship (Cindy, Dec 16)
+                        self.score_ufo += 500
+                        dead = True
+            elif not dead and team == "def":
+                for s in self.saucers:
+                    if abs(s.x - x) < s.r and abs(s.y - y) < s.r * 0.7:
+                        self.score_def += 1000 if s.small else 200
+                        self.stats["saucers_shot"] += 1
+                        self.saucers_killed = getattr(self, "saucers_killed", 0) + 1
+                        self.explode(s.x, s.y, n=16, length=10)
+                        c.delete(s.tag)
+                        self.saucers.remove(s)
+                        dead = True
+                        break
+            # Cindy 11:34: the unique Anthropic builder is invulnerable; shots of
+            # either side pass straight through it and it is never a target.
+            if dead:
+                self.bullets.release(item)
+            else:
+                rec[1], rec[2], rec[5] = x, y, life
+                c.coords(item, x - 2, y - 2, x + 2, y + 2)
+                keep.append(rec)
+        self.bullets.live = keep
+
+    def update_particles(self, dt):
+        c = self.canvas
+        keep = []
+        for p in self.particles.live:
+            p[8] -= dt
+            if p[8] <= 0:
+                self.particles.release(p[0])
+                continue
+            p[4] += p[9] * dt
+            p[1] += p[3] * dt
+            p[2] += p[4] * dt
+            p[5] += p[6] * dt
+            dx, dy = math.cos(p[5]) * p[7] / 2, math.sin(p[5]) * p[7] / 2
+            c.coords(p[0], p[1] - dx, p[2] - dy, p[1] + dx, p[2] + dy)
+            hz = p[10] if len(p) > 10 else None
+            if hz is not None:
+                hit = None
+                for ic in self.icons:
+                    if ic.alive and abs(ic.x - p[1]) < getattr(ic, "half", (15, 17))[0] \
+                            and abs(ic.y - p[2]) < getattr(ic, "half", (15, 17))[1]:
+                        hit = ic
+                        break
+                if hit is not None:
+                    # friendly fire: heavy earth/clay kills; sand rarely does
+                    if hz == "heavy" or chance(0.12):
+                        self.kill_icon(hit, by="debris")
+                    self.particles.release(p[0])
+                    continue
+            keep.append(p)
+        self.particles.live = keep
+
+    # ---- main loop ----------------------------------------------------------
+    def tick(self):
+        if self.unlocked:
+            return
+        if takeover_requested():
+            # a newer game instance asked us to hand over: save scores, close, no lock
+            self.save_on_exit()
+            self.lock_windows = False
+            self.start_watcher = False
+            self.log("STATE takeover -> scores saved, closing for the new instance")
+            try:
+                self.root.quit()
+            except self.tk.TclError:
+                pass
+            return
+        now = time.monotonic()
+        dt = min(0.1, now - self.last)
+        self.last = now
+        self.frame_no += 1
+        self.stats["frames"] += 1
+        if self._global_input_quit():
+            return
+        try:
+            # pointer position is not checked: mouse motion is ignored
+            if self.input_state is None:
+                if self.phase == "play":
+                    self.step(dt, now)
+                    if self.phase == "play" and now >= self.round_end:
+                        self.start_timeover()
+                elif self.phase == "ufowin":
+                    if now >= self.ufowin_end:
+                        self._clear_items(self.banner_items)
+                        # resume: bank the round's scores (weekly totals carry
+                        # over), then a fresh round; only a click or key exits
+                        self.record_scores()
+                        self.start_round()
+                else:
+                    self.step_timeover(now, dt)
+                if self.banner_items and now >= self.banner_until:
+                    self._clear_items(self.banner_items)
+                if self.labels:
+                    keep = []
+                    for it, until in self.labels:
+                        if now >= until:
+                            self.canvas.delete(it)
+                        else:
+                            keep.append((it, until))
+                    self.labels = keep
+                self.update_hud()   # every frame, so the counts are live
+                # Cindy 13:22: no brick or floor ever covers the round/game totals
+                if self.banner_items:
+                    self.canvas.tag_raise("banner")
+                if getattr(self, "board_items", None):
+                    self.canvas.tag_raise("board")
+                # Cindy 13:56: no bricks or marble floor shown at all while the
+                # round/game totals are up; they come back when the totals go
+                showing = bool(self.banner_items) or bool(getattr(self, "board_items", None))
+                if showing:
+                    if not getattr(self, "_walls_hidden", False):
+                        # Cindy 13:57: floors and bricks vanish first, then the tally
+                        self._tally_reveal_at = now + 0.8
+                    self.canvas.itemconfigure("wall", state="hidden")
+                    self._walls_hidden = True
+                    tstate = "hidden" if now < self._tally_reveal_at else "normal"
+                    self.canvas.itemconfigure("banner", state=tstate)
+                    self.canvas.itemconfigure("board", state=tstate)
+                elif getattr(self, "_walls_hidden", False):
+                    self.canvas.itemconfigure("wall", state="normal")
+                    self._walls_hidden = False
+            elif self.input_state == "gameover" and now >= self.gameover_until:
+                if self.windows_mode:
+                    self.exit_to_windows_lock()
+                else:
+                    self.show_prompt()
+            elif self.input_state == "prompt" and now >= self.prompt_deadline:
+                self.back_to_game("timeout")
+        except Exception as exc:          # never let one bad frame kill the lock
+            self.log(f"frame error: {exc!r}")
+        if self.args.log and self.frame_no % (self.args.fps * 10) == 0:
+            self.log(f"stats frames={self.frame_no} items={len(self.canvas.find_all())} "
+                     f"saucers={len(self.saucers)} icons_alive={len(self.alive_icons())} "
+                     f"walls={len(self.walls)} bullets={len(self.bullets.live)} "
+                     f"particles={len(self.particles.live)} pool_created="
+                     f"{self.particles.created + self.bullets.created} "
+                     f"ufo={self.score_ufo} def={self.score_def} rss_kb={rss_kb()}")
+        spent = (time.monotonic() - now) * 1000
+        self._tick_id = self.root.after(max(1, int(self.frame_ms - spent)), self.tick)
+
+    def exit_to_windows_lock(self):
+        """Windows mode: close the game, then hand over to the normal Windows lock."""
+        self.input_state = "locking"
+        self.save_on_exit()
+        self.start_watcher = not self.demo
+        self.lock_windows = not self.demo
+        self.log("STATE exit -> Windows lock" + (" (demo: not locking)" if self.demo else ""))
+        try:
+            self.root.quit()
+        except self.tk.TclError:
+            pass
+
+    def run(self):
+        root = self.root
+        fam = "Segoe UI" if IS_WINDOWS else "DejaVu Sans"
+        self.label_font = (fam, 8)
+        self.small_font = (fam, 8, "bold")
+        self.frame_no = 0
+        self.last = time.monotonic()
+        self.phase = "play"
+        root.update()
+        if self.win_api and not self.demo and not self.args.no_hook:
+            if not self.win_api.install_keyboard_hook():
+                print("Note: keyboard hook could not be installed; "
+                      "Win keys / Alt+Tab may not be blocked.", file=sys.stderr)
+        self._try_grab()
+        try:
+            self.game.focus_force()
+        except self.tk.TclError:
+            pass
+        self.start_round()
+        self.update_hud(force=True)
+        if not self.demo:
+            self._keepalive_id = root.after(KEEPALIVE_MS, self._keepalive)
+        self._tick_id = root.after(self.frame_ms, self.tick)
+        try:
+            root.mainloop()
+        finally:
+            self._teardown()
+
+    def unlock(self):
+        self.unlocked = True
+        try:
+            self.root.quit()
+        except self.tk.TclError:
+            pass
+
+    def _teardown(self):
+        for attr in ("_keepalive_id", "_tick_id"):
+            ident = getattr(self, attr)
+            if ident is not None:
+                try:
+                    self.root.after_cancel(ident)
+                except Exception:
+                    pass
+                setattr(self, attr, None)
+        if self.win_api:
+            self.win_api.remove_keyboard_hook()
+        try:
+            self.root.grab_release()
+        except Exception:
+            pass
+        self.bg_photo = None
+        try:
+            self.root.destroy()
+        except Exception:
+            pass
+
+
+def rss_kb():
+    try:
+        with open("/proc/self/status") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1])
+    except OSError:
+        pass
+    return -1
+
+
+
+# --------------------------------------------------------------------------
+# Password setup (same as transparent_screen_lock.py)
+# --------------------------------------------------------------------------
+def prompt_new_password_console():
+    while True:
+        p1 = getpass.getpass("New unlock password: ")
+        if not p1:
+            print("Password cannot be empty.")
+            continue
+        p2 = getpass.getpass("Type it again: ")
+        if p1 != p2:
+            print("Passwords did not match. Try again.")
+            continue
+        return p1
+
+
+def prompt_new_password_gui(tk):
+    from tkinter import simpledialog, messagebox
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        while True:
+            p1 = simpledialog.askstring(APP_NAME, "Choose an unlock password:",
+                                        show="\u2022", parent=root)
+            if p1 is None:
+                return None
+            if not p1:
+                messagebox.showwarning(APP_NAME, "Password cannot be empty.", parent=root)
+                continue
+            p2 = simpledialog.askstring(APP_NAME, "Type it again:", show="\u2022", parent=root)
+            if p2 is None:
+                return None
+            if p1 != p2:
+                messagebox.showwarning(APP_NAME, "Passwords did not match.", parent=root)
+                continue
+            return p1
+    finally:
+        root.destroy()
+
+
+def set_password_interactive(tk=None):
+    if sys.stdin is not None and sys.stdin.isatty():
+        password = prompt_new_password_console()
+    elif tk is not None:
+        password = prompt_new_password_gui(tk)
+        if password is None:
+            print("Password not changed.")
+            return None
+    else:
+        print("Cannot ask for a password: no console and no GUI.", file=sys.stderr)
+        return None
+    path = save_password(password)
+    print(f"Password saved to {path}")
+    return password
+
+
+def session_type_note():
+    if IS_LINUX:
+        st = os.environ.get("XDG_SESSION_TYPE", "").lower()
+        if st == "wayland" or os.environ.get("WAYLAND_DISPLAY"):
+            print("Note: Wayland session detected. Wayland limits global keyboard "
+                  "grabs and desktop snapshots; for the full experience log in with "
+                  "'Ubuntu on Xorg'.", file=sys.stderr)
+
+
+# --------------------------------------------------------------------------
+# Self-test (no window; leaves no files behind)
+# --------------------------------------------------------------------------
+def self_test():
+    import contextlib
+    import io
+    import re
+    failures = []
+
+    def check(name, cond):
+        print(("PASS " if cond else "FAIL ") + name)
+        if not cond:
+            failures.append(name)
+
+    rec = hash_password("correct horse", iterations=10_000)
+    check("correct password verifies", verify_password("correct horse", rec))
+    check("wrong password rejected", not verify_password("Correct horse", rec))
+    check("empty password rejected", not verify_password("", rec))
+    check("plain password not stored", "correct horse" not in json.dumps(rec))
+    check("bad record rejected", not verify_password("x", {"algo": "pbkdf2_sha256"}))
+
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "cfg.json")
+        save_password("s3cret!", p)
+        check("saved password verifies after reload", verify_password("s3cret!", load_record(p)))
+        if not IS_WINDOWS:
+            check("config file is chmod 600", stat.S_IMODE(os.stat(p).st_mode) == 0o600)
+        sp = os.path.join(d, "scores.json")
+        t0 = time.time()
+        table, ranks = add_scores([("UFO", 1200), ("WIN", 4500)], sp, now=t0)
+        mine = {e["name"]: e["score"] for e in table}
+        check("scores saved and ranked", mine.get("UFO") == 1200 and mine.get("WIN") == 4500
+              and all(table[i]["name"] in ("UFO", "WIN") for i in ranks))
+        rivals = [e["name"] for e in table if e.get("rival")]
+        check("fictional rivals seeded with a number, machine names without",
+              len(rivals) >= 1 and all(n[-1].isdigit() for n in rivals)
+              and not any(ch.isdigit() for e in table if not e.get("rival")
+                          for ch in e["name"]))
+        rival_totals = lambda tb: sorted((e["name"], e["score"]) for e in tb if e.get("rival"))
+        before = rival_totals(table)
+        table2, _ = add_scores([("UFO", 300), ("WIN", 100)], sp, now=t0 + 3600)
+        check("rivals unchanged within 24 h, machine totals accumulate",
+              rival_totals(table2) == before
+              and {e["name"]: e["score"] for e in table2}.get("WIN") == 4600)
+        table3, _ = add_scores([("UFO", 0), ("WIN", 0)], sp, now=t0 + 25 * 3600)
+        check("leaderboard after 24 h still lists rivals",
+              any(e.get("rival") for e in table3))
+        for i in range(12):
+            add_scores([("TUX", i * 100), ("LIN%d" % 0, 0)][:1], sp, now=t0 + 26 * 3600)
+        t = load_scores(sp)
+        check("leaderboard keeps top 10", len(t) <= 10
+              and [e["score"] for e in t] == sorted((e["score"] for e in t), reverse=True))
+        old = [{"name": "WIN", "score": 99999, "t": t0 - 8 * 24 * 3600, "rival": False}]
+        check("games older than 7 days are dropped",
+              prune_games(old, t0) == [] and weekly_table(old, t0) == [])
+        check("no temp files left behind",
+              sorted(os.listdir(d)) == ["cfg.json", "scores.json"])
+        desk = os.path.join(d, "Desktop")
+        os.makedirs(os.path.join(desk, "Projects"))
+        for n in ("notes.txt", "Spotify.url", "desktop.ini", ".hidden", "game.exe"):
+            open(os.path.join(desk, n), "w").close()
+        with open(os.path.join(desk, "term.desktop"), "w") as fh:
+            fh.write("[Desktop Entry]\nName=Terminal\n")
+        win = list_desktop_items([desk], "windows")
+        check("windows icons listed, sorted, hidden skipped",
+              [l for l, _ in win] == ["Recycle Bin", "game", "notes", "Projects",
+                                      "Spotify", "Terminal"])
+        lin = list_desktop_items([desk], "linux")
+        check("linux icons keep names, read .desktop Name",
+              [l for l, _ in lin] == ["game.exe", "notes.txt", "Projects", "Spotify",
+                                      "Terminal"])
+        kinds = dict(win)
+        check("icon kinds", kinds["Projects"] == "folder" and kinds["Spotify"] == "link"
+              and kinds["game"] == "app" and kinds["notes"] == "doc")
+
+    g = grid_positions(5, 0, 0, 75, 75, rows=2)
+    check("grid is column-major", g[0][0] == g[1][0] < g[2][0] and g[0][1] < g[1][1])
+
+    parser = build_parser()
+    a = parser.parse_args([])
+    check("default round 14 min, game-time-over 60 s",
+          a.round_minutes == 14.0 and a.gameover_seconds == 60.0)
+    a = parser.parse_args(["--demo", "--platform", "linux", "--round-minutes", "0.2",
+                           "--gameover-seconds", "5", "--set-password", "--demo-size",
+                           "800x600"])
+    check("options parse", a.demo and a.platform == "linux" and a.round_minutes == 0.2
+          and a.gameover_seconds == 5 and a.set_password and a.demo_size == (800, 600))
+    for bad in (["--round-minutes", "0"], ["--platform", "mac"], ["--demo-size", "10x10"]):
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                parser.parse_args(bad)
+            ok = False
+        except SystemExit:
+            ok = True
+        check(f"bad option rejected {bad}", ok)
+
+    # Randomness: memoryless distributions only
+    RNG.seed(1234)
+    n = 20000
+    m = sum(wait_time(2.0) for _ in range(n)) / n
+    check(f"exponential mean ~2.0 (got {m:.2f})", 1.9 < m < 2.1)
+    gs = [geometric(0.25) for _ in range(n)]
+    gm = sum(gs) / n
+    check(f"geometric mean ~4.0 (got {gm:.2f})", 3.85 < gm < 4.15 and min(gs) == 1)
+    tr = sum(chance(0.4) for _ in range(n)) / n
+    check(f"per-try chance ~0.40 (got {tr:.3f})", 0.38 < tr < 0.42)
+    try:
+        with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+            src = fh.read()
+        banned = re.findall(r"\.(gauss|normalvariate|lognormvariate|binomialvariate|"
+                            r"gammavariate|betavariate|triangular)\(", src)
+        check("no Gaussian/binomial/other non-memoryless draws in code", not banned)
+    except OSError:
+        pass
+
+    used = ("GAME OVER GAME TIME OVER HIGH SCORES NEW GAME IN 0123456789 UFO WIN TUX "
+            "MICROSOFT FIRES BACK! AI PILOTS ENGAGED PENGUINS TO THE RESCUE! "
+            "A WALL OF SAFETY? RESTORING ICONS FROM BACKUP DESKTOP INVADERS :.>-/'")
+    check("vector font covers every HUD string", all(ch in VFONT for ch in used))
+    check("vector text width", abs(vtext_width("AB", 12) - 20.0) < 1e-9)
+    a = parser.parse_args([])
+    check("mode flags default unset (Windows mode chosen on Windows)",
+          not a.windows_lock and not a.custom_password)
+    a = parser.parse_args(["--custom-password"])
+    check("--custom-password parses", a.custom_password)
+    a = parser.parse_args(["--windows-lock"])
+    check("--windows-lock parses", a.windows_lock)
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            parser.parse_args(["--windows-lock", "--custom-password"])
+        ok = False
+    except SystemExit:
+        ok = True
+    check("--windows-lock and --custom-password are exclusive", ok)
+    check("materials: sand is weakest", all(MATERIALS[m][1] == 1 for m in SAND)
+          and MATERIALS["earth"][1] > MATERIALS["red_clay"][1] >= 3)
+    print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
+    return 0 if not failures else 1
+
+
+# --------------------------------------------------------------------------
+# Main
+# --------------------------------------------------------------------------
+def dump_icons():
+    if not IS_WINDOWS:
+        print("--dump-icons works on Windows only.")
+        return 1
+    try:
+        import ctypes
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        pass
+    dump = windows_desktop_icons(timeout=20.0)
+    if not dump:
+        print("Could not read the desktop icons.")
+        return 1
+    mons = windows_monitors()
+    print(f"desktop list origin={dump['origin']} size={dump['size']} spacing={dump['spacing']}")
+    print(f"monitors={mons}")
+    print(f"wallpaper={wallpaper_settings()}")
+    ox, oy = dump["origin"]
+    if dump["size"][0] <= 0:
+        ox, oy = 0, 0
+    sx, sy = dump["spacing"]
+    for it in sorted(dump["items"], key=lambda i: (i["x"], i["y"])):
+        print(f"{it['x'] + ox:5d} {it['y'] + oy:5d}  {sx}x{sy}  {it['name']}")
+    print(f"count={len(dump['items'])}")
+    return 0
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if args.dump_icons:
+        return dump_icons()
+    if args.seed is not None:
+        RNG.seed(args.seed)
+    try:
+        import tkinter as tk
+    except ImportError:
+        tk = None
+    if args.set_password:
+        return 0 if set_password_interactive(tk) is not None else 1
+
+    if args.windows_lock:
+        windows_mode = True
+    elif args.custom_password:
+        windows_mode = False
+    else:
+        windows_mode = IS_WINDOWS
+    args.windows_mode = windows_mode
+
+    record = None if windows_mode else load_record()
+    session_password = args.pin if args.pin is not None else os.environ.get(PASSWORD_ENV)
+    if session_password is not None:
+        check_password = lambda typed: bool(typed) and hmac.compare_digest(
+            typed.encode("utf-8"), session_password.encode("utf-8"))
+    elif windows_mode:
+        check_password = lambda typed: False   # unused: Windows' own lock takes over
+    elif record is not None:
+        check_password = lambda typed: bool(typed) and verify_password(typed, record)
+    elif args.demo:
+        print("Demo: no password is set, so pressing Enter in the box closes the demo.")
+        check_password = lambda typed: True
+    else:
+        print("No password is set yet. Choose one now.")
+        if set_password_interactive(tk) is None:
+            return 1
+        record = load_record()
+        if record is None:
+            print("Could not read the saved password.", file=sys.stderr)
+            return 1
+        check_password = lambda typed: bool(typed) and verify_password(typed, record)
+
+    if tk is None:
+        print("tkinter is not installed. On Ubuntu run: sudo apt install python3-tk\n"
+              "On Windows, reinstall Python from python.org with 'tcl/tk and IDLE' ticked.",
+              file=sys.stderr)
+        return 1
+    theme = args.platform or ("windows" if IS_WINDOWS else "linux" if IS_LINUX else "other")
+    if theme == "amiga":          # alias: forces the carousel-horse "other" theme
+        theme = "other"
+    session_type_note()
+    if IS_WINDOWS and not args.demo:
+        if not claim_game_instance():
+            return 0            # another instance is running and did not hand over
+    try:
+        game = DesktopInvaders(tk, args, check_password, theme)
+    except tk.TclError as exc:
+        print(f"Could not open a window: {exc}", file=sys.stderr)
+        return 1
+    try:
+        game.run()
+    except KeyboardInterrupt:
+        game._teardown()
+    if game.lock_windows and IS_WINDOWS:
+        try:
+            import ctypes
+            ctypes.windll.user32.LockWorkStation()
+        except Exception as exc:
+            print(f"Could not lock Windows: {exc}", file=sys.stderr)
+    # Cindy 12:16: the idle auto-start watcher is removed; the game never starts it.
+    return 0
+
+
+GAME_MUTEX_NAME = "Local\\DesktopInvadersGame"
+WATCHER_MUTEX_NAME = "Local\\DesktopInvadersWatcher"
+_game_mutex = None
+
+
+def hold_game_mutex():
+    """Hold a named mutex while the game runs so the watcher knows it is running."""
+    global _game_mutex
+    if not IS_WINDOWS:
+        return
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        _game_mutex = k32.CreateMutexW(None, False, GAME_MUTEX_NAME)
+    except Exception:
+        _game_mutex = None
+
+
+TAKEOVER_EVENT_NAME = "Local\\DesktopInvadersTakeover"
+ERROR_ALREADY_EXISTS = 183
+
+
+def _mutex_exists(k32):
+    import ctypes
+    k32.OpenMutexW.restype = ctypes.c_void_p
+    h = k32.OpenMutexW(0x00100000, False, GAME_MUTEX_NAME)
+    if h:
+        k32.CloseHandle(ctypes.c_void_p(h))
+        return True
+    return False
+
+
+def claim_game_instance(timeout=8.0):
+    """Single instance (Dec 16). If another game instance (SC or BC) holds the
+    game mutex, ask it to save its scores and close, wait for it to go, then
+    take over. If it does not close within timeout, return False so this new
+    instance exits instead of stacking a second full-screen window."""
+    global _game_mutex
+    if not IS_WINDOWS:
+        return True
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        if _mutex_exists(k32):
+            k32.CreateEventW.restype = ctypes.c_void_p
+            ev = k32.CreateEventW(None, True, False, TAKEOVER_EVENT_NAME)
+            if ev:
+                k32.SetEvent(ctypes.c_void_p(ev))
+            deadline = time.monotonic() + timeout
+            while _mutex_exists(k32) and time.monotonic() < deadline:
+                time.sleep(0.2)
+            if ev:
+                k32.ResetEvent(ctypes.c_void_p(ev))
+                k32.CloseHandle(ctypes.c_void_p(ev))
+            if _mutex_exists(k32):
+                return False
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        h = k32.CreateMutexW(None, False, GAME_MUTEX_NAME)
+        if h and k32.GetLastError() == ERROR_ALREADY_EXISTS:
+            # lost a race with another new instance
+            k32.CloseHandle(ctypes.c_void_p(h))
+            return False
+        _game_mutex = h
+        # listen for later takeover requests
+        k32.CreateEventW.restype = ctypes.c_void_p
+        global _takeover_event
+        _takeover_event = k32.CreateEventW(None, True, False, TAKEOVER_EVENT_NAME)
+        if _takeover_event:
+            k32.ResetEvent(ctypes.c_void_p(_takeover_event))
+        return True
+    except Exception:
+        hold_game_mutex()
+        return True
+
+
+_takeover_event = None
+
+
+def takeover_requested():
+    if not _takeover_event:
+        return False
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(_takeover_event), 0) == 0
+    except Exception:
+        return False
+
+
+def launch_watcher():
+    """Start the hidden watcher unless it is already running (named mutex)."""
+    try:
+        import ctypes
+        import subprocess
+        k32 = ctypes.windll.kernel32
+        k32.OpenMutexW.restype = ctypes.c_void_p
+        h = k32.OpenMutexW(0x00100000, False, WATCHER_MUTEX_NAME)
+        if h:
+            k32.CloseHandle(h)
+            return
+        here = os.path.dirname(os.path.abspath(__file__))
+        watcher = os.path.join(here, "desktop_invaders_watcher.py")
+        if not os.path.exists(watcher):
+            return
+        exe = sys.executable or "pythonw.exe"
+        if os.path.basename(exe).lower() == "python.exe":
+            cand = os.path.join(os.path.dirname(exe), "pythonw.exe")
+            if os.path.exists(cand):
+                exe = cand
+        subprocess.Popen([exe, watcher], cwd=here, close_fds=True,
+                         creationflags=0x08000000 | 0x00000008)
+    except Exception:
+        pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())
