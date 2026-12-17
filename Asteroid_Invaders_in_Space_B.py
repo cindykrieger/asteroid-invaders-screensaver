@@ -214,6 +214,15 @@ Modification log
      headed "ROUND 5:" over "GAME OVER".  After a 14-minute round the board
      is headed "ROUND 7:" over "GAME TIME OVER" as planned in entry 33
      (it had been showing the winner instead).
+2026-12-17 06:28 UTC
+ 39. A and B names for GitHub.  The game can be saved under two names,
+     Asteroid_Invaders_on_Earth_A.py and Asteroid_Invaders_in_Space_B.py,
+     with the same contents.  A file whose name ends in "_B" starts on
+     black space by itself, with no --background needed.  The setup
+     (--install-shortcuts) points "Asteroids A" and "Asteroids B" at those
+     files when they are in the same folder, and uses the icons
+     "Asteroids A.ico" and "Asteroids B.ico", or asteroids_sc.ico and
+     asteroids_saucer.ico when those are what is there.  A file with any other name works exactly as before.
 
 What you see
 ------------
@@ -867,7 +876,10 @@ def build_parser():
     parser.add_argument("--seed", type=int, default=None, help="random seed (testing)")
     parser.add_argument("--log", action="store_true",
                         help="print state changes and stats to stderr (testing)")
-    parser.add_argument("--background", choices=("desktop", "black"), default="desktop",
+    # Cindy 06:28 UTC Dec 17: a file named ..._B.py starts on black space by itself
+    stem = os.path.splitext(os.path.basename(__file__))[0].lower()
+    parser.add_argument("--background", choices=("desktop", "black"),
+                        default="black" if stem.endswith("_b") else "desktop",
                         help="Windows: 'desktop' (default) plays over a screenshot of your "
                              "desktop with the icon spots covered by wallpaper; 'black' "
                              "plays on plain black space (real icon sprites either way)")
@@ -6158,10 +6170,14 @@ def install_shortcuts():
         desktop = os.path.join(os.path.expanduser("~"), "Desktop")
     downloads = os.path.join(os.path.expanduser("~"), "Downloads")
     stamp = time.strftime("%Y%m%d-%H%M%SZ", time.gmtime())
+    # Cindy 06:28 UTC Dec 17: the A and B names used on GitHub, with the
+    # older single file and icon names as the fallback
     versions = (
-        ("Asteroids A", "", "asteroids_sc.ico", "Alt+Ctrl+A",
+        ("Asteroids A", "", "Asteroid_Invaders_on_Earth_A",
+         ("Asteroids A.ico", "asteroids_sc.ico"), "Alt+Ctrl+A",
          "Asteroid Invaders A: plays over your own desktop."),
-        ("Asteroids B", " --background black", "asteroids_saucer.ico", "Alt+Ctrl+B",
+        ("Asteroids B", " --background black", "Asteroid_Invaders_in_Space_B",
+         ("Asteroids B.ico", "asteroids_saucer.ico"), "Alt+Ctrl+B",
          "Asteroid Invaders B: plays on black space."),
     )
     made = 0
@@ -6169,7 +6185,11 @@ def install_shortcuts():
         if not os.path.isdir(place):
             print(f"Skipped {place} (folder not found).")
             continue
-        for name, extra, ico, key, desc in versions:
+        for name, extra, base, icos, key, desc in versions:
+            own = os.path.join(folder, base + ".py")
+            target = own if os.path.isfile(own) else script
+            icon = next((os.path.join(folder, i) for i in icos
+                         if os.path.isfile(os.path.join(folder, i))), "")
             lnk = os.path.join(place, name + ".lnk")
             if os.path.exists(lnk):
                 # Cindy 05:54 UTC Dec 17: backups go to a folder off the desktop,
@@ -6180,11 +6200,10 @@ def install_shortcuts():
                 old = os.path.join(keep, f"{os.path.basename(place)}-{name}.lnk.bak-{stamp}")
                 os.replace(lnk, old)
                 print(f"Kept the old {lnk} as {old}")
-            icon = os.path.join(folder, ico)
             env = dict(os.environ,
                        DI_LNK=lnk, DI_TARGET=pyw, DI_DIR=folder, DI_DESC=desc,
-                       DI_ARGS=f'{pre}"{script}"{extra}',
-                       DI_ICON=(icon + ",0") if os.path.isfile(icon) else "",
+                       DI_ARGS=f'{pre}"{target}"{extra}',
+                       DI_ICON=(icon + ",0") if icon else "",
                        DI_HOTKEY=key if hotkeys else "")
             r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", INSTALL_PS],
                                env=env, capture_output=True, text=True, timeout=60,

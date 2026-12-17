@@ -7,20 +7,20 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 ## Two versions
 
 - **A version: Asteroid Invaders on Earth.** The game plays over your own desktop wallpaper.
-  `pythonw desktop_invaders_screensaver.py`
+  `pythonw Asteroid_Invaders_on_Earth_A.py`
 - **B version: Asteroid Invaders in Space.** The game plays against black space.
-  `pythonw desktop_invaders_screensaver.py --background black`
+  `pythonw Asteroid_Invaders_in_Space_B.py`
 
 ## Usage notes
 
-- **Setting it up.** Put `desktop_invaders_screensaver.py`, `asteroids_sc.ico` and `asteroids_saucer.ico` in one folder, then run `python desktop_invaders_screensaver.py --install-shortcuts` once. It puts "Asteroids A" and "Asteroids B" icons on your desktop (hotkeys Ctrl+Alt+A and Ctrl+Alt+B) and a copy of each in Downloads. If shortcuts with those names already exist, the old ones are moved to `%LOCALAPPDATA%\DesktopInvaders\shortcut-backups`, never deleted.
+- **Setting it up.** Put `Asteroid_Invaders_on_Earth_A.py`, `Asteroid_Invaders_in_Space_B.py`, `Asteroids A.ico` and `Asteroids B.ico` in one folder, then run `python Asteroid_Invaders_on_Earth_A.py --install-shortcuts` once. It puts "Asteroids A" and "Asteroids B" icons on your desktop (hotkeys Ctrl+Alt+A and Ctrl+Alt+B) and a copy of each in Downloads. If shortcuts with those names already exist, the old ones are moved to `%LOCALAPPDATA%\DesktopInvaders\shortcut-backups`, never deleted.
 - **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." shows once, steadily, for up to 1.5 seconds while the game gets ready, so you can walk away right away knowing it is working.
 - **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
 - **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
 - **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
 - **Rounds.** Each round plays for up to 14 minutes. A round ends early when either side wins, with a two-line banner such as "ROUND 7 OVER:" over "UFO WON" or "WIN WON". The leaderboard shows for one minute after every 14-minute round ("GAME TIME OVER") and right at the end of every fifth short round ("GAME OVER"). Rounds are numbered from 1 each time the game starts. Scores are only ever added, so it is never a zero-sum game. High scores are kept in `%APPDATA%\DesktopInvaders\scores.json`.
 - **Saved icon cutouts.** The first time the game sees an icon it makes a clean cutout from the icon's own Windows picture and saves it in `%LOCALAPPDATA%\DesktopInvaders\sprite-cache`. Later runs reuse it; a changed icon gets a fresh cutout.
-- **Try it in a window.** `pythonw desktop_invaders_screensaver.py --demo` runs it in a window without locking.
+- **Try it in a window.** `pythonw Asteroid_Invaders_on_Earth_A.py --demo` runs it in a window without locking.
 
 ## Videos
 
@@ -29,7 +29,7 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 ## Requirements
 
-Windows with Python 3 (tkinter is included with the standard python.org installer). Run `python desktop_invaders_screensaver.py --help` for all options.
+Windows with Python 3 (tkinter is included with the standard python.org installer). Run `python Asteroid_Invaders_on_Earth_A.py --help` for all options.
 
 ## Modification log
 
@@ -172,18 +172,24 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 37. At the end of every fifth short round the game goes straight to the leaderboard, with no "ROUND 5 OVER" banner first, and the board is headed "ROUND 5:" over "GAME OVER". After a 14-minute round the board is headed "ROUND 7:" over "GAME TIME OVER" (it had been showing the winner instead).
 
+**2026-12-17, 06:28 UTC**
+
+38. The game and icons are named A and B to match the videos: `Asteroid_Invaders_on_Earth_A.py` and `Asteroid_Invaders_in_Space_B.py`, with `Asteroids A.ico` and `Asteroids B.ico`. The two game files have the same contents; the B file starts on black space because of its name. The shortcut setup uses these files and icons when they are in the same folder.
+
 ## Files and SHA-256
 
-Versions A and B are the same program file; B is started with `--background black`. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
+The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `desktop_invaders_screensaver.py` | `d448bd15faebe38eebfe19a2e33d010d094f1f1dad21463097c7fc05c49228cf` |
-| `asteroids_sc.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
-| `asteroids_saucer.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
+| `Asteroid_Invaders_on_Earth_A.py` | `2e965dc423277812eadad83a1a029bdb599669d27011f4d2458c57043230dbd7` |
+| `Asteroid_Invaders_in_Space_B.py` | `2e965dc423277812eadad83a1a029bdb599669d27011f4d2458c57043230dbd7` |
+| `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
+| `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
 | `Asteroid_Invaders_in_Space_B.mp4` | `f98ff80bf3557dd0548b993dab30742522df5f37a92c93fb72fd2bf7ab6d8e47` |
 | `LICENSE` | `9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b` |
+| `.gitattributes` | `705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da` |
 
 ## License
 
