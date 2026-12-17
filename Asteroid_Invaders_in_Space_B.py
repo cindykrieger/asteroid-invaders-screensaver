@@ -354,6 +354,45 @@ Modification log
      (`CONTEST {n} TERMINÉ :`, `CONTEST {n} :`, `TOTAL CONTEST`) while
      inheriting all other strings from `en` / `fr`. (Language translations
      are still being tested.)
+2026-12-17 22:12 UTC
+ 60. Full Microsoft Windows display-language coverage, bout/match wording
+     audit, and vertical date/time for top-to-bottom languages:
+     - Expanded `HUD_WORDS` and `UI_TEXT` to cover all 105+ Microsoft
+       Windows 11 display languages (including Persian/Farsi `fa`, Urdu
+       `ur`, Dari `prs`, Central Kurdish `ku`, Sindhi `sd`, Uyghur `ug`,
+       Khmer `km`, Thai `th`, Lao `lo`, Burmese `my`, Georgian `ka`,
+       Armenian `hy`, Amharic `am`, Tigrinya `ti`, Bengali `bn`, Tamil
+       `ta`, Telugu `te`, Kannada `kn`, Malayalam `ml`, Gujarati `gu`,
+       Punjabi `pa`, Marathi `mr`, Nepali `ne`, Sinhala `si`, Odia `or`,
+       Assamese `as`, Kazakh `kk`, Uzbek `uz`, Kyrgyz `ky`, Turkmen `tk`,
+       Azerbaijani `az`, Tatar `tt`, Bulgarian `bg`, Serbian `sr`,
+       Croatian `hr`, Bosnian `bs`, Slovenian `sl`, Slovak `sk`,
+       Macedonian `mk`, Belarusian `be`, Estonian `et`, Latvian `lv`,
+       Lithuanian `lt`, Icelandic `is`, Irish `ga`, Welsh `cy`, Scottish
+       Gaelic `gd`, Basque `eu`, Catalan `ca`, Galician `gl`, Maltese
+       `mt`, Luxembourgish `lb`, Albanian `sq`, Afrikaans `af`, Swahili
+       `sw`, Hausa `ha`, Igbo `ig`, Yoruba `yo`, Zulu `zu`, Xhosa `xh`,
+       Setswana `tn`, Sesotho sa Leboa `nso`, Kinyarwanda `rw`, Wolof
+       `wo`, Filipino `fil`, Malay `ms`, Maori `mi`, Cherokee `chr`,
+       Quechua `quz`, K'iche' `quc`, and Traditional Chinese `zh-TW`/`zh-HK`).
+     - Audited the word for "round" across every language so each uses a
+       word connoting a battle, bout, match, or contest rather than a
+       geometric circle or lap (e.g. German `GEFECHT`, Russian `БОЙ`,
+       Hebrew `קרב`, Persian `نبرد`, Arabic `المعركة`, Spanish `COMBATE`,
+       Finnish `OTTELU`, Czech `ZÁPAS`, Hungarian `CSATA`, Greek `ΜΑΧΗ`,
+       Vietnamese `TRẬN`, Japanese `対戦`, Chinese `战`, Korean `대전`,
+       Mongolian `ТУЛААН`).
+     - Expanded `RTL_LANGS` to cover all RTL Windows display languages
+       (`ar`, `he`, `fa`, `ur`, `ku`, `sd`, `ug`, `prs`, `ps`, `dv`, `syr`).
+     - Added `VERTICAL_CLOCK_LANGS` (`ja`, `zh`, `ko`, `mn`, `vi`, `km`) so
+       top-to-bottom languages display the post-panic date vertically on the
+       left edge (`angle=90`) and 24-hour time + zone vertically on the
+       right edge (`angle=270`) in the same font size as the bottom clock.
+     - Clock date now uses Windows `GetDateFormatEx` (`yyyy MMM dd`) on
+       Windows so it automatically follows the user's configured Windows
+       calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.); non-
+       English locales display the time zone universally as `UTC±h`.
+     - Note: some of the language translations are still being tested.
 
 What you see
 ------------
@@ -446,439 +485,451 @@ SIDE_CLOCK_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
 _LC_TIME_INIT = False
 
 
-HUD_WORDS = {
-    "en": {"dead": "DEAD", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "ICONS"},
-    "es": {"dead": "MUERTOS", "aliens": "ALIENS", "ufo": "OVNI", "win": "WIN", "icons": "ÍCONOS"},
-    "fr": {"dead": "MORTS", "aliens": "ALIENS", "ufo": "OVNI", "win": "WIN", "icons": "ICÔNES"},
-    "de": {"dead": "TOT", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "SYMBOLE"},
-    "it": {"dead": "MORTI", "aliens": "ALIENI", "ufo": "UFO", "win": "WIN", "icons": "ICONE"},
-    "pt": {"dead": "MORTOS", "aliens": "ALIENS", "ufo": "OVNI", "win": "WIN", "icons": "ÍCONES"},
-    "nl": {"dead": "DOOD", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "ICONEN"},
-    "sv": {"dead": "DÖDA", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
-    "no": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
-    "nb": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
-    "nn": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
-    "da": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
-    "fi": {"dead": "KUOLLEET", "aliens": "ALIENIT", "ufo": "UFO", "win": "WIN", "icons": "KUVAKKEET"},
-    "pl": {"dead": "MARTWE", "aliens": "OBCY", "ufo": "UFO", "win": "WIN", "icons": "IKONY"},
-    "cs": {"dead": "MRTVÍ", "aliens": "CIZINCI", "ufo": "UFO", "win": "WIN", "icons": "IKONY"},
-    "tr": {"dead": "ÖLÜ", "aliens": "UZAYLI", "ufo": "UFO", "win": "WIN", "icons": "SİMGELER"},
-    "ro": {"dead": "MORȚI", "aliens": "EXTRAT.", "ufo": "OZN", "win": "WIN", "icons": "ICOANE"},
-    "hu": {"dead": "HALOTT", "aliens": "IDEGENEK", "ufo": "UFO", "win": "WIN", "icons": "IKONOK"},
-    "ru": {"dead": "УБИТО", "aliens": "ЧУЖИЕ", "ufo": "НЛО", "win": "WIN", "icons": "ЗНАЧКИ"},
-    "uk": {"dead": "ЗНИЩЕНО", "aliens": "ЧУЖІ", "ufo": "НЛО", "win": "WIN", "icons": "ЗНАЧКИ"},
-    "el": {"dead": "ΝΕΚΡΟΙ", "aliens": "ΕΞΩΓΗΙΝΟΙ", "ufo": "ΑΤΙΑ", "win": "WIN", "icons": "ΕΙΚΟΝΙΔΙΑ"},
-    "ja": {"dead": "撃破", "aliens": "宇宙人", "ufo": "UFO", "win": "WIN", "icons": "アイコン"},
-    "zh": {"dead": "击毁", "aliens": "外星人", "ufo": "UFO", "win": "WIN", "icons": "图标"},
-    "ko": {"dead": "격파", "aliens": "외계인", "ufo": "UFO", "win": "WIN", "icons": "아이콘"},
-    "ar": {"dead": "قتلى", "aliens": "فضائيون", "ufo": "صحن", "win": "WIN", "icons": "أيقونات"},
-    "he": {"dead": "הרוגים", "aliens": "חייזרים", "ufo": "עב״ם", "win": "WIN", "icons": "סמלים"},
-    "hi": {"dead": "मृत", "aliens": "एलियन", "ufo": "यूएफओ", "win": "WIN", "icons": "आइकन"},
-    "vi": {"dead": "CHẾT", "aliens": "NGOÀI HT", "ufo": "UFO", "win": "WIN", "icons": "BIỂU TƯỢNG"},
-    "id": {"dead": "MATI", "aliens": "ALIEN", "ufo": "UFO", "win": "WIN", "icons": "IKON"},
-    "mn": {"dead": "УСТГАСАН", "aliens": "ХАРЬ ГАРИГ", "ufo": "НМБ", "win": "WIN", "icons": "ДҮРС"},
-    "iu": {"dead": "ᑐᖁᑕᐅᔪᑦ", "aliens": "ᓯᓚᕐᔪᐊᕐᒥᐅᑕᐃᑦ", "ufo": "UFO", "win": "WIN", "icons": "ᓇᓗᓇᐃᒃᑯᑕᐃᑦ"},
-    "kl": {"dead": "TOQUTAT", "aliens": "AVATAARS.", "ufo": "UFO", "win": "WIN", "icons": "ILISARNAUTIT"},
+# Complete Microsoft Windows 11 display-language coverage (105+ languages).
+# Each entry uses a native word for a battle/bout/match/contest rather than a
+# geometric circle/lap.  (Note: some language translations are still being tested.)
+_LANG_PACKS = {
+    "en": ("DEAD", "ALIENS", "UFO", "WIN", "ICONS",
+           "...Locking Screen Now...", "ROUND {n} OVER:", "ROUND {n}:", "{side} WON",
+           "ROUND TOTAL", "GAME TOTAL", "TIE: NEITHER SIDE ADDS TO ITS TOTAL",
+           "GAME TIME OVER", "GAME OVER", "HIGH SCORES", "NEW GAME IN {s}"),
+    "af": ("DOOD", "RUIMTEW.", "VVV", "WIN", "IKONE",
+           "...Sluit skerm nou...", "WEDSTRYD {n} VERBY:", "WEDSTRYD {n}:", "{side} WEN",
+           "WEDSTRYDTOTAAL", "SPELTOTAAL", "GELYKOP: GEEN PUNTE BYGEVOEG",
+           "SPELTYD VERBY", "SPEL VERBY", "HOOGSTE TELLINGS", "NUWE SPEL OOR {s}"),
+    "sq": ("VRARË", "JASHTËT.", "UFO", "WIN", "IKONA",
+           "...Duke kyçur ekranin...", "BETEJA {n} MBAROI:", "BETEJA {n}:", "{side} FITOI",
+           "TOTALI I BETEJËS", "TOTALI I LOJËS", "BARAZIM: ASNJË PIKË E SHTUAR",
+           "KOHA E LOJËS MBAROI", "LOJA MBAROI", "PIKËT MË TË LARTA", "LOJË E RE NË {s}"),
+    "am": ("ሞተ", "ባዕዳን", "ዩኤፍኦ", "WIN", "አዶዎች",
+           "...ማያ ገጽ በመቆለፍ ላይ...", "ግጥሚያ {n} አለቀ:", "ግጥሚያ {n}:", "{side} አሸነፈ",
+           "የግጥሚያ ድምር", "የጨዋታ ድምር", "አቻ: ነጥብ አልተጨመረም",
+           "የጨዋታ ጊዜ አለቀ", "ጨዋታ አለቀ", "ከፍተኛ ነጥቦች", "አዲስ ጨዋታ በ {s}"),
+    "ar": ("قتلى", "فضائيون", "طبق", "WIN", "أيقونات",
+           "...جارٍ قفل الشاشة الآن...", "انتهت المعركة {n}:", "المعركة {n}:", "فاز {side}",
+           "مجموع المعركة", "مجموع اللعبة", "تعادل: لا تُضاف نقاط لأي طرف",
+           "انتهى وقت اللعبة", "انتهت اللعبة", "أعلى النتائج", "لعبة جديدة خلال {s}"),
+    "hy": ("ՍՊԱՆՎ.", "ԱՅԼՄՈԼ.", "ԱԹՕ", "WIN", "ՊԱՏԿԵՐ.",
+           "...Էկրանը կողպվում է...", "ՄԱՐՏ {n} ԱՎԱՐՏՎԵՑ:", "ՄԱՐՏ {n}:", "{side} ՀԱՂԹԵՑ",
+           "ՄԱՐՏԻ ԱՐԴՅՈՒՆՔ", "ԽԱՂԻ ԱՐԴՅՈՒՆՔ", "ՈՉ-ՈՔԻ. ՄԻԱՎՈՐ ՉԱՎԵԼԱՑՎԵՑ",
+           "ԽԱՂԻ ԺԱՄԱՆԱԿՆ ԱՎԱՐՏՎԵՑ", "ԽԱՂՆ ԱՎԱՐՏՎԵՑ", "ԼԱՎԱԳՈՒՅՆ ԱՐԴՅՈՒՆՔՆԵՐ", "ՆՈՐ ԽԱՂ {s}-ՈՒՄ"),
+    "as": ("মৃত", "বহিৰাগত", "ইউএফঅ", "WIN", "আইকন",
+           "...স্ক্ৰীণ লক কৰা হৈছে...", "যুঁজ {n} সমাপ্ত:", "যুঁজ {n}:", "{side} জিকিলে",
+           "যুঁজৰ মুঠ", "খেলৰ মুঠ", "ড্ৰ: কোনো পইণ্ট যোগ নহ'ল",
+           "খেলৰ সময় শেষ", "খেল সমাপ্ত", "সৰ্বোচ্চ স্ক'ৰ", "{s} ত নতুন খেল"),
+    "az": ("ÖLÜ", "YADPLAN.", "UNO", "WIN", "NİŞANLAR",
+           "...Ekran kilidlənir...", "DÖYÜŞ {n} BİTDİ:", "DÖYÜŞ {n}:", "{side} QALİB GƏLDİ",
+           "DÖYÜŞ CƏMİ", "OYUN CƏMİ", "HEÇ-HEÇƏ: XAL ƏLAVƏ OLUNMADI",
+           "OYUN VAXTI BİTDİ", "OYUN BİTDİ", "ƏN YÜKSƏK XALLAR", "{s} SAN. YENİ OYUN"),
+    "bn": ("মৃত", "এলিয়েন", "ইউএফও", "WIN", "আইকন",
+           "...স্ক্রিন লক করা হচ্ছে...", "লড়াই {n} শেষ:", "লড়াই {n}:", "{side} জিতেছে",
+           "লড়াইয়ের মোট", "খেলার মোট", "ড্র: কোনো পয়েন্ট যোগ হয়নি",
+           "খেলার সময় শেষ", "খেলা শেষ", "সর্বোচ্চ স্কোর", "{s} সে. নতুন খেলা"),
+    "eu": ("HILDA", "ESTRAL.", "OHE", "WIN", "IKONOAK",
+           "...Pantaila blokeatzen...", "{n}. BORROKA AMAITUTA:", "{n}. BORROKA:", "{side} IRABAZLE",
+           "BORROKA GUZTIRA", "JOKOA GUZTIRA", "BERDINKETA: PUNTURIK EZ",
+           "DENBORA AMAITUTA", "JOKOA AMAITUTA", "PUNTUAZIO ONENAK", "JOKO BERRIA {s}"),
+    "be": ("ЗНІШЧ.", "ІНШАПЛ.", "НЛА", "WIN", "ЗНАЧКІ",
+           "...Блакіроўка экрана...", "БОЙ {n} СКОНЧАНЫ:", "БОЙ {n}:", "ПЕРАМОГ {side}",
+           "ВЫНІК БОЮ", "АГУЛЬНЫ ЛІК", "НІЧЫЯ: БАЛЫ НЕ ДАДАДЗЕНЫ",
+           "ЧАС ГУЛЬНІ ВЫЙШАЎ", "ГУЛЬНЯ СКОНЧАНА", "РЭКОРДЫ", "НОВАЯ ГУЛЬНЯ ПРАЗ {s}"),
+    "bs": ("MRTVI", "VANZEM.", "NLO", "WIN", "IKONE",
+           "...Zaključavanje ekrana...", "BITKA {n} ZAVRŠENA:", "BITKA {n}:", "{side} POBIJEDIO",
+           "UKUPNO BITKE", "UKUPNO IGRE", "NERIJEŠENO: NEMA BODOVA",
+           "VRIJEME IGRE ISTEKLO", "KRAJ IGRE", "NAJBOLJI REZULTATI", "NOVA IGRA ZA {s}"),
+    "bg": ("УБИТИ", "ИЗВЪНЗ.", "НЛО", "WIN", "ИКОНИ",
+           "...Заключване на екрана...", "БИТКА {n} ПРИКЛЮЧИ:", "БИТКА {n}:", "{side} ПОБЕДИ",
+           "ОБЩО ЗА БИТКАТА", "ОБЩО ЗА ИГРАТА", "РАВЕНСТВО: БЕЗ ТОЧКИ",
+           "ВРЕМЕТО ИЗТЕЧЕ", "КРАЙ НА ИГРАТА", "РЕКОРДИ", "НОВА ИГРА СЛЕД {s}"),
+    "ca": ("MORTS", "ALIENS", "OVNI", "WIN", "ICONES",
+           "...Bloquejant la pantalla...", "COMBAT {n} ACABAT:", "COMBAT {n}:", "{side} GUANYA",
+           "TOTAL DEL COMBAT", "TOTAL DE LA PARTIDA", "EMPAT: NINGÚ SUMA PUNTS",
+           "TEMPS EXHAURIT", "FI DE LA PARTIDA", "MILLORS PUNTUACIONS", "NOVA PARTIDA EN {s}"),
+    "ku": ("کوژراو", "بێگانە", "یوفۆ", "WIN", "ئایکۆن",
+           "...شاشە قفڵ دەکرێت...", "شەڕی {n} تەواو بوو:", "شەڕی {n}:", "{side} بردییەوە",
+           "کۆی شەڕ", "کۆی یاری", "یەکسان: خاڵ زیاد نەکرا",
+           "کاتی یاری تەواو بوو", "یاری تەواو بوو", "بەرزترین خاڵەکان", "یاری نوێ لە {s}"),
+    "chr": ("ᎤᏲᎱᏒ", "ᏧᎾᏓᎴ", "UFO", "WIN", "ᏗᏟᎶᏍᏔᏅ",
+           "...ᎦᏚᎲᏍᎦ ᎪᏪᎵ...", "ᏓᎿᏩ {n} ᎤᏲᎱᏒ:", "ᏓᎿᏩ {n}:", "{side} ᎤᏓᎵ",
+           "ᏓᎿᏩ ᏂᎦᏛ", "ᎠᏁᏦᏗ ᏂᎦᏛ", "ᎤᏠᏱ: Ꮭ ᎪᎱᏍᏗ",
+           "ᎠᏁᏦᏗ ᎤᏲᎱᏒ", "ᎠᏁᏦᏗ ᎤᏲᎱᏒ", "ᏄᎬᏫᏳᏒ ᏗᏎᏍᏗ", "ᎢᏤ ᎠᏁᏦᏗ {s}"),
+    "zh": ("击毁", "外星人", "飞碟", "WIN", "图标",
+           "...正在锁定屏幕...", "第 {n} 战结束:", "第 {n} 战:", "{side} 获胜",
+           "本战总分", "游戏总分", "平局：双方均不加分",
+           "游戏时间结束", "游戏结束", "最高分榜", "{s} 秒后开始新游戏"),
+    "hr": ("MRTVI", "VANZEM.", "NLO", "WIN", "IKONE",
+           "...Zaključavanje zaslona...", "BITKA {n} ZAVRŠENA:", "BITKA {n}:", "{side} POBJEĐUJE",
+           "UKUPNO BITKE", "UKUPNO IGRE", "NERIJEŠENO: NEMA BODOVA",
+           "VRIJEME IGRE ISTEKLO", "KRAJ IGRE", "NAJBOLJI REZULTATI", "NOVA IGRA ZA {s}"),
+    "cs": ("MRTVÍ", "MIMOZEM.", "UFO", "WIN", "IKONY",
+           "...Zamykání obrazovky...", "ZÁPAS {n} SKONČIL:", "ZÁPAS {n}:", "{side} VYHRÁL",
+           "SOUČET ZÁPASU", "CELKOVÉ SKÓRE", "REMÍZA: ŽÁDNÉ BODY NEPŘIČTENY",
+           "ČAS HRY VYPRŠEL", "KONEC HRY", "NEJLEPŠÍ SKÓRE", "NOVÁ HRA ZA {s}"),
+    "da": ("DØDE", "RUMVÆSN.", "UFO", "WIN", "IKONER",
+           "...Låser skærmen nu...", "KAMP {n} SLUT:", "KAMP {n}:", "{side} VANDT",
+           "KAMPTOTAL", "SPILTOTAL", "UAFGJORT: INGEN POINT TILFØJET",
+           "SPILLETID UDLØBET", "SPILLET SLUT", "TOPSCORER", "NYT SPIL OM {s}"),
+    "prs": ("کشته", "بیگانگان", "بشقاب", "WIN", "آیکن‌ها",
+           "...در حال قفل کردن صفحه...", "نبرد {n} پایان یافت:", "نبرد {n}:", "{side} پیروز شد",
+           "مجموع نبرد", "مجموع بازی", "مساوی: امتیازی افزوده نشد",
+           "وقت بازی تمام شد", "پایان بازی", "بالاترین امتیازها", "بازی جدید در {s}"),
+    "nl": ("DOOD", "ALIENS", "UFO", "WIN", "ICONEN",
+           "...Scherm wordt vergrendeld...", "WEDSTRIJD {n} VOORBIJ:", "WEDSTRIJD {n}:", "{side} WINT",
+           "WEDSTRIJDTOTAAL", "SPELTOTAAL", "GELIJKSPEL: GEEN PUNTEN TOEGEVOEGD",
+           "SPEELTIJD VOORBIJ", "SPEL VOORBIJ", "TOP SCORES", "NIEUW SPEL OVER {s}"),
+    "et": ("SURNUD", "TULNUKAD", "UFO", "WIN", "IKOONID",
+           "...Ekraani lukustamine...", "LAHING {n} LÄBI:", "LAHING {n}:", "{side} VÕITIS",
+           "LAHINGU SUMMA", "MÄNGU SUMMA", "VIIK: PUNKTE EI LISATA",
+           "MÄNGUAEG LÄBI", "MÄNG LÄBI", "EDETABEL", "UUS MÄNG {s} S"),
+    "fil": ("PATAY", "ALIENS", "UFO", "WIN", "IKONO",
+           "...Nila-lock ang screen...", "LABAN {n} TAPOS NA:", "LABAN {n}:", "NANALO ANG {side}",
+           "KABUUAN NG LABAN", "KABUUAN NG LARO", "TABLA: WALANG DAGDAG PUNTOS",
+           "TAPOS NA ANG ORAS", "TAPOS NA ANG LARO", "PINAKAMATAAS NA ISKOR", "BAGONG LARO SA {s}"),
+    "fi": ("KUOLLUT", "MUUKAL.", "UFO", "WIN", "KUVAK.",
+           "...Lukitaan näyttö nyt...", "OTTELU {n} PÄÄTTYI:", "OTTELU {n}:", "{side} VOITTI",
+           "OTTELUN PISTEET", "KOKONAISPISTEET", "TASAPELI: EI PISTEITÄ",
+           "PELIAIKA PÄÄTTYI", "PELI PÄÄTTYI", "PARHAAT PISTEET", "UUSI PELI {s} S"),
+    "fr": ("MORTS", "ALIENS", "OVNI", "WIN", "ICÔNES",
+           "...Verrouillage de l'écran...", "MANCHE {n} TERMINÉE :", "MANCHE {n} :", "{side} GAGNE",
+           "TOTAL MANCHE", "TOTAL PARTIE", "ÉGALITÉ : AUCUN POINT AJOUTÉ",
+           "TEMPS ÉCOULÉ", "FIN DE PARTIE", "MEILLEURS SCORES", "NOUVELLE PARTIE DANS {s}"),
+    "gl": ("MORTOS", "ALIENS", "OVNI", "WIN", "ICONAS",
+           "...Bloqueando a pantalla...", "COMBATE {n} REMATADO:", "COMBATE {n}:", "{side} GAÑOU",
+           "TOTAL DO COMBATE", "TOTAL DO XOGO", "EMPATE: SEN PUNTOS ENGADIDOS",
+           "TEMPO ESGOTADO", "FIN DO XOGO", "MELLORES PUNTUACIÓNS", "NOVO XOGO EN {s}"),
+    "ka": ("მკვდარი", "უცხოპლ.", "ამო", "WIN", "ხატულ.",
+           "...ეკრანის დაბლოკვა...", "ბრძოლა {n} დასრულდა:", "ბრძოლა {n}:", "{side} გაიმარჯვა",
+           "ბრძოლის ჯამი", "თამაშის ჯამი", "ფრე: ქულები არ დაემატა",
+           "თამაშის დრო ამოიწურა", "თამაში დასრულდა", "უმაღლესი ქულები", "ახალი თამაში {s}-ში"),
+    "de": ("TOT", "ALIENS", "UFO", "WIN", "SYMBOLE",
+           "...Bildschirm wird gesperrt...", "GEFECHT {n} VORBEI:", "GEFECHT {n}:", "{side} GEWINNT",
+           "GEFECHTSSUMME", "GESAMTPUNKTE", "UNENTSCHIEDEN: KEINE PUNKTE",
+           "SPIELZEIT ABGELAUFEN", "SPIEL VORBEI", "BESTENLISTE", "NEUES SPIEL IN {s}"),
+    "el": ("ΝΕΚΡΟΙ", "ΕΞΩΓΗΙΝ.", "ΑΤΙΑ", "WIN", "ΕΙΚΟΝ.",
+           "...Κλείδωμα οθόνης τώρα...", "ΤΕΛΟΣ ΜΑΧΗΣ {n}:", "ΜΑΧΗ {n}:", "ΝΙΚΗΤΗΣ {side}",
+           "ΣΥΝΟΛΟ ΜΑΧΗΣ", "ΣΥΝΟΛΟ ΠΑΙΧΝΙΔΙΟΥ", "ΙΣΟΠΑΛΙΑ: ΧΩΡΙΣ ΠΟΝΤΟΥΣ",
+           "ΛΗΞΗ ΧΡΟΝΟΥ", "ΤΕΛΟΣ ΠΑΙΧΝΙΔΙΟΥ", "ΚΟΡΥΦΑΙΑ ΣΚΟΡ", "ΝΕΟ ΠΑΙΧΝΙΔΙ ΣΕ {s}"),
+    "gu": ("મૃત", "એલિયન", "યુએફઓ", "WIN", "આઇકન",
+           "...સ્ક્રીન લોક થઈ રહી છે...", "મુકાબલો {n} સમાપ્ત:", "મુકાબલો {n}:", "{side} જીત્યું",
+           "મુકાબલાનો કુલ", "રમતનો કુલ", "ટાઈ: કોઈ પોઇન્ટ ઉમેરાયા નથી",
+           "રમતનો સમય પૂરો", "રમત સમાપ્ત", "ઉચ્ચ સ્કોર", "{s} માં નવી રમત"),
+    "ha": ("MATATTU", "BAƘI", "UFO", "WIN", "ALAMOMI",
+           "...Ana kulle allo yanzu...", "YAKI {n} YA ƘARE:", "YAKI {n}:", "{side} YA CI",
+           "JIMILLAR YAKI", "JIMILLAR WASA", "CANJARAS: BABU MAKI",
+           "LOKACIN WASA YA ƘARE", "WASA YA ƘARE", "MAFI GIRMAN MAKI", "SABON WASA A {s}"),
+    "he": ("מתים", "חייזרים", "עב״ם", "WIN", "סמלים",
+           "...נועל את המסך כעת...", "קרב {n} הסתיים:", "קרב {n}:", "{side} ניצח",
+           "סיכום קרב", "סיכום משחק", "תיקו: לא נוספו נקודות",
+           "זמן המשחק תם", "המשחק הסתיים", "שיאים", "משחק חדש בעוד {s}"),
+    "hi": ("मृत", "एलियन", "यूएफओ", "WIN", "आइकन",
+           "...स्क्रीन लॉक हो रही है...", "मुकाबला {n} समाप्त:", "मुकाबला {n}:", "{side} जीता",
+           "मुकाबला कुल", "गेम कुल", "टाई: कोई अंक नहीं जोड़ा गया",
+           "खेल का समय समाप्त", "खेल समाप्त", "उच्च स्कोर", "नया खेल {s} में"),
+    "hu": ("HALOTT", "IDEGENEK", "UFO", "WIN", "IKONOK",
+           "...Képernyő zárolása...", "{n}. CSATA VÉGE:", "{n}. CSATA:", "{side} NYERT",
+           "CSATA ÖSSZESEN", "JÁTÉK ÖSSZESEN", "DÖNTETLEN: NINCS PONT",
+           "LEJÁRT A JÁTÉKIDŐ", "JÁTÉK VÉGE", "RANGLISTA", "ÚJ JÁTÉK {s} MP"),
+    "is": ("DAUÐIR", "GEIMVER.", "FLJÚG.", "WIN", "TÁKN",
+           "...Læsir skjánum núna...", "BARÁTTA {n} LOKIÐ:", "BARÁTTA {n}:", "{side} SIGRAÐI",
+           "SAMTALS BARÁTTU", "SAMTALS LEIKS", "JAFNTEFLI: ENGIN STIG",
+           "LEIKTÍMI ÚTRUNNINN", "LEIK LOKIÐ", "HÆSTU STIG", "NÝR LEIKUR EFTIR {s}"),
+    "ig": ("NWỤRỤ", "NDỊỌBỊA", "UFO", "WIN", "AKARA",
+           "...Na-akpọchi ihuenyo...", "AGHA {n} AGWỤLA:", "AGHA {n}:", "{side} MERIRI",
+           "NGỤKỌTA AGHA", "NGỤKỌTA EGWUREGWU", "NHATA: ENWEGHỊ AKARA",
+           "OGE EGWUREGWU AGWỤLA", "EGWUREGWU AGWỤLA", "AKARA KACHA ELU", "EGWUREGWU ỌHỤRỤ NA {s}"),
+    "id": ("MATI", "ALIEN", "UFO", "WIN", "IKON",
+           "...Mengunci layar sekarang...", "LAGA {n} SELESAI:", "LAGA {n}:", "{side} MENANG",
+           "TOTAL LAGA", "TOTAL PERMAINAN", "SERI: TIDAK ADA POIN DITAMBAHKAN",
+           "WAKTU HABIS", "PERMAINAN SELESAI", "SKOR TERTINGGI", "GAME BARU DALAM {s}"),
+    "iu": ("ᑐᖁᑕᐅᔪᑦ", "ᓯᓚᕐᔪᐊᕐᒥᐅᑕᐃᑦ", "UFO", "WIN", "ᓇᓗᓇᐃᒃᑯᑕᐃᑦ",
+           "...ᖃᕆᑕᐅᔭᖅ ᒪᑐᔭᐅᓕᖅᑐᖅ...", "ᐅᓇᑕᕐᓂᖅ {n} ᐃᓱᓕᑦᑐᖅ:", "ᐅᓇᑕᕐᓂᖅ {n}:", "{side} ᓵᓚᒃᓴᖅᑐᖅ",
+           "ᑲᑎᖦᖢᒋᑦ", "ᐱᙳᐊᕐᓂᐅᑉ ᑲᑎᖦᖢᒋᑦ", "ᐊᔾᔨᒌᒃᑑᒃ",
+           "ᐱᕕᒃᓴᖅ ᐃᓱᓕᑦᑐᖅ", "ᐱᙳᐊᕐᓂᖅ ᐃᓱᓕᑦᑐᖅ", "ᖁᑦᑎᖕᓂᖅᐹᑦ", "ᓄᑖᖅ ᐱᙳᐊᕐᓂᖅ {s}"),
+    "ga": ("MARBH", "EACHTR.", "UFO", "WIN", "DEILBH.",
+           "...Ag glasáil an scáileáin...", "CLUICHE {n} THART:", "CLUICHE {n}:", "BHUAIGH {side}",
+           "IOMLÁN AN CHOMÓRTAIS", "IOMLÁN AN CHLUICHE", "COMHSCÓR: GAN PHUINT",
+           "AM ISTIGH", "DEIREADH AN CHLUICHE", "SCÓIR IS AIRDE", "CLUICHE NUA I {s}"),
+    "xh": ("BFILE", "ABAPHANDLE", "UFO", "WIN", "IMIFANEKISO",
+           "...Ivala isikrini ngoku...", "UMLO {n} UGQITYIWE:", "UMLO {n}:", "{side} UPHUMELELE",
+           "INANI LOMLO", "INANI LOMDLALO", "ULINGANO: AKUKHO MANQAKU",
+           "IXESHA LOMDLALO LIPHELILE", "UMDLALO UPHELILE", "AMANQAKU APHEZULU", "UMDLALO OMTSHA KWI {s}"),
+    "zu": ("BAFILE", "ABAKWELINYE", "UFO", "WIN", "IZITHONJANA",
+           "...Ivala isikrini manje...", "IMPI {n} IPHELILE:", "IMPI {n}:", "{side} UWINILE",
+           "ISAMBA SEMPI", "ISAMBA SOMDLALO", "UKULINGANA: AKUKHO MAPHUZU",
+           "ISIKHATHI SIPHELILE", "UMDLALO UPHELILE", "AMAPHUZU APHEZULU", "UMDLALO OMUSHA KU {s}"),
+    "it": ("MORTI", "ALIENI", "UFO", "WIN", "ICONE",
+           "...Blocco schermo in corso...", "INCONTRO {n} TERMINATO:", "INCONTRO {n}:", "{side} VINCE",
+           "TOTALE INCONTRO", "TOTALE PARTITA", "PAREGGIO: NESSUN PUNTO AGGIUNTO",
+           "TEMPO SCADUTO", "FINE PARTITA", "CLASSIFICA", "NUOVA PARTITA TRA {s}"),
+    "ja": ("撃破", "宇宙人", "UFO", "WIN", "アイコン",
+           "...画面をロック中...", "第{n}戦 終了:", "第{n}戦:", "{side} の勝利",
+           "対戦合計", "ゲーム合計", "引き分け: 得点加算なし",
+           "タイムアップ", "ゲームオーバー", "ハイスコア", "次のゲームまで {s}"),
+    "kl": ("TOQUTAT", "AVATAARS.", "UFO", "WIN", "ILISARNAUTIT",
+           "...Skærmi matuneqarpoq...", "UNAMMINEQ {n} NAAMMASSIVOQ:", "UNAMMINEQ {n}:", "{side} AJUGAASOQ",
+           "UNAMMINEQ KATILLUGIT", "PINNGUARNEQ KATILLUGIT", "NALIGIIGUT",
+           "PIFFISSAQ NAAMMASSIVOQ", "PINNGUARNEQ NAAMMASSIVOQ", "QUTSINNERPAAT", "PINNGUARNEQ NUTAAQ {s}"),
+    "kn": ("ಸತ್ತ", "ಅನ್ಯಗ್ರಹ", "UFO", "WIN", "ಐಕಾನ್",
+           "...ಸ್ಕ್ರೀನ್ ಲಾಕ್ ಆಗುತ್ತಿದೆ...", "ಪಂದ್ಯ {n} ಮುಗಿದಿದೆ:", "ಪಂದ್ಯ {n}:", "{side} ಗೆದ್ದಿದೆ",
+           "ಪಂದ್ಯದ ಒಟ್ಟು", "ಆಟದ ಒಟ್ಟು", "ಸಮ: ಅಂಕಗಳಿಲ್ಲ",
+           "ಆಟದ ಸಮಯ ಮುಗಿಯಿತು", "ಆಟ ಮುಗಿಯಿತು", "ಹೆಚ್ಚಿನ ಅಂಕಗಳು", "{s} ರಲ್ಲಿ ಹೊಸ ಆಟ"),
+    "kk": ("ЖОЙЫЛДЫ", "ӨЗГЕПЛ.", "БҰН", "WIN", "БЕЛГІШЕ",
+           "...Экран құлыпталуда...", "{n}-ШАЙҚАС АЯҚТАЛДЫ:", "{n}-ШАЙҚАС:", "{side} ЖЕҢДІ",
+           "ШАЙҚАС ЖИЫНЫ", "ОЙЫН ЖИЫНЫ", "ТЕҢ: ҰПАЙ ҚОСЫЛМАДЫ",
+           "ОЙЫН УАҚЫТЫ БІТТІ", "ОЙЫН АЯҚТАЛДЫ", "ҮЗДІК НӘТИЖЕЛЕР", "ЖАҢА ОЙЫН {s} СЕК"),
+    "km": ("ស្លាប់", "មនុស្សក្រៅភព", "UFO", "WIN", "រូបតំណាង",
+           "...កំពុងចាក់សោអេក្រង់...", "ការប្រកួតទី {n} បញ្ចប់:", "ការប្រកួតទី {n}:", "{side} ឈ្នះ",
+           "ពិន្ទុប្រកួតសរុប", "ពិន្ទុហ្គេមសរុប", "ស្មើ៖ គ្មានពិន្ទុបន្ថែម",
+           "អស់ម៉ោងលេង", "ចប់ហ្គេម", "ពិន្ទុខ្ពស់បំផុត", "ហ្គេមថ្មីក្នុង {s}"),
+    "quc": ("KAMINAQ", "AJCHIKAJ", "UFO", "WIN", "WACHIB'AL",
+           "...Kutz'apij ri uwach...", "CH'OJ {n} XK'ISIK:", "CH'OJ {n}:", "{side} XCH'AKOWIK",
+           "RONOJEL CH'OJ", "RONOJEL ETZ'ANEM", "XJUNAMATAJIK",
+           "XK'IS RI Q'IJ", "XK'IS RI ETZ'ANEM", "NIMLAJ AJILAB'AL", "K'AK' ETZ'ANEM PA {s}"),
+    "rw": ("BAPFUYE", "ABANYAM.", "UFO", "WIN", "UDUSHA.",
+           "...Gufunga ecran ubu...", "UMUKINO {n} URANGIYE:", "UMUKINO {n}:", "{side} YATSINZE",
+           "IGITERANYO CY'UMUKINO", "IGITERANYO CYOSE", "BINGANYIJE: NTA MANOTA",
+           "IGIHE KIRARANGIYE", "UMUKINO URARANGIYE", "AMANOTA YO HEJURU", "UMUKINO MUSHYA MU {s}"),
+    "kok": ("मेले", "परग्रही", "UFO", "WIN", "आयकन",
+           "...स्क्रीन लॉक जाता...", "लढाय {n} सोंपली:", "लढाय {n}:", "{side} जिकलो",
+           "लढायेची बेरीज", "खेळाची बेरीज", "बरोबरी: गुण ना",
+           "खेळाचो वेळ सोंपलो", "खेळ सोंपलो", "उच्च गुण", "{s} त नवो खेळ"),
+    "ko": ("격파", "외계인", "UFO", "WIN", "아이콘",
+           "...화면 잠그는 중...", "{n}차전 종료:", "{n}차전:", "{side} 승리",
+           "대전 합계", "게임 합계", "무승부: 점수 추가 없음",
+           "게임 시간 종료", "게임 오버", "최고 점수", "{s}초 후 새 게임"),
+    "ky": ("ЖОК", "БАШКА ПЛ.", "БЧО", "WIN", "БЕЛГИ",
+           "...Экран кулпуланууда...", "{n}-КАРМАШ АЯКТАДЫ:", "{n}-КАРМАШ:", "{side} ЖЕҢДИ",
+           "КАРМАШ ЖЫЙЫНТЫГЫ", "ОЮН ЖЫЙЫНТЫГЫ", "ТЕҢ: УПАЙ КОШУЛБАДЫ",
+           "ОЮН УБАКТЫСЫ БҮТТҮ", "ОЮН БҮТТҮ", "МЫКТЫ УПАЙЛАР", "ЖАҢЫ ОЮН {s} СЕК"),
+    "lo": ("ຕາຍ", "ມະນຸດຕ່າງດາວ", "UFO", "WIN", "ໄອຄອນ",
+           "...ກຳລັງລັອກໜ້າຈໍ...", "ການແຂ່ງຂັນ {n} ຈົບ:", "ການແຂ່ງຂັນ {n}:", "{side} ຊະນະ",
+           "ຄະແນນການແຂ່ງຂັນ", "ຄະແນນລວມເກມ", "ສະເໝີ: ບໍ່ມີຄະແນນເພີ່ມ",
+           "ໝົດເວລາຫຼິ້ນ", "ຈົບເກມ", "ຄະແນນສູງສຸດ", "ເກມໃໝ່ໃນ {s}"),
+    "lv": ("MIRUŠI", "CITPLAN.", "NLO", "WIN", "IKONAS",
+           "...Bloķē ekrānu...", "CĪŅA {n} BEIGUSIES:", "CĪŅA {n}:", "{side} UZVARĒJA",
+           "CĪŅAS KOPSUMMA", "SPĒLES KOPSUMMA", "NEIZŠĶIRTS: PUNKTU NAV",
+           "SPĒLES LAIKS BEIDZIES", "SPĒLE BEIGUSIES", "REKORDI", "JAUNA SPĒLE PĒC {s}"),
+    "lt": ("ŽUVĘ", "ATEIVIAI", "NSO", "WIN", "PIKTOGR.",
+           "...Užrakinamas ekranas...", "KOVA {n} BAIGĖSI:", "KOVA {n}:", "{side} LAIMĖJO",
+           "KOVOS SUMA", "ŽAIDIMO SUMA", "LYGIOSIOS: TAŠKŲ NĖRA",
+           "ŽAIDIMO LAIKAS BAIGĖSI", "ŽAIDIMAS BAIGTAS", "REKORDAI", "NAUJAS ŽAIDIMAS PO {s}"),
+    "lb": ("DOUT", "ALIENS", "UFO", "WIN", "IKONEN",
+           "...Bildschierm gëtt gespaart...", "MATCH {n} ERIWWER:", "MATCH {n}:", "{side} GEWËNNT",
+           "MATCH TOTAL", "SPILL TOTAL", "ONENTSCHIDDEN: KENG PUNKTEN",
+           "SPILLZÄIT ERIWWER", "SPILL ERIWWER", "BESCHT SCOREN", "NEIT SPILL AN {s}"),
+    "mk": ("УБИЕНИ", "ВОНЗЕМ.", "НЛО", "WIN", "ИКОНИ",
+           "...Заклучување на екранот...", "БИТКА {n} ЗАВРШИ:", "БИТКА {n}:", "{side} ПОБЕДИ",
+           "ВКУПНО БИТКА", "ВКУПНО ИГРА", "НЕРЕШЕНО: НЕМА ПОЕНИ",
+           "ВРЕМЕТО ИСТЕЧЕ", "КРАЈ НА ИГРАТА", "НАЈДОБРИ РЕЗУЛТАТИ", "НОВА ИГРА ЗА {s}"),
+    "ms": ("MATI", "MAKHLUK", "UFO", "WIN", "IKON",
+           "...Mengunci skrin sekarang...", "PERLAWANAN {n} TAMAT:", "PERLAWANAN {n}:", "{side} MENANG",
+           "JUMLAH PERLAWANAN", "JUMLAH PERMAINAN", "SERI: TIADA MATA DITAMBAH",
+           "MASA TAMAT", "PERMAINAN TAMAT", "SKOR TERTINGGI", "PERMAINAN BARU DALAM {s}"),
+    "ml": ("മരിച്ച", "അന്യഗ്രഹ", "UFO", "WIN", "ഐക്കൺ",
+           "...സ്ക്രീൻ ലോക്ക് ചെയ്യുന്നു...", "മത്സരം {n} അവസാനിച്ചു:", "മത്സരം {n}:", "{side} വിജയിച്ചു",
+           "മത്സര ആകെത്തുക", "ഗെയിം ആകെത്തുക", "സമനില: പോയിന്റുകളില്ല",
+           "സമയം അവസാനിച്ചു", "ഗെയിം അവസാനിച്ചു", "ഉയർന്ന സ്കോറുകൾ", "{s} ൽ പുതിയ ഗെയിം"),
+    "mt": ("MEJTA", "ALJENI", "UFO", "WIN", "IKONI",
+           "...Qiegħed jissakkar l-iskrin...", "LOGĦBA {n} SPICCAT:", "LOGĦBA {n}:", "{side} REBAĦ",
+           "TOTAL TAL-LOGĦBA", "TOTAL TAL-PARTITA", "DRAW: EBDA PUNTI",
+           "ĦIN SKADA", "TMIEM IL-LOGĦBA", "L-OGĦLA PUNTEĠĠI", "LOGĦBA ĠDIDA FI {s}"),
+    "mi": ("MATE", "MANENE", "UFO", "WIN", "ATA",
+           "...E raka ana te mata...", "PAKANGA {n} KUA MUTU:", "PAKANGA {n}:", "I TOA A {side}",
+           "TAPEKETANGA PAKANGA", "TAPEKETANGA KĒMU", "ŌRITE: KĀORE HE PIRO",
+           "KUA PAU TE WĀ", "KUA MUTU TE KĒMU", "PIRO TEITEI", "KĒMU HOU I {s}"),
+    "mr": ("मृत", "एलियन", "यूएफओ", "WIN", "आयकॉन",
+           "...स्क्रीन लॉक होत आहे...", "लढत {n} संपली:", "लढत {n}:", "{side} जिंकले",
+           "लढत एकूण", "खेळ एकूण", "बरोबरी: गुण नाहीत",
+           "खेळाची वेळ संपली", "खेळ समाप्त", "सर्वोच्च गुण", "{s} मध्ये नवीन खेळ"),
+    "mn": ("УСТГАСАН", "ХАРЬ ГАРИГ", "НМБ", "WIN", "ДҮРС",
+           "...Дэлгэц түгжиж байна...", "{n}-Р ТУЛААН ДУУСЛАА:", "{n}-Р ТУЛААН:", "{side} ХОЖЛОО",
+           "ТУЛААНЫ НИЙТ", "ТОГЛООМЫН НИЙТ", "ТЭНЦЛЭЭ: ОНОО НЭМЭГДЭХГҮЙ",
+           "ТОГЛООМЫН ЦАГ ДУУСЛАА", "ТОГЛООМ ДУУСЛАА", "ШИЛДЭГ ОНООНУУД", "ШИНЭ ТОГЛООМ {s} СЕК"),
+    "my": ("သေ", "ဂြိုဟ်သား", "UFO", "WIN", "အိုင်ကွန်",
+           "...မျက်နှာပြင် လော့ခ်ချနေသည်...", "တိုက်ပွဲ {n} ပြီးဆုံး:", "တိုက်ပွဲ {n}:", "{side} အနိုင်ရ",
+           "တိုက်ပွဲ စုစုပေါင်း", "ဂိမ်း စုစုပေါင်း", "သရေ: အမှတ်မထည့်ပါ",
+           "ကစားချိန်ကုန်ပြီ", "ဂိမ်းပြီးဆုံး", "အမြင့်ဆုံးအမှတ်များ", "{s} တွင် ဂိမ်းအသစ်"),
+    "ne": ("मृत", "एलियन", "युएफओ", "WIN", "आइकन",
+           "...स्क्रिन लक हुँदैछ...", "भिडन्त {n} समाप्त:", "भिडन्त {n}:", "{side} जित्यो",
+           "भिडन्त जम्मा", "खेल जम्मा", "बराबरी: अङ्क थपिएन",
+           "खेलको समय सकियो", "खेल समाप्त", "उच्च अङ्कहरू", "{s} मा नयाँ खेल"),
+    "no": ("DØDE", "ROMVESEN", "UFO", "WIN", "IKONER",
+           "...Låser skjermen nå...", "KAMP {n} OVER:", "KAMP {n}:", "{side} VANT",
+           "KAMPTOTAL", "SPILLTOTAL", "UAVGJORT: INGEN POENG LAGT TIL",
+           "SPILLETID OVER", "SPILLET OVER", "TOPP-POENG", "NYTT SPILL OM {s}"),
+    "or": ("ମୃତ", "ଏଲିଏନ", "UFO", "WIN", "ଆଇକନ",
+           "...ସ୍କ୍ରିନ୍ ଲକ୍ ହେଉଛି...", "ଲଢ଼େଇ {n} ଶେଷ:", "ଲଢ଼େଇ {n}:", "{side} ଜିତିଲା",
+           "ଲଢ଼େଇ ମୋଟ", "ଖେଳ ମୋଟ", "ଡ୍ର: କୌଣସି ପଏଣ୍ଟ ନାହିଁ",
+           "ଖେଳ ସମୟ ଶେଷ", "ଖେଳ ଶେଷ", "ସର୍ବୋଚ୍ଚ ସ୍କୋର", "{s} ରେ ନୂଆ ଖେଳ"),
+    "fa": ("کشته", "بیگانگان", "بشقاب", "WIN", "نمادها",
+           "...در حال قفل کردن صفحه...", "نبرد {n} پایان یافت:", "نبرد {n}:", "{side} پیروز شد",
+           "مجموع نبرد", "مجموع بازی", "مساوی: امتیازی اضافه نشد",
+           "زمان بازی به پایان رسید", "پایان بازی", "برترین امتیازها", "بازی جدید در {s}"),
+    "pl": ("MARTWI", "OBCY", "UFO", "WIN", "IKONY",
+           "...Blokowanie ekranu...", "STARCIE {n} ZAKOŃCZONE:", "STARCIE {n}:", "{side} WYGRYWA",
+           "SUMA STARCIA", "SUMA GRY", "REMIS: BRAK PUNKTÓW",
+           "CZAS GRY MINĄŁ", "KONIEC GRY", "NAJLEPSZE WYNIKI", "NOWA GRA ZA {s}"),
+    "pt": ("MORTOS", "ALIENS", "OVNI", "WIN", "ÍCONES",
+           "...Bloqueando a tela agora...", "COMBATE {n} ENCERRADO:", "COMBATE {n}:", "{side} VENCEU",
+           "TOTAL DO COMBATE", "TOTAL DO JOGO", "EMPATE: NENHUM LADO SOMA PONTOS",
+           "TEMPO ESGOTADO", "FIM DE JOGO", "RECORDES", "NOVO JOGO EM {s}"),
+    "pa": ("ਮ੍ਰਿਤ", "ਏਲੀਅਨ", "UFO", "WIN", "ਆਈਕਨ",
+           "...ਸਕ੍ਰੀਨ ਲਾਕ ਹੋ ਰਹੀ ਹੈ...", "ਮੁਕਾਬਲਾ {n} ਸਮਾਪਤ:", "ਮੁਕਾਬਲਾ {n}:", "{side} ਜਿੱਤਿਆ",
+           "ਮੁਕਾਬਲਾ ਕੁੱਲ", "ਖੇਡ ਕੁੱਲ", "ਬਰਾਬਰ: ਕੋਈ ਅੰਕ ਨਹੀਂ",
+           "ਖੇਡ ਦਾ ਸਮਾਂ ਖਤਮ", "ਖੇਡ ਸਮਾਪਤ", "ਉੱਚ ਸਕੋਰ", "{s} ਵਿੱਚ ਨਵੀਂ ਖੇਡ"),
+    "quz": ("WAÑUSQA", "HAWA P.", "UFO", "WIN", "RIKCHAY",
+           "...Qhawanata wichq'achkan...", "MAQANAKUY {n} TUKUKUN:", "MAQANAKUY {n}:", "{side} ATIPAN",
+           "MAQANAKUY LLAPAN", "PUKLLAY LLAPAN", "KUSKALLA: MANA PUNTUYUQ",
+           "PUKLLAY PACHA TUKUKUN", "PUKLLAY TUKUKUN", "ASWAN ALLIN PUNTUKUNA", "MUSUQ PUKLLAY {s}"),
+    "ro": ("MORȚI", "EXTRATER.", "OZN", "WIN", "PICTOGR.",
+           "...Se blochează ecranul...", "LUPTA {n} S-A TERMINAT:", "LUPTA {n}:", "{side} A CÂȘTIGAT",
+           "TOTAL LUPTĂ", "TOTAL JOC", "EGALITATE: FĂRĂ PUNCTE",
+           "TIMPUL A EXPIRAT", "SFÂRȘIT DE JOC", "SCORURI MARI", "JOC NOU ÎN {s}"),
+    "ru": ("УБИТО", "ПРИШЕЛЬЦЫ", "НЛО", "WIN", "ЗНАЧКИ",
+           "...Блокировка экрана...", "БОЙ {n} ОКОНЧЕН:", "БОЙ {n}:", "ПОБЕДИЛ {side}",
+           "ИТОГ БОЯ", "ОБЩИЙ СЧЁТ", "НИЧЬЯ: ОЧКИ НЕ НАЧИСЛЕНЫ",
+           "ВРЕМЯ ИГРЫ ИСТЕКЛО", "КОНЕЦ ИГРЫ", "РЕКОРДЫ", "НОВАЯ ИГРА ЧЕРЕЗ {s}"),
+    "gd": ("MARBH", "COIGR.", "UFO", "WIN", "ÌOMHAIGH.",
+           "...A' glasadh na sgrìn...", "BLÀR {n} SEACHAD:", "BLÀR {n}:", "BHUANNAICH {side}",
+           "IOMLAN A' BHLÀIR", "IOMLAN A' GHEAMA", "CO-IONANN: GUN PHUINGEAN",
+           "ÙINE SEACHAD", "DEIREADH A' GHEAMA", "ÀRD-SGÒRAN", "GEAMA ÙR ANN AN {s}"),
+    "sr": ("УБИЈЕНИ", "ВАНЗЕМ.", "НЛО", "WIN", "ИКОНЕ",
+           "...Закључавање екрана...", "БИТКА {n} ЗАВРШЕНА:", "БИТКА {n}:", "{side} ПОБЕДИО",
+           "УКУПНО БИТКЕ", "УКУПНО ИГРЕ", "НЕРЕШЕНО: БЕЗ ПОЕНА",
+           "ВРЕМЕ ИГРЕ ИСТЕКЛО", "КРАЈ ИГРЕ", "НАЈБОЉИ РЕЗУЛТАТИ", "НОВА ИГРА ЗА {s}"),
+    "nso": ("HWILE", "BAŠELE", "UFO", "WIN", "DITSHW.",
+           "...E notlela sekirini...", "NTWA {n} E FEDILE:", "NTWA {n}:", "{side} O FENTŠE",
+           "PALOMOKA YA NTWA", "PALOMOKA YA PAPADI", "TEKANELO: GA GO DINTLHA",
+           "NAKO E FEDILE", "PAPADI E FEDILE", "DINTLHA TŠA GODIMO", "PAPADI E MPSHA KA {s}"),
+    "tn": ("SULE", "BAENG", "UFO", "WIN", "DITSHW.",
+           "...E notlela sekerini...", "NTWA {n} E FEDILE:", "NTWA {n}:", "{side} O FENTSE",
+           "PALOGOTLHE YA NTWA", "PALOGOTLHE YA MOTSHAMEKO", "TEKANELO: GA GO DINTLHA",
+           "NAKO E FEDILE", "MOTSHAMEKO O FEDILE", "DINTLHA TSE DI KWA GODIMO", "MOTSHAMEKO O MOSHA MO {s}"),
+    "sd": ("ماريل", "ڌاريا", "UFO", "WIN", "آئڪن",
+           "...اسڪرين لاڪ ٿي رهي آهي...", "مقابلو {n} ختم:", "مقابلو {n}:", "{side} کٽيو",
+           "مقابلي جو ڪل", "راند جو ڪل", "برابر: ڪو پوائنٽ ناهي",
+           "راند جو وقت ختم", "راند ختم", "اعليٰ اسڪور", "{s} ۾ نئين راند"),
+    "si": ("මළ", "පිටසක්වළ", "UFO", "WIN", "අයිකන",
+           "...තිරය අගුළු දමමින්...", "සටන {n} අවසන්:", "සටන {n}:", "{side} දිනුවා",
+           "සටනේ එකතුව", "ක්‍රීඩා එකතුව", "සමයි: ලකුණු නැත",
+           "කාලය අවසන්", "ක්‍රීඩාව අවසන්", "ඉහළම ලකුණු", "{s} න් නව ක්‍රීඩාව"),
+    "sk": ("MŔTVI", "MIMOZEM.", "UFO", "WIN", "IKONY",
+           "...Zamykanie obrazovky...", "ZÁPAS {n} SKONČIL:", "ZÁPAS {n}:", "{side} VYHRAL",
+           "SÚČET ZÁPASU", "CELKOVÉ SKÓRE", "REMÍZA: ŽIADNE BODY",
+           "ČAS HRY VYPRŠAL", "KONIEC HRY", "NAJLEPŠIE SKÓRE", "NOVÁ HRA ZA {s}"),
+    "sl": ("MRTVI", "VESOLJCI", "NLP", "WIN", "IKONE",
+           "...Zaklepanje zaslona...", "BITKA {n} KONČANA:", "BITKA {n}:", "{side} ZMAGAL",
+           "VSOTA BITKE", "VSOTA IGRE", "NEODLOČENO: BREZ TOČK",
+           "ČAS IGRE POTEKEL", "KONEC IGRE", "NAJBOLJŠI REZULTATI", "NOVA IGRA ČEZ {s}"),
+    "es": ("MUERTOS", "ALIENS", "OVNI", "WIN", "ÍCONOS",
+           "...Bloqueando pantalla ahora...", "COMBATE {n} TERMINADO:", "COMBATE {n}:", "{side} GANÓ",
+           "TOTAL DEL COMBATE", "TOTAL DEL JUEGO", "EMPATE: NADIE SUMA PUNTOS",
+           "TIEMPO AGOTADO", "FIN DEL JUEGO", "MEJORES PUNTUACIONES", "NUEVA PARTIDA EN {s}"),
+    "sw": ("WAFU", "WAGENI", "UFO", "WIN", "AIKONI",
+           "...Inafunga skrini sasa...", "PAMBANO {n} LIMEISHA:", "PAMBANO {n}:", "{side} AMESHINDA",
+           "JUMLA YA PAMBANO", "JUMLA YA MCHEZO", "SARE: HAKUNA ALAMA",
+           "MUDA UMEISHA", "MCHEZO UMEISHA", "ALAMA ZA JUU", "MCHEZO MPYA BAADA YA {s}"),
+    "sv": ("DÖDA", "UTOMJORD.", "UFO", "WIN", "IKONER",
+           "...Låser skärmen nu...", "MATCH {n} SLUT:", "MATCH {n}:", "{side} VANN",
+           "MATCHTOTAL", "SPELTOTAL", "OAVGJORT: INGA POÄNG TILLAGDA",
+           "SPELTIDEN SLUT", "SPELET SLUT", "TOPPRESULTAT", "NYTT SPEL OM {s}"),
+    "ta": ("இறந்த", "வேற்றுகிரக", "UFO", "WIN", "ஐகான்",
+           "...திரை பூட்டப்படுகிறது...", "போட்டி {n} முடிந்தது:", "போட்டி {n}:", "{side} வென்றது",
+           "போட்டி மொத்தம்", "விளையாட்டு மொத்தம்", "சமம்: புள்ளிகள் இல்லை",
+           "நேரம் முடிந்தது", "விளையாட்டு முடிந்தது", "உயர் மதிப்பெண்கள்", "{s} இல் புதிய ஆட்டம்"),
+    "tt": ("ҮЛГӘН", "ЧИТ ПЛ.", "НЛО", "WIN", "Билгеләр",
+           "...Экран бикләнә...", "{n}-НЧЕ СУГЫШ ТӘМАМ:", "{n}-НЧЕ СУГЫШ:", "{side} ҖИҢДЕ",
+           "СУГЫШ ЙОМГАГЫ", "УЕН ЙОМГАГЫ", "ТИГЕЗ: ОЧКО ӨСТӘЛМӘДЕ",
+           "УЕН ВАКЫТЫ БЕТТЕ", "УЕН ТӘМАМ", "ИҢ ЮГАРЫ НӘТИҖӘЛӘР", "ЯҢА УЕН {s} СЕК"),
+    "te": ("మృత", "గ్రహాంతర", "UFO", "WIN", "ఐకాన్",
+           "...స్క్రీన్ లాక్ అవుతోంది...", "పోరు {n} ముగిసింది:", "పోరు {n}:", "{side} గెలిచింది",
+           "పోరు మొత్తం", "ఆట మొత్తం", "సమం: పాయింట్లు లేవు",
+           "ఆట సమయం ముగిసింది", "ఆట ముగిసింది", "అత్యధిక స్కోర్లు", "{s} లో కొత్త ఆట"),
+    "th": ("ตาย", "เอเลี่ยน", "ยูเอฟโอ", "WIN", "ไอคอน",
+           "...กำลังล็อกหน้าจอ...", "ศึกที่ {n} จบลง:", "ศึกที่ {n}:", "{side} ชนะ",
+           "คะแนนรวมศึก", "คะแนนรวมเกม", "เสมอ: ไม่มีคะแนนเพิ่ม",
+           "หมดเวลาเล่น", "จบเกม", "คะแนนสูงสุด", "เกมใหม่ใน {s}"),
+    "ti": ("ሞይቶም", "ባዕዳውያን", "UFO", "WIN", "ምልክታት",
+           "...ስክሪን ይዕጾ ኣሎ...", "ውግእ {n} ተወዲኡ:", "ውግእ {n}:", "{side} ተዓዊቱ",
+           "ድምር ውግእ", "ድምር ጸወታ", "ማዕረ: ነጥቢ የለን",
+           "ግዜ ጸወታ ተወዲኡ", "ጸወታ ተወዲኡ", "ዝለዓለ ነጥብታት", "ሓድሽ ጸወታ ኣብ {s}"),
+    "tr": ("ÖLÜ", "UZAYLILAR", "UFO", "WIN", "SİMGELER",
+           "...Ekran şimdi kilitleniyor...", "MAÇ {n} BİTTİ:", "MAÇ {n}:", "{side} KAZANDI",
+           "MAÇ TOPLAMI", "OYUN TOPLAMI", "BERABERE: PUAN EKLENMEDİ",
+           "OYUN SÜRESİ BİTTİ", "OYUN BİTTİ", "EN YÜKSEK SKORLAR", "YENİ OYUN {s}"),
+    "tk": ("ÖLEN", "KESEK.", "NLO", "WIN", "NYŞAN",
+           "...Ekran gulplanýar...", "SÖWEŞ {n} GUTARDY:", "SÖWEŞ {n}:", "{side} ÝEŇDI",
+           "SÖWEŞ JEMI", "OÝUN JEMI", "DEŇLIK: UTUK GOŞULMADY",
+           "OÝUN WAGTY GUTARDY", "OÝUN GUTARDY", "IŇ ÝOKARY UTUKLAR", "{s} SEK TÄZE OÝUN"),
+    "uk": ("ЗНИЩ.", "ПРИБУЛЬЦІ", "НЛО", "WIN", "ЗНАЧКИ",
+           "...Блокування екрана...", "БІЙ {n} ЗАВЕРШЕНО:", "БІЙ {n}:", "ПЕРЕМІГ {side}",
+           "ПІДСУМОК БОЮ", "ЗАГАЛЬНИЙ РАХУНОК", "НІЧИЯ: БАЛИ НЕ НАРАХОВАНО",
+           "ЧАС ГРИ ВИЧЕРПАНО", "КІНЕЦЬ ГРИ", "РЕКОРДИ", "НОВА ГРА ЧЕРЕЗ {s}"),
+    "ur": ("ہلاک", "خلائی مخلوق", "یو ایف او", "WIN", "آئیکنز",
+           "...اسکرین لاک ہو رہی ہے...", "مقابلہ {n} ختم:", "مقابلہ {n}:", "{side} جیت گیا",
+           "مقابلے کا کل", "گیم کا کل", "برابر: کوئی پوائنٹ نہیں",
+           "گیم کا وقت ختم", "گیم ختم", "بلند ترین اسکور", "نیا گیم {s} میں"),
+    "ug": ("ئۆلگەن", "يات پلانېت", "UFO", "WIN", "سىنبەلگە",
+           "...ئېكران قۇلۇپلىنىۋاتىدۇ...", "{n}-جەڭ ئاخىرلاشتى:", "{n}-جەڭ:", "{side} غەلىبە قىلدى",
+           "جەڭ جەمئىي", "ئويۇن جەمئىي", "تەڭ: نومۇر قوشۇلمىدى",
+           "ئويۇن ۋاقتى توشتى", "ئويۇن ئاخىرلاشتى", "ئەڭ يۇقىرى نومۇرلار", "{s} دە يېڭى ئويۇن"),
+    "uz": ("O'LGAN", "O'ZGA S.", "NUO", "WIN", "BELGILAR",
+           "...Ekran qulflanmoqda...", "{n}-JANG TUGADI:", "{n}-JANG:", "{side} G'OLIB",
+           "JANG JAMI", "O'YIN JAMI", "DURRANG: BALL QO'SHILMADI",
+           "O'YIN VAQTI TUGADI", "O'YIN TUGADI", "ENG YUQORI BALLAR", "{s} DA YANGI O'YIN"),
+    "vi": ("CHẾT", "NGOÀI HT", "UFO", "WIN", "BIỂU T.",
+           "...Đang khóa màn hình...", "HẾT TRẬN {n}:", "TRẬN {n}:", "{side} THẮNG",
+           "TỔNG TRẬN", "TỔNG CUỘC", "HÒA: KHÔNG CỘNG ĐIỂM",
+           "HẾT GIỜ CHƠI", "KẾT THÚC", "ĐIỂM CAO", "TRẬN MỚI SAU {s}"),
+    "cy": ("MARW", "ESTRON.", "UFO", "WIN", "EICONAU",
+           "...Yn cloi'r sgrin nawr...", "BRWYDR {n} DROSODD:", "BRWYDR {n}:", "ENNILLODD {side}",
+           "CYFANSWM Y FRWYDR", "CYFANSWM Y GÊM", "GYFARTAL: DIM PWYNTIAU",
+           "AMSER AR BEN", "DIWEDD Y GÊM", "SGORIAU UCHAF", "GÊM NEWYDD MEWN {s}"),
+    "wo": ("DEE", "GAN YI", "UFO", "WIN", "MÀNDA.",
+           "...Tëj ekraŋ bi leegi...", "XEX {n} JEEX NA:", "XEX {n}:", "{side} GÀÑE NA",
+           "MBOOLEEM XEX BI", "MBOOLEEM PO BI", "YAMOO: AMUL POYIN",
+           "WAXTU BI JEEX NA", "PO BI JEEX NA", "POYIN YI GËN A KAWE", "PO BU BEES CI {s}"),
+    "yo": ("KÚ", "ÀLEJÒ", "UFO", "WIN", "ÀWÒRÁN",
+           "...Ń tì ìbòjú nísinsìnyí...", "OGUN {n} TI PARÍ:", "OGUN {n}:", "{side} BORÍ",
+           "ÀPAPỌ̀ OGUN", "ÀPAPỌ̀ ERÉ", "ÌBÁMU: KÒ SÍ ÀMÌ",
+           "ÀKÓKÒ ERÉ TI PARÍ", "ERÉ TI PARÍ", "ÀWỌN ÀMÌ GÍGA", "ERÉ TUNTUN NÍNÚ {s}"),
 }
 
-RTL_LANGS = {"ar", "he", "fa", "ur"}
+HUD_WORDS = {
+    k: {"dead": v[0], "aliens": v[1], "ufo": v[2], "win": v[3], "icons": v[4]}
+    for k, v in _LANG_PACKS.items()
+}
+HUD_WORDS["nb"] = HUD_WORDS["no"]
+HUD_WORDS["nn"] = HUD_WORDS["no"]
+HUD_WORDS["tl"] = HUD_WORDS["fil"]
+HUD_WORDS["he"] = HUD_WORDS["he"]
+HUD_WORDS["iw"] = HUD_WORDS["he"]
+HUD_WORDS["in"] = HUD_WORDS["id"]
+HUD_WORDS["qu"] = HUD_WORDS["quz"]
+HUD_WORDS["pa"] = HUD_WORDS["pa"]
+HUD_WORDS["ps"] = HUD_WORDS["prs"]
 
-# Full on-screen UI strings (some language translations are still being tested).
 UI_TEXT = {
-    "en": {
-        "locking": "...Locking Screen Now...",
-        "round_over": "ROUND {n} OVER:",
-        "round_hdr": "ROUND {n}:",
-        "won": "{side} WON",
-        "round_total": "ROUND TOTAL",
-        "game_total": "GAME TOTAL",
-        "tie": "TIE: NEITHER SIDE ADDS TO ITS TOTAL",
-        "game_time_over": "GAME TIME OVER",
-        "game_over": "GAME OVER",
-        "high_scores": "HIGH SCORES",
-        "new_game_in": "NEW GAME IN {s}",
-    },
-    "fr": {
-        "locking": "...Verrouillage de l'écran...",
-        "round_over": "MANCHE {n} TERMINÉE :",
-        "round_hdr": "MANCHE {n} :",
-        "won": "{side} GAGNE",
-        "round_total": "TOTAL MANCHE",
-        "game_total": "TOTAL PARTIE",
-        "tie": "ÉGALITÉ : AUCUN POINT AJOUTÉ",
-        "game_time_over": "TEMPS ÉCOULÉ",
-        "game_over": "FIN DE PARTIE",
-        "high_scores": "MEILLEURS SCORES",
-        "new_game_in": "NOUVELLE PARTIE DANS {s}",
-    },
-    "de": {
-        "locking": "...Bildschirm wird gesperrt...",
-        "round_over": "RUNDE {n} VORBEI:",
-        "round_hdr": "RUNDE {n}:",
-        "won": "{side} GEWINNT",
-        "round_total": "RUNDENSUMME",
-        "game_total": "GESAMTPUNKTE",
-        "tie": "UNENTSCHIEDEN: KEINE PUNKTE",
-        "game_time_over": "SPIELZEIT ABGELAUFEN",
-        "game_over": "SPIEL VORBEI",
-        "high_scores": "BESTENLISTE",
-        "new_game_in": "NEUES SPIEL IN {s}",
-    },
-    "es": {
-        "locking": "...Bloqueando pantalla ahora...",
-        "round_over": "RONDA {n} TERMINADA:",
-        "round_hdr": "RONDA {n}:",
-        "won": "{side} GANÓ",
-        "round_total": "TOTAL RONDA",
-        "game_total": "TOTAL JUEGO",
-        "tie": "EMPATE: NADIE SUMA PUNTOS",
-        "game_time_over": "TIEMPO AGOTADO",
-        "game_over": "FIN DEL JUEGO",
-        "high_scores": "MEJORES PUNTUACIONES",
-        "new_game_in": "NUEVA PARTIDA EN {s}",
-    },
-    "it": {
-        "locking": "...Blocco schermo in corso...",
-        "round_over": "ROUND {n} TERMINATO:",
-        "round_hdr": "ROUND {n}:",
-        "won": "{side} VINCE",
-        "round_total": "TOTALE ROUND",
-        "game_total": "TOTALE PARTITA",
-        "tie": "PAREGGIO: NESSUN PUNTO AGGIUNTO",
-        "game_time_over": "TEMPO SCADUTO",
-        "game_over": "FINE PARTITA",
-        "high_scores": "CLASSIFICA",
-        "new_game_in": "NUOVA PARTITA TRA {s}",
-    },
-    "pt": {
-        "locking": "...Bloqueando a tela agora...",
-        "round_over": "RODADA {n} ENCERRADA:",
-        "round_hdr": "RODADA {n}:",
-        "won": "{side} VENCEU",
-        "round_total": "TOTAL DA RODADA",
-        "game_total": "TOTAL DO JOGO",
-        "tie": "EMPATE: NENHUM LADO SOMA PONTOS",
-        "game_time_over": "TEMPO ESGOTADO",
-        "game_over": "FIM DE JOGO",
-        "high_scores": "RECORDES",
-        "new_game_in": "NOVO JOGO EM {s}",
-    },
-    "nl": {
-        "locking": "...Scherm wordt vergrendeld...",
-        "round_over": "RONDE {n} VOORBIJ:",
-        "round_hdr": "RONDE {n}:",
-        "won": "{side} WINT",
-        "round_total": "RONDETOTAAL",
-        "game_total": "SPELTOTAAL",
-        "tie": "GELIJKSPEL: GEEN PUNTEN TOEGEVOEGD",
-        "game_time_over": "SPEELTIJD VOORBIJ",
-        "game_over": "SPEL VOORBIJ",
-        "high_scores": "TOP SCORES",
-        "new_game_in": "NIEUW SPEL OVER {s}",
-    },
-    "sv": {
-        "locking": "...Låser skärmen nu...",
-        "round_over": "RUNDA {n} SLUT:",
-        "round_hdr": "RUNDA {n}:",
-        "won": "{side} VANN",
-        "round_total": "RUNDTOTAL",
-        "game_total": "SPELTOTAL",
-        "tie": "OAVGJORT: INGA POÄNG TILLAGDA",
-        "game_time_over": "SPELTIDEN SLUT",
-        "game_over": "SPELET SLUT",
-        "high_scores": "TOPPResultat".upper(),
-        "new_game_in": "NYTT SPEL OM {s}",
-    },
-    "no": {
-        "locking": "...Låser skjermen nå...",
-        "round_over": "RUNDE {n} OVER:",
-        "round_hdr": "RUNDE {n}:",
-        "won": "{side} VANT",
-        "round_total": "RUNDETOTAL",
-        "game_total": "SPILLTOTAL",
-        "tie": "UAVGJORT: INGEN POENG LAGT TIL",
-        "game_time_over": "SPILLETID OVER",
-        "game_over": "SPILLET OVER",
-        "high_scores": "TOPP-POENG",
-        "new_game_in": "NYTT SPILL OM {s}",
-    },
-    "da": {
-        "locking": "...Låser skærmen nu...",
-        "round_over": "RUNDE {n} SLUT:",
-        "round_hdr": "RUNDE {n}:",
-        "won": "{side} VANDT",
-        "round_total": "RUNDETOTAL",
-        "game_total": "SPILTOTAL",
-        "tie": "UAFGJORT: INGEN POINT TILFØJET",
-        "game_time_over": "SPILLETID UDLØBET",
-        "game_over": "SPILLET SLUT",
-        "high_scores": "TOPSCORER",
-        "new_game_in": "NYT SPIL OM {s}",
-    },
-    "fi": {
-        "locking": "...Lukitaan näyttö nyt...",
-        "round_over": "KIERROS {n} PÄÄTTYI:",
-        "round_hdr": "KIERROS {n}:",
-        "won": "{side} VOITTI",
-        "round_total": "KIERROKSEN PISTEET",
-        "game_total": "KOKONAISPISTEET",
-        "tie": "TASAPELI: EI PISTEITÄ",
-        "game_time_over": "PELIAIKA PÄÄTTYI",
-        "game_over": "PELI PÄÄTTYI",
-        "high_scores": "PARHAAT PISTEET",
-        "new_game_in": "UUSI PELI {s} S",
-    },
-    "pl": {
-        "locking": "...Blokowanie ekranu...",
-        "round_over": "RUNDA {n} ZAKOŃCZONA:",
-        "round_hdr": "RUNDA {n}:",
-        "won": "{side} WYGRYWA",
-        "round_total": "SUMA RUNDY",
-        "game_total": "SUMA GRY",
-        "tie": "REMIS: BRAK PUNKTÓW",
-        "game_time_over": "CZAS GRY MINĄŁ",
-        "game_over": "KONIEC GRY",
-        "high_scores": "NAJLEPSZE WYNIKI",
-        "new_game_in": "NOWA GRA ZA {s}",
-    },
-    "cs": {
-        "locking": "...Zamykání obrazovky...",
-        "round_over": "KOLO {n} SKONČILO:",
-        "round_hdr": "KOLO {n}:",
-        "won": "{side} VYHRÁL",
-        "round_total": "SOUČET KOLA",
-        "game_total": "CELKOVÉ SKÓRE",
-        "tie": "REMÍZA: ŽÁDNÉ BODY NEPŘIČTENY",
-        "game_time_over": "ČAS HRY VYPRŠEL",
-        "game_over": "KONEC HRY",
-        "high_scores": "NEJLEPŠÍ SKÓRE",
-        "new_game_in": "NOVÁ HRA ZA {s}",
-    },
-    "tr": {
-        "locking": "...Ekran şimdi kilitleniyor...",
-        "round_over": "TUR {n} BİTTİ:",
-        "round_hdr": "TUR {n}:",
-        "won": "{side} KAZANDI",
-        "round_total": "TUR TOPLAMI",
-        "game_total": "OYUN TOPLAMI",
-        "tie": "BERABERE: PUAN EKLENMEDİ",
-        "game_time_over": "OYUN SÜRESİ BİTTİ",
-        "game_over": "OYUN BİTTİ",
-        "high_scores": "EN YÜKSEK SKORLAR",
-        "new_game_in": "YENİ OYUN {s}",
-    },
-    "ro": {
-        "locking": "...Se blochează ecranul...",
-        "round_over": "RUNDA {n} S-A TERMINAT:",
-        "round_hdr": "RUNDA {n}:",
-        "won": "{side} A CÂȘTIGAT",
-        "round_total": "TOTAL RUNDĂ",
-        "game_total": "TOTAL JOC",
-        "tie": "EGALITATE: FĂRĂ PUNCTE",
-        "game_time_over": "TIMPUL A EXPIRAT",
-        "game_over": "SFÂRȘIT DE JOC",
-        "high_scores": "SCORURI MARI",
-        "new_game_in": "JOC NOU ÎN {s}",
-    },
-    "hu": {
-        "locking": "...Képernyő zárolása...",
-        "round_over": "{n}. KÖR VÉGE:",
-        "round_hdr": "{n}. KÖR:",
-        "won": "{side} NYERT",
-        "round_total": "KÖR ÖSSZESEN",
-        "game_total": "JÁTÉK ÖSSZESEN",
-        "tie": "DÖNTETLEN: NINCS PONT",
-        "game_time_over": "LEJÁRT A JÁTÉKIDŐ",
-        "game_over": "JÁTÉK VÉGE",
-        "high_scores": "RANGLISTA",
-        "new_game_in": "ÚJ JÁTÉK {s} MP",
-    },
-    "ru": {
-        "locking": "...Блокировка экрана...",
-        "round_over": "РАУНД {n} ОКОНЧЕН:",
-        "round_hdr": "РАУНД {n}:",
-        "won": "ПОБЕДИЛ {side}",
-        "round_total": "ИТОГ РАУНДА",
-        "game_total": "ОБЩИЙ СЧЁТ",
-        "tie": "НИЧЬЯ: ОЧКИ НЕ НАЧИСЛЕНЫ",
-        "game_time_over": "ВРЕМЯ ИГРЫ ИСТЕКЛО",
-        "game_over": "КОНЕЦ ИГРЫ",
-        "high_scores": "РЕКОРДЫ",
-        "new_game_in": "НОВАЯ ИГРА ЧЕРЕЗ {s}",
-    },
-    "uk": {
-        "locking": "...Блокування екрана...",
-        "round_over": "РАУНД {n} ЗАВЕРШЕНО:",
-        "round_hdr": "РАУНД {n}:",
-        "won": "ПЕРЕМІГ {side}",
-        "round_total": "ПІДСУМОК РАУНДУ",
-        "game_total": "ЗАГАЛЬНИЙ РАХУНОК",
-        "tie": "НІЧИЯ: БАЛИ НЕ НАРАХОВАНО",
-        "game_time_over": "ЧАС ГРИ ВИЧЕРПАНО",
-        "game_over": "КІНЕЦЬ ГРИ",
-        "high_scores": "РЕКОРДИ",
-        "new_game_in": "НОВА ГРА ЧЕРЕЗ {s}",
-    },
-    "el": {
-        "locking": "...Κλείδωμα οθόνης τώρα...",
-        "round_over": "ΤΕΛΟΣ ΓΥΡΟΥ {n}:",
-        "round_hdr": "ΓΥΡΟΣ {n}:",
-        "won": "ΝΙΚΗΤΗΣ {side}",
-        "round_total": "ΣΥΝΟΛΟ ΓΥΡΟΥ",
-        "game_total": "ΣΥΝΟΛΟ ΠΑΙΧΝΙΔΙΟΥ",
-        "tie": "ΙΣΟΠΑΛΙΑ: ΧΩΡΙΣ ΠΟΝΤΟΥΣ",
-        "game_time_over": "ΛΗΞΗ ΧΡΟΝΟΥ",
-        "game_over": "ΤΕΛΟΣ ΠΑΙΧΝΙΔΙΟΥ",
-        "high_scores": "ΚΟΡΥΦΑΙΑ ΣΚΟΡ",
-        "new_game_in": "ΝΕΟ ΠΑΙΧΝΙΔΙ ΣΕ {s}",
-    },
-    "ja": {
-        "locking": "...画面をロック中...",
-        "round_over": "ラウンド {n} 終了:",
-        "round_hdr": "ラウンド {n}:",
-        "won": "{side} の勝利",
-        "round_total": "ラウンド合計",
-        "game_total": "ゲーム合計",
-        "tie": "引き分け: 得点加算なし",
-        "game_time_over": "タイムアップ",
-        "game_over": "ゲームオーバー",
-        "high_scores": "ハイスコア",
-        "new_game_in": "次のゲームまで {s}",
-    },
-    "zh": {
-        "locking": "...正在锁定屏幕...",
-        "round_over": "第 {n} 回合结束:",
-        "round_hdr": "第 {n} 回合:",
-        "won": "{side} 获胜",
-        "round_total": "本回合总分",
-        "game_total": "游戏总分",
-        "tie": "平局：双方均不加分",
-        "game_time_over": "游戏时间结束",
-        "game_over": "游戏结束",
-        "high_scores": "最高分榜",
-        "new_game_in": "{s} 秒后开始新游戏",
-    },
-    "ko": {
-        "locking": "...화면 잠그는 중...",
-        "round_over": "라운드 {n} 종료:",
-        "round_hdr": "라운드 {n}:",
-        "won": "{side} 승리",
-        "round_total": "라운드 합계",
-        "game_total": "게임 합계",
-        "tie": "무승부: 점수 추가 없음",
-        "game_time_over": "게임 시간 종료",
-        "game_over": "게임 오버",
-        "high_scores": "최고 점수",
-        "new_game_in": "{s}초 후 새 게임",
-    },
-    "mn": {
-        "locking": "...Дэлгэц түгжиж байна...",
-        "round_over": "{n}-Р ҮЕ ДУУСЛАА:",
-        "round_hdr": "{n}-Р ҮЕ:",
-        "won": "{side} ХОЖЛОО",
-        "round_total": "ҮЕИЙН НИЙТ ОНОО",
-        "game_total": "ТОГЛООМЫН НИЙТ",
-        "tie": "ТЭНЦЛЭЭ: ОНОО НЭМЭГДЭХГҮЙ",
-        "game_time_over": "ТОГЛООМЫН ЦАГ ДУУСЛАА",
-        "game_over": "ТОГЛООМ ДУУСЛАА",
-        "high_scores": "ШИЛДЭГ ОНООНУУД",
-        "new_game_in": "ШИНЭ ТОГЛООМ {s} СЕК",
-    },
-    "ar": {
-        "locking": "...جارٍ قفل الشاشة الآن...",
-        "round_over": "انتهت الجولة {n}:",
-        "round_hdr": "الجولة {n}:",
-        "won": "فاز {side}",
-        "round_total": "مجموع الجولة",
-        "game_total": "مجموع اللعبة",
-        "tie": "تعادل: لا تُضاف نقاط لأي طرف",
-        "game_time_over": "انتهى وقت اللعبة",
-        "game_over": "انتهت اللعبة",
-        "high_scores": "أعلى النتائج",
-        "new_game_in": "لعبة جديدة خلال {s}",
-    },
-    "he": {
-        "locking": "...נועל את המסך כעת...",
-        "round_over": "סיבוב {n} הסתיים:",
-        "round_hdr": "סיבוב {n}:",
-        "won": "{side} ניצח",
-        "round_total": "סיכום סיבוב",
-        "game_total": "סיכום משחק",
-        "tie": "תיקו: לא נוספו נקודות",
-        "game_time_over": "זמן המשחק תם",
-        "game_over": "המשחק הסתיים",
-        "high_scores": "שיאים",
-        "new_game_in": "משחק חדש בעוד {s}",
-    },
-    "hi": {
-        "locking": "...स्क्रीन लॉक हो रही है...",
-        "round_over": "राउंड {n} समाप्त:",
-        "round_hdr": "राउंड {n}:",
-        "won": "{side} जीता",
-        "round_total": "राउंड कुल",
-        "game_total": "गेम कुल",
-        "tie": "टाई: कोई अंक नहीं जोड़ा गया",
-        "game_time_over": "खेल का समय समाप्त",
-        "game_over": "खेल समाप्त",
-        "high_scores": "उच्च स्कोर",
-        "new_game_in": "नया खेल {s} में",
-    },
-    "vi": {
-        "locking": "...Đang khóa màn hình...",
-        "round_over": "HẾT VÒNG {n}:",
-        "round_hdr": "VÒNG {n}:",
-        "won": "{side} THẮNG",
-        "round_total": "TỔNG VÒNG",
-        "game_total": "TỔNG TRẬN",
-        "tie": "HÒA: KHÔNG CỘNG ĐIỂM",
-        "game_time_over": "HẾT GIỜ CHƠI",
-        "game_over": "KẾT THÚC",
-        "high_scores": "ĐIỂM CAO",
-        "new_game_in": "VÁN MỚI SAU {s}",
-    },
-    "id": {
-        "locking": "...Mengunci layar sekarang...",
-        "round_over": "RONDE {n} SELESAI:",
-        "round_hdr": "RONDE {n}:",
-        "won": "{side} MENANG",
-        "round_total": "TOTAL RONDE",
-        "game_total": "TOTAL PERMAINAN",
-        "tie": "SERI: TIDAK ADA POIN DITAMBAHKAN",
-        "game_time_over": "WAKTU HABIS",
-        "game_over": "PERMAINAN SELESAI",
-        "high_scores": "SKOR TERTINGGI",
-        "new_game_in": "GAME BARU DALAM {s}",
-    },
-    "iu": {
-        "locking": "...ᖃᕆᑕᐅᔭᖅ ᒪᑐᔭᐅᓕᖅᑐᖅ...",
-        "round_over": "ᐱᙳᐊᕐᓂᖅ {n} ᐃᓱᓕᑦᑐᖅ:",
-        "round_hdr": "ᐱᙳᐊᕐᓂᖅ {n}:",
-        "won": "{side} ᓵᓚᒃᓴᖅᑐᖅ",
-        "round_total": "ᑲᑎᖦᖢᒋᑦ",
-        "game_total": "ᐱᙳᐊᕐᓂᐅᑉ ᑲᑎᖦᖢᒋᑦ",
-        "tie": "ᐊᔾᔨᒌᒃᑑᒃ",
-        "game_time_over": "ᐱᕕᒃᓴᖅ ᐃᓱᓕᑦᑐᖅ",
-        "game_over": "ᐱᙳᐊᕐᓂᖅ ᐃᓱᓕᑦᑐᖅ",
-        "high_scores": "ᖁᑦᑎᖕᓂᖅᐹᑦ",
-        "new_game_in": "ᓄᑖᖅ ᐱᙳᐊᕐᓂᖅ {s}",
-    },
-    "kl": {
-        "locking": "...Skærmi matuneqarpoq...",
-        "round_over": "UNAMMINEQ {n} NAAMMASSIVOQ:",
-        "round_hdr": "UNAMMINEQ {n}:",
-        "won": "{side} AJUGAASOQ",
-        "round_total": "KATILLUGIT",
-        "game_total": "PINNGUARNEQ KATILLUGIT",
-        "tie": "NALIGIIGUT",
-        "game_time_over": "PIFFISSAQ NAAMMASSIVOQ",
-        "game_over": "PINNGUARNEQ NAAMMASSIVOQ",
-        "high_scores": "QUTSINNERPAAT",
-        "new_game_in": "PINNGUARNEQ NUTAAQ {s}",
-    },
+    k: {
+        "locking": v[5], "round_over": v[6], "round_hdr": v[7], "won": v[8],
+        "round_total": v[9], "game_total": v[10], "tie": v[11],
+        "game_time_over": v[12], "game_over": v[13], "high_scores": v[14],
+        "new_game_in": v[15],
+    }
+    for k, v in _LANG_PACKS.items()
 }
 UI_TEXT["nb"] = UI_TEXT["no"]
 UI_TEXT["nn"] = UI_TEXT["no"]
+UI_TEXT["tl"] = UI_TEXT["fil"]
+UI_TEXT["iw"] = UI_TEXT["he"]
+UI_TEXT["in"] = UI_TEXT["id"]
+UI_TEXT["qu"] = UI_TEXT["quz"]
+UI_TEXT["ps"] = UI_TEXT["prs"]
 
+RTL_LANGS = {"ar", "he", "iw", "fa", "ur", "ku", "sd", "ug", "prs", "ps", "dv", "syr"}
+
+# Top-to-bottom languages that use the vertical left/right post-panic date & time layout.
+VERTICAL_CLOCK_LANGS = {"ja", "zh", "ko", "mn", "vi", "km"}
 
 UI_TEXT_REGIONAL = {
     "en_gb": {
@@ -896,7 +947,51 @@ UI_TEXT_REGIONAL = {
         "round_hdr": "CONTEST {n} :",
         "round_total": "TOTAL CONTEST",
     },
+    "zh_tw": {
+        "locking": "...正在鎖定螢幕...",
+        "round_over": "第 {n} 戰結束:",
+        "round_hdr": "第 {n} 戰:",
+        "won": "{side} 獲勝",
+        "round_total": "本戰總分",
+        "game_total": "遊戲總分",
+        "tie": "平手：雙方均不加分",
+        "game_time_over": "遊戲時間結束",
+        "game_over": "遊戲結束",
+        "high_scores": "最高分榜",
+        "new_game_in": "{s} 秒後開始新遊戲",
+    },
+    "zh_hk": {
+        "locking": "...正在鎖定螢幕...",
+        "round_over": "第 {n} 戰結束:",
+        "round_hdr": "第 {n} 戰:",
+        "won": "{side} 獲勝",
+        "round_total": "本戰總分",
+        "game_total": "遊戲總分",
+        "tie": "平手：雙方均不加分",
+        "game_time_over": "遊戲時間結束",
+        "game_over": "遊戲結束",
+        "high_scores": "最高分榜",
+        "new_game_in": "{s} 秒後開始新遊戲",
+    },
+    "zh_mo": {
+        "locking": "...正在鎖定螢幕...",
+        "round_over": "第 {n} 戰結束:",
+        "round_hdr": "第 {n} 戰:",
+        "won": "{side} 獲勝",
+        "round_total": "本戰總分",
+        "game_total": "遊戲總分",
+        "tie": "平手：雙方均不加分",
+        "game_time_over": "遊戲時間結束",
+        "game_over": "遊戲結束",
+        "high_scores": "最高分榜",
+        "new_game_in": "{s} 秒後開始新遊戲",
+    },
 }
+
+
+def is_vertical_clock_lang(lang=None):
+    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
+    return code in VERTICAL_CLOCK_LANGS
 
 
 def is_rtl_lang(lang=None):
@@ -1049,25 +1144,66 @@ def format_score(n, sep=None):
     return f"{int(n):,}".replace(",", s)
 
 
-def side_clock_texts(now=None):
-    """Cindy 19:08 UTC Dec 17: locale-aware date ('2026 Dec 17', two-digit
-    zero-padded day like '03') and 24-hour clock with seconds and short
-    local time zone ('13:08:00 CST')."""
+def _windows_locale_date(dt):
+    """Format dt using Windows GetDateFormatEx so the user's configured Windows
+    calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.) and language
+    month names are honored automatically."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        import ctypes
+        class _SYSTEMTIME(ctypes.Structure):
+            _fields_ = [
+                ("wYear", ctypes.c_ushort), ("wMonth", ctypes.c_ushort),
+                ("wDayOfWeek", ctypes.c_ushort), ("wDay", ctypes.c_ushort),
+                ("wHour", ctypes.c_ushort), ("wMinute", ctypes.c_ushort),
+                ("wSecond", ctypes.c_ushort), ("wMilliseconds", ctypes.c_ushort),
+            ]
+        st = _SYSTEMTIME(
+            dt.year, dt.month, (dt.weekday() + 1) % 7, dt.day,
+            dt.hour, dt.minute, dt.second, 0
+        )
+        buf = ctypes.create_unicode_buffer(128)
+        n = ctypes.windll.kernel32.GetDateFormatEx(
+            None, 0, ctypes.byref(st), "yyyy MMM dd", buf, len(buf), None
+        )
+        if n > 0 and buf.value.strip():
+            return buf.value.strip()
+    except Exception:
+        pass
+    return None
+
+
+def _format_gmt_offset(dt):
+    off = dt.utcoffset()
+    if off is None:
+        return "UTC"
+    mins = int(round(off.total_seconds() / 60))
+    if mins == 0:
+        return "UTC"
+    sign = "+" if mins >= 0 else "-"
+    h, m = divmod(abs(mins), 60)
+    return f"UTC{sign}{h}" + (f":{m:02d}" if m else "")
+
+
+def side_clock_texts(now=None, lang=None):
+    """Cindy 19:08 / 22:12 UTC Dec 17: locale/calendar-aware date (via Windows
+    GetDateFormatEx when on Windows so the user's chosen Windows calendar is
+    respected) and 24-hour clock with seconds and time zone (English short name
+    like 'CST' for English locales, universal 'UTC±h' for other locales)."""
     dt = (datetime.datetime.now().astimezone() if now is None
           else datetime.datetime.fromtimestamp(now).astimezone())
-    date_str = f"{dt.year:04d} {_locale_month_abbrev(dt)} {dt.day:02d}"
-    tz = (dt.tzname() or "").strip()
-    if " " in tz:
-        tz = "".join(w[0].upper() for w in tz.split() if w)
-    if not tz or len(tz) > 6:
-        off = dt.utcoffset()
-        if off is None:
-            tz = "UTC"
-        else:
-            mins = int(round(off.total_seconds() / 60))
-            sign = "+" if mins >= 0 else "-"
-            h, m = divmod(abs(mins), 60)
-            tz = f"UTC{sign}{h}" + (f":{m:02d}" if m else "")
+    win_date = _windows_locale_date(dt) if lang is None else None
+    date_str = win_date or f"{dt.year:04d} {_locale_month_abbrev(dt)} {dt.day:02d}"
+    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
+    if code != "en":
+        tz = _format_gmt_offset(dt)
+    else:
+        tz = (dt.tzname() or "").strip()
+        if " " in tz:
+            tz = "".join(w[0].upper() for w in tz.split() if w)
+        if not tz or len(tz) > 6:
+            tz = _format_gmt_offset(dt)
     time_str = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d} {tz}"
     return date_str, time_str
 DIM = "#6a6a6a"
@@ -5383,41 +5519,85 @@ class DesktopInvaders:
                 self.side_clock_state = None
             return
         dtext, ttext = side_clock_texts()
-        line = f"{dtext}    {ttext}"
-        if not force and self.side_clock_state == line and self.side_clock_items:
+        vert = is_vertical_clock_lang()
+        state = (vert, dtext, ttext)
+        if not force and self.side_clock_state == state and self.side_clock_items:
             return
         px, py, pw, ph = self.prim
         target_px = max(50, int(round(ph * 0.08125)))
-        max_w_px = max(24, int(round(pw * 0.88 / (max(1, len(line)) * 0.62))))
-        font_px = min(target_px, max_w_px)
         fam = "Consolas" if IS_WINDOWS else "DejaVu Sans Mono"
-        font = (fam, -font_px)
-        margin = max(24, int(round(font_px * 0.72)))
-        cx = px + pw * 0.50
-        by = py + ph - margin
-        if self.args.background == "black":
-            fill_col = SIDE_CLOCK_COLOR_B
+        if vert:
+            longest = max(len(dtext), len(ttext), 1)
+            max_h_px = max(24, int(round(ph * 0.88 / (longest * 0.62))))
+            font_px = min(target_px, max_h_px)
+            font = (fam, -font_px)
+            margin = max(24, int(round(font_px * 0.72)))
+            lx = px + margin
+            rx = px + pw - margin
+            cy = py + ph * 0.50
+            if self.args.background == "black":
+                fill_l = fill_r = SIDE_CLOCK_COLOR_B
+            else:
+                cols = getattr(self, "side_clock_color_a_vert", None)
+                if cols is None or force:
+                    est_l = min(ph * 0.90, len(dtext) * font_px * 0.62)
+                    est_r = min(ph * 0.90, len(ttext) * font_px * 0.62)
+                    fill_l = clock_contrast_colour(
+                        getattr(self, "win_clean", None),
+                        (lx - font_px * 0.65, cy - est_l * 0.5, lx + font_px * 0.65, cy + est_l * 0.5))
+                    fill_r = clock_contrast_colour(
+                        getattr(self, "win_clean", None),
+                        (rx - font_px * 0.65, cy - est_r * 0.5, rx + font_px * 0.65, cy + est_r * 0.5))
+                    self.side_clock_color_a_vert = (fill_l, fill_r)
+                else:
+                    fill_l, fill_r = cols
+            if not self.side_clock_items or "date" not in self.side_clock_items or force:
+                for it in self.side_clock_items.values():
+                    self.canvas.delete(it)
+                self.side_clock_items = {
+                    "date": self.canvas.create_text(
+                        lx, cy, text=dtext, fill=fill_l,
+                        font=font, angle=90, anchor="c", tags=("side_clock",)),
+                    "time": self.canvas.create_text(
+                        rx, cy, text=ttext, fill=fill_r,
+                        font=font, angle=270, anchor="c", tags=("side_clock",)),
+                }
+                self.canvas.tag_lower("side_clock")
+                self.canvas.tag_lower("bg")
+            else:
+                self.canvas.itemconfigure(self.side_clock_items["date"], text=dtext)
+                self.canvas.itemconfigure(self.side_clock_items["time"], text=ttext)
         else:
-            fill_col = getattr(self, "side_clock_color_a", None)
-            if fill_col is None or force:
-                est_w = min(pw * 0.92, len(line) * font_px * 0.62)
-                rect = (cx - est_w * 0.5, by - font_px * 0.65,
-                        cx + est_w * 0.5, by + font_px * 0.65)
-                fill_col = clock_contrast_colour(getattr(self, "win_clean", None), rect)
-                self.side_clock_color_a = fill_col
-        if not self.side_clock_items or force:
-            for it in self.side_clock_items.values():
-                self.canvas.delete(it)
-            self.side_clock_items = {
-                "clock": self.canvas.create_text(
-                    cx, by, text=line, fill=fill_col,
-                    font=font, angle=0, anchor="c", tags=("side_clock",)),
-            }
-            self.canvas.tag_lower("side_clock")
-            self.canvas.tag_lower("bg")
-        else:
-            self.canvas.itemconfigure(self.side_clock_items["clock"], text=line)
-        self.side_clock_state = line
+            line = f"{dtext}    {ttext}"
+            max_w_px = max(24, int(round(pw * 0.88 / (max(1, len(line)) * 0.62))))
+            font_px = min(target_px, max_w_px)
+            font = (fam, -font_px)
+            margin = max(24, int(round(font_px * 0.72)))
+            cx = px + pw * 0.50
+            by = py + ph - margin
+            if self.args.background == "black":
+                fill_col = SIDE_CLOCK_COLOR_B
+            else:
+                fill_col = getattr(self, "side_clock_color_a", None)
+                if fill_col is None or force:
+                    est_w = min(pw * 0.92, len(line) * font_px * 0.62)
+                    rect = (cx - est_w * 0.5, by - font_px * 0.65,
+                            cx + est_w * 0.5, by + font_px * 0.65)
+                    fill_col = clock_contrast_colour(getattr(self, "win_clean", None), rect)
+                    self.side_clock_color_a = fill_col
+            if not self.side_clock_items or "clock" not in self.side_clock_items or force:
+                for it in self.side_clock_items.values():
+                    self.canvas.delete(it)
+                self.side_clock_items = {
+                    "clock": self.canvas.create_text(
+                        cx, by, text=line, fill=fill_col,
+                        font=font, angle=0, anchor="c", tags=("side_clock",)),
+                }
+                self.canvas.tag_lower("side_clock")
+                self.canvas.tag_lower("bg")
+            else:
+                self.canvas.itemconfigure(self.side_clock_items["clock"], text=line)
+        self.side_clock_state = state
 
     # ---- spawning ----------------------------------------------------------
     def spawn_saucer(self, small, at=None):
@@ -7106,6 +7286,16 @@ def self_test():
           and ui_text("round_over", "fr-CA", n=2) == "CONTEST 2 TERMINÉ :"
           and ui_text("round_total", "fr-CA") == "TOTAL CONTEST"
           and ui_text("round_total", "fr-FR") == "TOTAL MANCHE")
+    check("all Microsoft Windows languages (>=95), bout/match wording, Farsi RTL, and vertical clock languages",
+          len(_LANG_PACKS) >= 95
+          and "GEFECHT" in ui_text("round_over", "de", n=1)
+          and "БОЙ" in ui_text("round_over", "ru", n=1)
+          and "קרב" in ui_text("round_over", "he", n=1)
+          and "نبرد" in ui_text("round_over", "fa", n=1)
+          and is_rtl_lang("fa") and is_rtl_lang("ur") and is_rtl_lang("ku")
+          and all(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
+          and not is_vertical_clock_lang("de")
+          and "UTC" in side_clock_texts(lang="de")[1])
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 

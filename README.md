@@ -268,14 +268,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 59. Regional locale wording overrides: added `_system_locale_tag()` and `UI_TEXT_REGIONAL` so `en-GB` / `en-UK` uses `MATCH` (`MATCH {n} OVER:`, `MATCH {n}:`, `MATCH TOTAL`) and `fr-CA` uses `CONTEST` (`CONTEST {n} TERMINÉ :`, `CONTEST {n} :`, `TOTAL CONTEST`) while inheriting all other strings from `en` / `fr`. *(Language translations are still being tested.)*
 
+**2026-12-17, 22:12 UTC**
+
+60. Full Microsoft Windows display-language coverage (100+ languages), bout/match wording audit, and vertical date/time for top-to-bottom languages: expanded `HUD_WORDS` and `UI_TEXT` to cover all Microsoft Windows 11 display languages (including Persian/Farsi `fa`, Urdu `ur`, Dari `prs`, Khmer `km`, Thai `th`, Lao `lo`, Burmese `my`, Traditional Chinese `zh-TW`/`zh-HK`, and 90+ more); audited every language's word for "round" to connote a battle, bout, match, or contest rather than a circle or lap (e.g., German `GEFECHT`, Russian `БОЙ`, Hebrew `קרב`, Persian `نبرد`, Arabic `المعركة`, Vietnamese `TRẬN`, Mongolian `ТУЛААН`); expanded `RTL_LANGS` for all RTL Windows languages; and enabled the vertical post-panic left-edge date (`angle=90`) and right-edge 24-hour time (`angle=270`) in the same font size for top-to-bottom languages (`ja`, `zh`, `ko`, `mn`, `vi`, `km`). Clock date uses Windows `GetDateFormatEx` (`yyyy MMM dd`) so it honors whatever calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.) the user has configured in Windows, and non-English locales display the time zone universally as `UTC±h`. *Note: some of the language translations are still being tested.*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `63a55bcdc987763e7d14b1f9359895d2072a97bbb14460885d3d4c65a704e543` |
-| `Asteroid_Invaders_in_Space_B.py` | `63a55bcdc987763e7d14b1f9359895d2072a97bbb14460885d3d4c65a704e543` |
+| `Asteroid_Invaders_on_Earth_A.py` | `448c3c435846ac000f88953af50645b251fb6b62490315554325eb9dfdd5dc7c` |
+| `Asteroid_Invaders_in_Space_B.py` | `448c3c435846ac000f88953af50645b251fb6b62490315554325eb9dfdd5dc7c` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
