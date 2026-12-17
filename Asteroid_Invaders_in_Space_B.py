@@ -283,6 +283,18 @@ Modification log
      picking whichever colour has the highest 10th-percentile WCAG contrast
      ratio across that region (white on dark, black on light, gray on mixed
      high-contrast backgrounds).  Version B keeps muted medium gray (#808080).
+2026-12-17 19:44 UTC
+ 50. Version A (Earth) light-background colours updated so black is no longer
+     used against bright or busy wallpapers: vessels and line art now use
+     magenta (#ff00ff) instead of near-black (#101010), and lettering (HUD,
+     banners, icon labels, and the bottom clock on light strips) now uses
+     vivid orange (#ff9900) instead of black (#000000).  Dark Earth
+     backgrounds and Version B (Space) keep white vessels/lettering.
+2026-12-17 19:46 UTC
+ 51. On light Version A (Earth) backgrounds, the HUD counter label words
+     (DEAD, ALIENS, ICONS) now render in bright yellow (#ffd800) so they
+     stand apart from the orange main lettering and red/green numbers.
+     Dark backgrounds and Version B (Space) keep white label words.
 
 What you see
 ------------
@@ -367,7 +379,8 @@ IS_LINUX = sys.platform.startswith("linux")
 
 KEY = "#010101"      # Windows colour key: this colour becomes see-through
 WHITE = "#ffffff"
-DRAW_COLOR = "#ffffff"     # set per launch to contrast with the background
+DRAW_COLOR = "#ffffff"     # set per launch to contrast with the background (vessels)
+TEXT_COLOR = "#ffffff"     # set per launch to contrast with the background (lettering)
 SIDE_CLOCK_COLOR_B = "#808080"  # Cindy 18:44 UTC Dec 17: muted medium gray for B
 SIDE_CLOCK_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -891,7 +904,7 @@ def vtext_width(text, size):
 
 def vtext(canvas, text, x, y, size, anchor="c", fill=None, width=2, tags=("hud",)):
     if fill is None:
-        fill = DRAW_COLOR
+        fill = TEXT_COLOR
     """Draw text with line segments; returns the list of canvas items.
     anchor: 'c' centred on x, 'w' starts at x, 'e' ends at x; y is the top."""
     u = size / 6.0
@@ -3073,7 +3086,7 @@ def png_rgba(w, h, rows):
 
 
 def contrast_colour(img):
-    """White on dark backgrounds, near-black on light ones (dominant colour)."""
+    """Cindy 19:44 UTC Dec 17: white on dark backgrounds, magenta on light ones."""
     rs, gs, bs = [], [], []
     step = max(1, (img.w * img.h) // 20000)
     px = img.px
@@ -3081,7 +3094,12 @@ def contrast_colour(img):
         rs.append(px[i * 3]); gs.append(px[i * 3 + 1]); bs.append(px[i * 3 + 2])
     r, g, b = _median(rs), _median(gs), _median(bs)
     lum = 0.299 * r + 0.587 * g + 0.114 * b
-    return "#ffffff" if lum < 140 else "#101010"
+    return "#ffffff" if lum < 140 else "#ff00ff"
+
+
+def text_contrast_colour(vessel_col):
+    """Cindy 19:44 UTC Dec 17: white lettering on dark backgrounds, vivid orange on light ones."""
+    return "#ffffff" if vessel_col == "#ffffff" else "#ff9900"
 
 
 def _srgb_rel_lum(r, g, b):
@@ -3096,7 +3114,7 @@ def clock_contrast_colour(img, rect=None):
     (#808080) with the highest 10th-percentile WCAG contrast ratio across the
     underlying screen background pixels behind the bottom clock strip."""
     if img is None or img.w <= 0 or img.h <= 0:
-        return DRAW_COLOR
+        return TEXT_COLOR
     if rect is None:
         x0, y0, x1, y1 = 0, int(img.h * 0.85), img.w, img.h
     else:
@@ -3115,7 +3133,7 @@ def clock_contrast_colour(img, rect=None):
             idx = (row + x) * 3
             lums.append(_srgb_rel_lum(px[idx], px[idx + 1], px[idx + 2]))
     if not lums:
-        return DRAW_COLOR
+        return TEXT_COLOR
     candidates = (
         ("#000000", _srgb_rel_lum(0, 0, 0)),
         ("#ffffff", _srgb_rel_lum(255, 255, 255)),
@@ -3132,7 +3150,7 @@ def clock_contrast_colour(img, rect=None):
         if score > best_score:
             best_score = score
             best_col = col
-    return best_col
+    return "#ff9900" if best_col == "#000000" else best_col
 
 
 class Pool:
@@ -3821,9 +3839,10 @@ class DesktopInvaders:
         # words; the game itself starts on black and the icons drop in later.
         self._lock_flash = start_lock_flash()
         if is_black:
-            global DRAW_COLOR
+            global DRAW_COLOR, TEXT_COLOR
             self.win_shot = ScreenImage(vw, vh)
             DRAW_COLOR = "#ffffff"
+            TEXT_COLOR = "#ffffff"
             self.fg = DRAW_COLOR
             self.label_top = windows_icon_size() + 6
             self._icons_pending = True
@@ -3922,10 +3941,11 @@ class DesktopInvaders:
         else:
             clean = erase_icons(shot, rects, wall) if rects else shot
         self.win_clean = clean
-        global DRAW_COLOR
+        global DRAW_COLOR, TEXT_COLOR
         if not is_black:                 # B keeps white lines on black throughout
             self.fg = contrast_colour(clean)
             DRAW_COLOR = self.fg
+            TEXT_COLOR = text_contrast_colour(self.fg)
         sprites = []
         isz_ = windows_icon_size()
         for name, rect, it in icons:
@@ -4028,7 +4048,7 @@ class DesktopInvaders:
         for stroke in ICON_SHAPES.get(ic.kind, ICON_SHAPES["doc"]):
             _poly(c, stroke, ic.x, ic.y, width=2, tags=("icon", tag))
         label = ic.label if len(ic.label) <= 22 else ic.label[:20] + "\u2026"
-        ic.label_item = c.create_text(ic.x, ic.y + 19, text=label, fill=DRAW_COLOR, width=74,
+        ic.label_item = c.create_text(ic.x, ic.y + 19, text=label, fill=TEXT_COLOR, width=74,
                                       anchor="n", justify="center", font=self.label_font,
                                       tags=("icon", tag))
 
@@ -4094,7 +4114,7 @@ class DesktopInvaders:
                         # names are drawn as text under the picture and hidden once moving
                         lab = label if len(label) <= 40 else label[:38] + "\u2026"
                         ic.label_item = self.canvas.create_text(
-                            ic.x, y0 + 2 + windows_icon_size() + 4, text=lab, fill=DRAW_COLOR,
+                            ic.x, y0 + 2 + windows_icon_size() + 4, text=lab, fill=TEXT_COLOR,
                             width=max(40, x1 - x0 - 2), anchor="n", justify="center",
                             font=self.label_font, tags=("icon", ic.tag))
                 else:
@@ -4656,10 +4676,11 @@ class DesktopInvaders:
                     for it in self.hud_items.get(key, []):
                         self.canvas.delete(it)
                     word, _, num = text.partition(" ")
+                    word_col = "#ffd800" if TEXT_COLOR != "#ffffff" else TEXT_COLOR
                     yy = py + 3 + row * line
                     if anchor == "w":
                         items = vtext(self.canvas, word, ex, yy, csize, anchor="w",
-                                      fill=DRAW_COLOR, tags=("hud",))
+                                      fill=word_col, tags=("hud",))
                         nx = ex + vtext_width(word + " ", csize)
                         items += vtext(self.canvas, num, nx, yy, csize, anchor="w",
                                        fill=fill, tags=("hud",))
@@ -4668,7 +4689,7 @@ class DesktopInvaders:
                                       fill=fill, tags=("hud",))
                         wx = ex - vtext_width(num + " ", csize)
                         items += vtext(self.canvas, word, wx, yy, csize, anchor="e",
-                                       fill=DRAW_COLOR, tags=("hud",))
+                                       fill=word_col, tags=("hud",))
                     self.hud_items[key] = items
                     self.hud_text[key] = text
                     self.hud_csize[key] = csize
@@ -6377,9 +6398,12 @@ def self_test():
     light_bg = ScreenImage(40, 20); light_bg.px[:] = b"\xf0\xf0\xf0" * (40 * 20)
     mixed_bg = ScreenImage(40, 20)
     mixed_bg.px[:] = (b"\x00\x00\x00" * 20 + b"\xff\xff\xff" * 20) * 20
-    check("Version A clock picks white on dark, black on light, gray on mixed background",
-          clock_contrast_colour(dark_bg, (0, 0, 40, 20)) == "#ffffff"
-          and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#000000"
+    check("Version A light-background colours: magenta vessels, orange lettering and clock",
+          contrast_colour(dark_bg) == "#ffffff"
+          and contrast_colour(light_bg) == "#ff00ff"
+          and text_contrast_colour(contrast_colour(light_bg)) == "#ff9900"
+          and clock_contrast_colour(dark_bg, (0, 0, 40, 20)) == "#ffffff"
+          and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#ff9900"
           and clock_contrast_colour(mixed_bg, (0, 0, 40, 20)) == "#808080")
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1

@@ -31,6 +31,14 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 Windows with Python 3 (tkinter is included with the standard python.org installer). Run `python Asteroid_Invaders_on_Earth_A.py --help` for all options.
 
+## Windows installer (.exe)
+
+Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.com/cindykrieger/asteroid-invaders-screensaver/releases/latest) page and run it. No Python installation or administrator rights are required:
+
+- Installs `Asteroid_Invaders_on_Earth_A.py`, `Asteroid_Invaders_in_Space_B.py`, both `.ico` files, and a private Python + Tkinter runtime into `%LOCALAPPDATA%\AsteroidInvaders`.
+- Automatically populates Desktop and Start Menu shortcuts for **Asteroids A** (`Ctrl+Alt+A`) and **Asteroids B** (`Ctrl+Alt+B`), plus an Uninstaller in Windows Installed Apps.
+- Because the `.exe` is unsigned, Windows SmartScreen may show *"Windows protected your PC"* on first run — click **More info** -> **Run anyway**.
+
 ## Modification log
 
 **2026-12-17, 03:15 UTC** (Cinders' Grok, at Cindy Krieger's request)
@@ -216,18 +224,32 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 48. Version A (Earth) now also shows the horizontal bottom date and 24-hour time clock after icon panic behind the gameplay, choosing whichever of black (`#000000`), white (`#ffffff`), or gray (`#808080`) has the highest 10th-percentile WCAG contrast ratio against the underlying background strip behind the clock. Version B keeps muted medium gray (`#808080`).
 
+**2026-12-17, 19:44 UTC**
+
+49. Version A (Earth) light-background colours updated so black is no longer used against bright or busy wallpapers: vessels and line art now use magenta (`#ff00ff`) instead of near-black (`#101010`), and lettering (HUD, banners, icon labels, and the bottom clock on light strips) now uses vivid orange (`#ff9900`) instead of black (`#000000`). Dark Earth backgrounds and Version B (Space) keep white vessels and lettering.
+
+**2026-12-17, 19:46 UTC**
+
+50. On light Version A (Earth) backgrounds, the HUD counter label words (`DEAD`, `ALIENS`, `ICONS`) now render in bright yellow (`#ffd800`) so they stand apart from the orange main lettering and red/green numbers. Dark backgrounds and Version B (Space) keep white label words.
+
+**2026-12-17, 19:47 UTC**
+
+51. Added a self-contained Windows installer (`installer/AsteroidInvaders.nsi`) and GitHub Actions workflow (`.github/workflows/build-windows-installer.yml`) that bundles both screensaver scripts, both `.ico` files, and a private Python 3.12 + Tkinter runtime into `AsteroidInvaders_Setup.exe`, populates Desktop and Start Menu shortcuts automatically, runs a silent install smoke test, and publishes the `.exe` and its SHA-256 to GitHub Releases.
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `d3b8dd359c2de657c32841fc9e9db10a750d7da931db86b4e7c1673844319dd4` |
-| `Asteroid_Invaders_in_Space_B.py` | `d3b8dd359c2de657c32841fc9e9db10a750d7da931db86b4e7c1673844319dd4` |
+| `Asteroid_Invaders_on_Earth_A.py` | `046c636c07df7c998da41bd62528d3285a2bf1147240eb9fa7905eae23e540b2` |
+| `Asteroid_Invaders_in_Space_B.py` | `046c636c07df7c998da41bd62528d3285a2bf1147240eb9fa7905eae23e540b2` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
 | `Asteroid_Invaders_in_Space_B.mp4` | `f98ff80bf3557dd0548b993dab30742522df5f37a92c93fb72fd2bf7ab6d8e47` |
+| `installer/AsteroidInvaders.nsi` | `c6062b9e1c71f1c6b7136975a88e7004db1f472ac5c543cd710dec23a4466243` |
+| `.github/workflows/build-windows-installer.yml` | `73bba12d206049430b5382843f37406b7d077c5064ba5b0fd01a5c90049ee439` |
 | `LICENSE` | `9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b` |
 | `.gitattributes` | `705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da` |
 

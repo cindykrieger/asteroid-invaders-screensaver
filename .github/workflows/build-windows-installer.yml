@@ -1,0 +1,126 @@
+name: Build Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (leave blank for auto UTC tag)"
+        required: false
+        default: ""
+  push:
+    branches: [ main ]
+    paths:
+      - "Asteroid_Invaders_on_Earth_A.py"
+      - "Asteroid_Invaders_in_Space_B.py"
+      - "Asteroids A.ico"
+      - "Asteroids B.ico"
+      - "installer/AsteroidInvaders.nsi"
+      - ".github/workflows/build-windows-installer.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 (with Tcl/Tk)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Stage private Python + Tkinter runtime
+        shell: pwsh
+        run: |
+          $pyDir = Split-Path -Parent (Get-Command python).Source
+          Write-Host "Source Python dir: $pyDir"
+          New-Item -ItemType Directory -Force -Path build\python, dist | Out-Null
+
+          # Copy root executables & DLLs
+          Copy-Item "$pyDir\python.exe" "build\python\"
+          Copy-Item "$pyDir\pythonw.exe" "build\python\"
+          Copy-Item "$pyDir\*.dll" "build\python\"
+
+          # Copy DLLs, Lib, and tcl (trimming tests/docs/pip/idle/caches)
+          robocopy "$pyDir\DLLs" "build\python\DLLs" /E /XF *.pdb *.lib /NFL /NDL /NJH /NJS | Out-Null
+          robocopy "$pyDir\Lib" "build\python\Lib" /E /XD test tests idlelib ensurepip venv pip site-packages __pycache__ turtledemo tkinter\test /XF *.pyc *.pyo *.pdb /NFL /NDL /NJH /NJS | Out-Null
+          robocopy "$pyDir\tcl" "build\python\tcl" /E /XD demos doc __pycache__ /XF *.pdb *.lib /NFL /NDL /NJH /NJS | Out-Null
+
+          # Verify standalone runtime has Tkinter and passes all self-tests
+          $env:PYTHONHOME = ""
+          $env:PYTHONPATH = ""
+          & "build\python\python.exe" -I -c "import tkinter; print('TkVersion:', tkinter.TkVersion)"
+          if ($LASTEXITCODE -ne 0) { throw "Tkinter check failed" }
+          & "build\python\python.exe" -I "Asteroid_Invaders_on_Earth_A.py" --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Screensaver self-test failed" }
+
+      - name: Compile NSIS installer
+        shell: pwsh
+        run: |
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) {
+            choco install nsis -y
+          }
+          & $makensis "installer\AsteroidInvaders.nsi"
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Get-Item "dist\AsteroidInvaders_Setup.exe" | Format-List Name, Length
+
+      - name: Smoke-test silent install and Desktop shortcuts
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "dist\AsteroidInvaders_Setup.exe" -ArgumentList "/S" -Wait
+          $inst = Join-Path $env:LOCALAPPDATA "AsteroidInvaders"
+          $desktop = [Environment]::GetFolderPath("Desktop")
+          $mustExist = @(
+            (Join-Path $inst "Asteroid_Invaders_on_Earth_A.py"),
+            (Join-Path $inst "Asteroid_Invaders_in_Space_B.py"),
+            (Join-Path $inst "Asteroids A.ico"),
+            (Join-Path $inst "Asteroids B.ico"),
+            (Join-Path $inst "python\pythonw.exe"),
+            (Join-Path $inst "Uninstall.exe"),
+            (Join-Path $desktop "Asteroids A.lnk"),
+            (Join-Path $desktop "Asteroids B.lnk")
+          )
+          foreach ($f in $mustExist) {
+            if (-not (Test-Path $f)) { throw "Missing installed file: $f" }
+            Write-Host "OK: $f"
+          }
+          & (Join-Path $inst "python\python.exe") -I (Join-Path $inst "Asteroid_Invaders_on_Earth_A.py") --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Installed self-test failed" }
+
+      - name: Compute SHA-256 and publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = "dist\AsteroidInvaders_Setup.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          "$hash  AsteroidInvaders_Setup.exe" | Out-File -Encoding ascii -NoNewline "dist\AsteroidInvaders_Setup.exe.sha256"
+          Write-Host "Installer SHA-256: $hash"
+
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) {
+            $tag = "v" + (Get-Date).ToUniversalTime().ToString("yyyy.MM.dd-HHmm") + "Z"
+          }
+          $notes = @"
+          Self-contained Windows installer for **Asteroid Invaders** (Earth Version A and Space Version B).
+
+          ### What the installer does
+          - Installs the screensaver, icons, and a private Python + Tkinter runtime into `%LOCALAPPDATA%\AsteroidInvaders` (no Python installation or admin rights required).
+          - Creates **Asteroids A** (`Ctrl+Alt+A`) and **Asteroids B** (`Ctrl+Alt+B`) shortcuts on your Desktop and Start Menu, plus an Uninstaller in Windows Installed Apps.
+
+          ### SmartScreen note
+          Because this installer is unsigned, Windows SmartScreen may show "Windows protected your PC" on first run — click **More info** -> **Run anyway**.
+
+          ### SHA-256
+          ``````
+          $hash  AsteroidInvaders_Setup.exe
+          ``````
+          "@
+          gh release create $tag $exe "dist\AsteroidInvaders_Setup.exe.sha256" `
+            --title "Asteroid Invaders Windows Installer ($tag)" `
+            --notes $notes `
+            --latest
