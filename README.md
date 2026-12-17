@@ -252,14 +252,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 55. Added built-in SHA-256 integrity verification inside `AsteroidInvaders_Setup.exe` (`installer/AsteroidInvaders.nsi` + `installer/verify_sha256.py`, with `CRCCheck force`): after unpacking the program and icon files, the installer checks every installed file against its build-time SHA-256 digest, saves the full report to `sha256_verify.log`, notifies the user whether the check **PASSED** or **FAILED**, and asks whether they wish to continue installing shortcuts or stop and open `sha256_verify.log` to verify the hashes themselves.
 
+**2026-12-17, 21:20 UTC**
+
+56. On light Version A (Earth) backgrounds, switched the UFO and all moving vessel line art from magenta (`#ff00ff`) to black (`#000000`), keeping the bright yellow (`#ffd800`) lettering and clock.
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `e7419db8f525d2fd5f4de7eef7266e597f5db8c6c64ee8d116ce6a556a9bc855` |
-| `Asteroid_Invaders_in_Space_B.py` | `e7419db8f525d2fd5f4de7eef7266e597f5db8c6c64ee8d116ce6a556a9bc855` |
+| `Asteroid_Invaders_on_Earth_A.py` | `3d33860c023611eba4521ef351ba8dfebca0e608e4368d1f295d87fe0e3d0766` |
+| `Asteroid_Invaders_in_Space_B.py` | `3d33860c023611eba4521ef351ba8dfebca0e608e4368d1f295d87fe0e3d0766` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

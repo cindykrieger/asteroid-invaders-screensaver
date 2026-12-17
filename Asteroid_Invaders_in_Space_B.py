@@ -319,6 +319,12 @@ Modification log
      (LOCALE_STHOUSAND) or LC_NUMERIC localeconv().  Added comma (",") to
      the Asteroids vector font VFONT so comma-separated scores stay crisp
      in vector strokes.
+2026-12-17 21:20 UTC
+ 56. On light Version A (Earth) backgrounds, the UFO, ship, asteroids,
+     shots, and other moving vessel line art now render in pure black
+     (#000000) instead of magenta (#ff00ff), while lettering (HUD, banners,
+     scores, and the clock on light strips) stays bright yellow (#ffd800).
+     Dark Earth backgrounds and Version B (Space) remain white (#ffffff).
 
 What you see
 ------------
@@ -3256,7 +3262,7 @@ def contrast_colour(img):
         rs.append(px[i * 3]); gs.append(px[i * 3 + 1]); bs.append(px[i * 3 + 2])
     r, g, b = _median(rs), _median(gs), _median(bs)
     lum = 0.299 * r + 0.587 * g + 0.114 * b
-    return "#ffffff" if lum < 140 else "#ff00ff"
+    return "#ffffff" if lum < 140 else "#000000"
 
 
 def text_contrast_colour(vessel_col):
@@ -6564,9 +6570,9 @@ def self_test():
     light_bg = ScreenImage(40, 20); light_bg.px[:] = b"\xf0\xf0\xf0" * (40 * 20)
     mixed_bg = ScreenImage(40, 20)
     mixed_bg.px[:] = (b"\x00\x00\x00" * 20 + b"\xff\xff\xff" * 20) * 20
-    check("Version A light-background colours: magenta vessels, yellow lettering and clock",
+    check("Version A light-background colours: black vessels, yellow lettering and clock",
           contrast_colour(dark_bg) == "#ffffff"
-          and contrast_colour(light_bg) == "#ff00ff"
+          and contrast_colour(light_bg) == "#000000"
           and text_contrast_colour(contrast_colour(light_bg)) == "#ffd800"
           and clock_contrast_colour(dark_bg, (0, 0, 40, 20)) == "#ffffff"
           and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#ffd800"
