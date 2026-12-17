@@ -36,6 +36,13 @@ Modification log
   6. The "...Locking Screen Now..." message flashes three times, holds for
      about a second, then fades away into the background as the game starts
      (about 4 seconds in all).
+2026-12-16 21:17 CST
+  7. The flashing moved earlier: "...Locking Screen Now..." now flashes in
+     the waiting time right after the desktop appears and before the game
+     shows up (white letters with a black outline, so they read on any
+     wallpaper).  It keeps flashing until the game is ready, then fades away.
+     The in-game message from entry 6 is now only a backup, used if the
+     flashing window cannot start.
 
 What you see
 ------------
@@ -1523,6 +1530,90 @@ def windows_keep_awake(on):
         return False
 
 
+# Cindy 21:15 Dec 16: "...Locking Screen Now..." flashes in the dead time after
+# the desktop appears and before the game shows up.  It runs as its own tiny
+# process so it keeps flashing while the game is busy getting ready; when the
+# game is up we close its stdin and it fades away and quits.
+LOCK_FLASH_CODE = r"""
+import sys, threading, time, tkinter as tk
+done = threading.Event()
+def watch():
+    try:
+        sys.stdin.read()
+    except Exception:
+        pass
+    done.set()
+threading.Thread(target=watch, daemon=True).start()
+r = tk.Tk(); r.overrideredirect(True)
+try: r.attributes("-topmost", True)
+except Exception: pass
+key = "#010203"
+r.configure(bg=key)
+try: r.attributes("-transparentcolor", key)
+except Exception: pass
+sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
+size = max(24, sh // 18)
+w, h = sw, size * 3
+r.geometry("%dx%d+0+%d" % (w, h, (sh - h) // 2))
+c = tk.Canvas(r, width=w, height=h, bg=key, highlightthickness=0); c.pack()
+f = ("Segoe UI", size, "bold"); t = "...Locking Screen Now..."
+items = []
+for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
+    items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
+items.append(c.create_text(w//2, h//2, text=t, font=f, fill="#ffffff"))
+state = {"on": True, "t0": time.monotonic()}
+def flash():
+    if done.is_set() or time.monotonic() - state["t0"] > 90:
+        return fade(1.0)
+    state["on"] = not state["on"]
+    for i in items:
+        c.itemconfigure(i, state="normal" if state["on"] else "hidden")
+    r.after(350 if state["on"] else 200, flash)
+def fade(a):
+    for i in items:
+        c.itemconfigure(i, state="normal")
+    a -= 0.08
+    if a <= 0:
+        r.destroy(); return
+    try: r.attributes("-alpha", a)
+    except Exception: r.destroy(); return
+    r.after(60, lambda: fade(a))
+r.after(350, flash)
+r.mainloop()
+"""
+
+
+def start_lock_flash():
+    """Start the flashing '...Locking Screen Now...' window (Windows)."""
+    try:
+        import subprocess
+        exe = sys.executable or "pythonw.exe"
+        low = exe.lower()
+        if low.endswith("python.exe"):
+            alt = exe[:-10] + "pythonw.exe"
+            if os.path.exists(alt):
+                exe = alt
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        return subprocess.Popen([exe, "-c", LOCK_FLASH_CODE], stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                creationflags=flags)
+    except Exception:
+        return None
+
+
+def stop_lock_flash(proc):
+    """Tell the flashing window to fade away and quit."""
+    if proc is None:
+        return
+    try:
+        proc.stdin.close()
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
 class ScreenImage:
     """An RGB image held as a bytearray (3 bytes per pixel)."""
 
@@ -2314,6 +2405,7 @@ class DesktopInvaders:
         self.win_shot = None
         self.fg = WHITE                # contrast colour for lines, ships, bullets
         self._minimized_all = False
+        self._lock_flash = None
         if IS_WINDOWS and not self.demo:
             # Cindy 21:04 Dec 16: show just the desktop while the game runs
             self._minimized_all = windows_minimize_all()
@@ -2805,6 +2897,8 @@ class DesktopInvaders:
         except Exception as exc:
             self.log(f"screenshot failed: {exc!r}")
             shot = None
+        # Cindy 21:15: flash the locking words during the wait that follows
+        self._lock_flash = start_lock_flash()
         dump = windows_desktop_icons()
         # The first read can fail or come back empty (helper hiccup); retry a
         # couple of times before falling back to drawn placeholder icons.
@@ -4756,7 +4850,11 @@ class DesktopInvaders:
             pass
         self.start_round()
         self.update_hud(force=True)
-        self._show_locking_note()
+        if self._lock_flash is not None:
+            stop_lock_flash(self._lock_flash)   # game is up: words fade away
+            self._lock_flash = None
+        else:
+            self._show_locking_note()           # fallback if the flash window could not start
         if not self.demo:
             self._keepalive_id = root.after(KEEPALIVE_MS, self._keepalive)
         self._tick_id = root.after(self.frame_ms, self.tick)
@@ -4836,6 +4934,9 @@ class DesktopInvaders:
             pass
 
     def _teardown(self):
+        if getattr(self, "_lock_flash", None) is not None:
+            stop_lock_flash(self._lock_flash)
+            self._lock_flash = None
         for attr in ("_keepalive_id", "_tick_id"):
             ident = getattr(self, attr)
             if ident is not None:

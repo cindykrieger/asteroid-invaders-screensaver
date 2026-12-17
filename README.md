@@ -13,7 +13,7 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 ## Usage notes
 
-- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." flashes and fades away, so you can walk away right away knowing it is working.
+- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." flashes during the few seconds the game takes to get ready, then fades away when the game appears, so you can walk away right away knowing it is working.
 - **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
 - **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
 - **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
@@ -41,6 +41,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 **2026-12-16, 9:13 PM CST**
 
 5. As soon as the game's desktop appears, "...Locking Screen Now..." flashes three times in large letters in the middle of the main screen, holds for about a second, then fades into the background as the game starts (about 4 seconds in all).
+
+**2026-12-16, 9:17 PM CST**
+
+6. The flashing moved earlier. "...Locking Screen Now..." now flashes during the waiting time right after the desktop appears and before the game shows up, in white letters with a black outline so they read on any wallpaper. It keeps flashing until the game is ready, then fades away. The in-game message from entry 5 is now only a backup, used if the flashing window can't start.
 
 ## License
 
