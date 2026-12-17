@@ -308,14 +308,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 69. Changed Version A's unified text colour (`TEXT_COLOR` — top HUD, corner stat labels, banners, and bottom/side date and time clock) to bright yellow (`#ffff00`) for testing, keeping red/green stat numbers and Version B unchanged. *(Some language translations are still being tested.)*
 
+**2026-12-17, 23:41 UTC**
+
+70. Version A readability ribbons and boxes: restored crisp white text (`#ffffff`) everywhere in Version A and placed a solid black ribbon behind the top HUD bar, a solid black ribbon behind the bottom (or vertical side) date/time clock, and padded solid black boxes behind all other displayed text (round-over banners, leaderboard, countdown, and input game-over banner) so text stays readable over any desktop wallpaper or Bing photo. Version B is unchanged. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `7ba4843114afd6ad5fa63b6d072af9cb11a69b53293b53bf83b1e312b3fbd8a5` |
-| `Asteroid_Invaders_in_Space_B.py` | `7ba4843114afd6ad5fa63b6d072af9cb11a69b53293b53bf83b1e312b3fbd8a5` |
+| `Asteroid_Invaders_on_Earth_A.py` | `1ffbf0272665e203e853857a24a85cab5bfd992f44b5128631859c8e4c84638e` |
+| `Asteroid_Invaders_in_Space_B.py` | `1ffbf0272665e203e853857a24a85cab5bfd992f44b5128631859c8e4c84638e` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

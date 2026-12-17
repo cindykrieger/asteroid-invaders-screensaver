@@ -449,6 +449,15 @@ Modification log
      to bright yellow (`#ffff00`) for testing, keeping red/green stat
      numbers and Version B unchanged.
      (Some language translations are still being tested.)
+2026-12-17 23:41 UTC
+ 70. Version A readability ribbons and boxes: restored crisp white text
+     (`#ffffff`) everywhere in Version A and placed a solid black ribbon
+     behind the top HUD bar, a solid black ribbon behind the bottom (or
+     vertical side) date/time clock, and padded solid black boxes behind
+     all other displayed text (round-over banners, leaderboard, countdown,
+     and input game-over banner) so text stays readable over any desktop
+     wallpaper or Bing photo. Version B is unchanged.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -4625,6 +4634,7 @@ class DesktopInvaders:
         # Cindy 05:37 UTC Dec 17: the round number on every round's banner
         self.gameover_items = vtext(self.canvas, f"ROUND {self.round_no()} OVER", px + pw / 2,
                                     py + ph * 0.30, size, width=3, tags=("over",))
+        self.gameover_items = self._box_behind(self.gameover_items, pad_x=24, pad_y=14, tag="over") + self.gameover_items
         self.log("STATE gameover (input)")
 
     def show_prompt(self):
@@ -4852,7 +4862,7 @@ class DesktopInvaders:
         if not is_black:                 # B keeps white lines on black throughout
             self.fg = contrast_colour(clean)
             DRAW_COLOR = self.fg
-            TEXT_COLOR = "#ffff00"       # Cindy Dec 17: bright yellow unified text colour in Version A
+            TEXT_COLOR = "#ffffff"       # Cindy Dec 17: white text over black ribbons/boxes in Version A
         sprites = []
         isz_ = windows_icon_size()
         for name, rect, it in icons:
@@ -5289,6 +5299,7 @@ class DesktopInvaders:
         self.banner_items.extend(vtext(self.canvas, f"{ui_text('round_total')} {format_score(self.score_ufo)}",
                                        px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
+        self.banner_items = self._box_behind(self.banner_items, pad_x=28, pad_y=18, tag="banner") + self.banner_items
         # Cindy 04:59 UTC Dec 17: no GAME TOTAL on short-round banners; game totals
         # show only with the leaderboard (every fifth short round, and at time over).
         self.banner_until = self.ufowin_end
@@ -5346,6 +5357,7 @@ class DesktopInvaders:
         self.banner_items.extend(vtext(self.canvas, f"{ui_text('round_total')} {format_score(self.score_def)}",
                                        px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
+        self.banner_items = self._box_behind(self.banner_items, pad_x=28, pad_y=18, tag="banner") + self.banner_items
         # Cindy 04:59 UTC Dec 17: no GAME TOTAL on short-round banners; game totals
         # show only with the leaderboard (every fifth short round, and at time over).
         self.banner_until = self.ufowin_end
@@ -5507,6 +5519,7 @@ class DesktopInvaders:
                 line = f"{mark}{i + 1:2d}. {e.get('name', '???'):4s}  {sc_txt:>9s}  {e.get('date', '')}"
             add(vtext(self.canvas, line, cx, y, mid * 0.85, tags=("board",)))
             y += mid * 1.55
+        self.board_items = self._box_behind(self.board_items, pad_x=32, pad_y=20, tag="board") + self.board_items
         self.countdown_y = y + mid
         self.countdown_items = []
         self.countdown_text = None
@@ -5519,6 +5532,7 @@ class DesktopInvaders:
             px, py, pw, ph = self.prim
             self.countdown_items = vtext(self.canvas, text, px + pw / 2, self.countdown_y,
                                          max(14, int(ph / 42)), tags=("board",))
+            self.countdown_items = self._box_behind(self.countdown_items, pad_x=20, pad_y=10, tag="board") + self.countdown_items
             self.countdown_text = text
         self.update_particles(dt)
         if now >= self.timeover_end:
@@ -5526,6 +5540,26 @@ class DesktopInvaders:
             self.start_round()
 
     # ---- HUD -------------------------------------------------------------
+    def _box_behind(self, items, pad_x=24, pad_y=14, tag="hud"):
+        """Cindy Dec 17: on Version A, place a solid black box behind displayed
+        written info so white text stays legible over any desktop photo."""
+        if self.args.background == "black" or not items:
+            return []
+        xs, ys = [], []
+        for it in items:
+            bb = self.canvas.bbox(it)
+            if bb:
+                xs.extend((bb[0], bb[2]))
+                ys.extend((bb[1], bb[3]))
+        if not xs:
+            return []
+        rect = self.canvas.create_rectangle(
+            min(xs) - pad_x, min(ys) - pad_y,
+            max(xs) + pad_x, max(ys) + pad_y,
+            fill="#000000", outline="", tags=(tag,))
+        self.canvas.tag_lower(rect, items[0])
+        return [rect]
+
     def update_hud(self, force=False):
         px, py, pw, ph = self.prim
         size = max(14, int(ph / 45))
@@ -5571,6 +5605,16 @@ class DesktopInvaders:
         # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
         csize = max(6, int(round(csize * 0.75)))
         line = csize * 1.3
+        if self.args.background != "black":
+            ribbon_h = max(int(py + 10 + size * 1.45), int(py + 3 + line * 2 + csize * 0.65))
+            rib = getattr(self, "_hud_top_ribbon", None)
+            if rib is None or force:
+                if rib is not None:
+                    self.canvas.delete(rib)
+                self._hud_top_ribbon = self.canvas.create_rectangle(
+                    px, py, px + pw, ribbon_h,
+                    fill="#000000", outline="", tags=("hud_ribbon",))
+                self.canvas.tag_raise("hud_ribbon")
         for key, spec in want.items():
             text, x, anchor = spec[:3]
             if force or self.hud_text.get(key) != text:
@@ -5619,6 +5663,8 @@ class DesktopInvaders:
                     self.hud_items[key] = items
                     self.hud_text[key] = text
                     self.hud_csize[key] = csize
+        if self.args.background != "black" and getattr(self, "_hud_top_ribbon", None) is not None:
+            self.canvas.tag_raise("hud", "hud_ribbon")
         self.update_side_clock(force=force)
 
     def update_side_clock(self, force=False):
@@ -5659,15 +5705,25 @@ class DesktopInvaders:
             if not self.side_clock_items or "date" not in self.side_clock_items or force:
                 for it in self.side_clock_items.values():
                     self.canvas.delete(it)
-                self.side_clock_items = {
-                    "date": self.canvas.create_text(
-                        lx, cy, text=dtext, fill=fill_l,
-                        font=font, angle=90, anchor="c", tags=("side_clock",)),
-                    "time": self.canvas.create_text(
-                        rx, cy, text=ttext, fill=fill_r,
-                        font=font, angle=270, anchor="c", tags=("side_clock",)),
-                }
+                items = {}
+                if self.args.background != "black":
+                    rw = margin + font_px * 0.62
+                    items["rib_l"] = self.canvas.create_rectangle(
+                        px, py, px + rw, py + ph,
+                        fill="#000000", outline="", tags=("side_clock_bg",))
+                    items["rib_r"] = self.canvas.create_rectangle(
+                        px + pw - rw, py, px + pw, py + ph,
+                        fill="#000000", outline="", tags=("side_clock_bg",))
+                items["date"] = self.canvas.create_text(
+                    lx, cy, text=dtext, fill=fill_l,
+                    font=font, angle=90, anchor="c", tags=("side_clock",))
+                items["time"] = self.canvas.create_text(
+                    rx, cy, text=ttext, fill=fill_r,
+                    font=font, angle=270, anchor="c", tags=("side_clock",))
+                self.side_clock_items = items
                 self.canvas.tag_lower("side_clock")
+                if self.args.background != "black":
+                    self.canvas.tag_lower("side_clock_bg")
                 self.canvas.tag_lower("bg")
             else:
                 self.canvas.itemconfigure(self.side_clock_items["date"], text=dtext)
@@ -5687,12 +5743,18 @@ class DesktopInvaders:
             if not self.side_clock_items or "clock" not in self.side_clock_items or force:
                 for it in self.side_clock_items.values():
                     self.canvas.delete(it)
-                self.side_clock_items = {
-                    "clock": self.canvas.create_text(
-                        cx, by, text=line, fill=fill_col,
-                        font=font, angle=0, anchor="c", tags=("side_clock",)),
-                }
+                items = {}
+                if self.args.background != "black":
+                    items["rib_b"] = self.canvas.create_rectangle(
+                        px, by - font_px * 0.68, px + pw, py + ph,
+                        fill="#000000", outline="", tags=("side_clock_bg",))
+                items["clock"] = self.canvas.create_text(
+                    cx, by, text=line, fill=fill_col,
+                    font=font, angle=0, anchor="c", tags=("side_clock",))
+                self.side_clock_items = items
                 self.canvas.tag_lower("side_clock")
+                if self.args.background != "black":
+                    self.canvas.tag_lower("side_clock_bg")
                 self.canvas.tag_lower("bg")
             else:
                 self.canvas.itemconfigure(self.side_clock_items["clock"], text=line)
