@@ -100,6 +100,11 @@ Modification log
      saucers start on black at once, and the real icons drop in a moment
      later, as soon as they are read and cut out in the background.  Version
      A is unchanged.
+2026-12-17 04:27 UTC
+ 18. No flash of the earlier screen at the end.  When the game closes, it
+     now locks Windows first, while the game still covers the screen, waits
+     until the Windows sign-in screen is up, and only then closes its window
+     and brings the minimized windows back behind the sign-in screen.
 
 What you see
 ------------
@@ -1624,6 +1629,27 @@ def windows_minimize_all():
 def windows_restore_all():
     """Bring back the windows that windows_minimize_all() minimized."""
     return _windows_tray_command(416) or _windows_shell_call("UndoMinimizeALL")
+
+
+def windows_lock_and_wait(limit=3.0):
+    """Cindy 04:27 UTC Dec 17: lock Windows and wait (at most 'limit' seconds)
+    until the sign-in screen has taken over the display.  True if locked."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        if not user32.LockWorkStation():
+            return False
+        end = time.monotonic() + limit
+        while time.monotonic() < end:
+            h = user32.OpenInputDesktop(0, False, 0x0100)   # DESKTOP_SWITCHDESKTOP
+            if not h:
+                break                    # the secure sign-in desktop is showing
+            user32.CloseDesktop(h)
+            time.sleep(0.05)
+        time.sleep(0.3)
+        return True
+    except Exception:
+        return False
 
 
 def windows_keep_awake(on):
@@ -5153,6 +5179,11 @@ class DesktopInvaders:
         except Exception:
             pass
         self.bg_photo = None
+        # Cindy 04:27 UTC Dec 17: lock Windows first, while the game still
+        # covers the screen, and close the game and bring the windows back only
+        # after the sign-in screen is up, so her earlier screen never flashes.
+        if IS_WINDOWS and not self.demo and getattr(self, "lock_windows", False):
+            self._locked_early = windows_lock_and_wait()
         try:
             self.root.destroy()
         except Exception:
@@ -5480,7 +5511,7 @@ def main(argv=None):
         game.run()
     except KeyboardInterrupt:
         game._teardown()
-    if game.lock_windows and IS_WINDOWS:
+    if game.lock_windows and IS_WINDOWS and not getattr(game, "_locked_early", False):
         try:
             import ctypes
             ctypes.windll.user32.LockWorkStation()

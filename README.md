@@ -86,6 +86,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 16. Version B starts the game right after the words, with no black screen in between (replaces the black screen of entry 14). The ship and saucers start on black at once, and the real icons drop in a moment later, as soon as they are read and cut out in the background. Version A is unchanged.
 
+**2026-12-17, 04:27 UTC**
+
+17. No flash of the earlier screen at the end. When the game closes, it now locks Windows first, while the game still covers the screen, waits until the Windows sign-in screen is up, and only then closes its window and brings the minimized windows back behind the sign-in screen.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.
