@@ -110,6 +110,110 @@ Modification log
      5, and at most about 35% of the icons (with 43 icons, 5 to 15).  It is
      5 plus a geometric count, drawn again if it would pass the top.  It used
      to be 24 every round.  In B it is picked again once the icons drop in.
+2026-12-17 04:32 UTC
+ 20. UFOs now come in from random places on all four edges of the screen,
+     not just the left and right.  The edge is a fair pick (each one is
+     equally likely, chosen by an exponential race), and the spot along the
+     edge is an exponential offset.  Saucers from the top or bottom wait
+     until they are on screen before they start turning.  With --log, every
+     saucer's entry edge and position is written to the log.
+2026-12-17 04:38 UTC
+ 21. The UFO range per round is now wider: at most 50% of the icons, and at
+     least the greater of 10% of the icons or 5 (with 43 icons, 5 to 22).
+     The draw is the same shape as before: the floor plus a geometric count,
+     drawn again if it would pass the top.
+2026-12-17 04:44 UTC
+ 22. Panic mode (the icons start moving and fighting back) now begins after
+     two or three dead icons in a set, not always two.  Each set decides
+     with one geometric try: two half the time, three the other half.
+2026-12-17 04:45 UTC
+ 23. The fewest UFOs in a round is now 6 (it was 5).  The floor is the
+     greater of 10% of the icons or 6, and the top is still 50% of the
+     icons (with 43 icons, 6 to 22).
+2026-12-17 04:57 UTC
+ 24. The fewest UFOs in a round is now 10 (it was 6).  The floor is the
+     greater of 10% of the icons or 10, and the top is still 50% of the
+     icons, never below the floor (with 43 icons, 10 to 22).
+2026-12-17 04:59 UTC
+ 25. Short rounds (won early by either side) now show the leaderboard after
+     every fifth one, for the same time as the time-over board.  The short-
+     round banner no longer shows a GAME TOTAL line; game totals show only
+     with the leaderboard.  Every round, short or full, is still added to
+     the weekly totals exactly once.  A full 14-minute round's board starts
+     the count of five over.
+2026-12-17 05:02 UTC
+ 26. Cleaner icon cut-outs (seen on Research in B).  Overlay pixels copied
+     from the screen must now form a solid shape of at least 12 connected
+     pixels, so lone specks of wallpaper are dropped, and around the icon
+     picture a pixel must differ much more from the wallpaper (90 instead
+     of 40) before it is kept.
+2026-12-17 05:06 UTC
+ 27. No more doubled icons (OpenOffice on the NucBox).  Badges copied from
+     the screen are small; if what would be copied covers more than 15% of
+     the icon picture, Explorer is drawing a different picture there (such
+     as a folder preview), so nothing is copied and the icon's own picture
+     is used alone.
+2026-12-17 05:09 UTC
+ 28. UFOs no longer appear before the icons.  No wave comes in while the
+     icons are still being read (version B) or while there are none on
+     screen; the first UFOs arrive 1.5 seconds after the icons land, the
+     same wait as at the start of a round.
+2026-12-17 05:29 UTC
+ 29. Faster icon read, mostly for the NucBox, where PowerShell alone took
+     about 5.8 seconds just to start.  The icon reader is now plain Python
+     (Python starts in about 0.1 seconds there) and reads the same things
+     the same way.  Tested on the NucBox: all 41 icons, positions and
+     images matched the PowerShell reader exactly, in 0.8 seconds instead
+     of 6 to 17.  No new program is built, so nothing new for Trend Micro.
+     If the Python reader ever fails, PowerShell reads the icons instead,
+     within the same 30 seconds.
+2026-12-17 05:37 UTC
+ 30. The round number shows every time: "ROUND 7 OVER: UFO SIDE WON",
+     "ROUND 7 OVER: WIN SIDE WON", "ROUND 7: GAME TIME OVER" on the
+     leaderboard, and "ROUND 7 OVER" when a key ends the game.  Rounds are
+     counted from 1 each time the game starts.
+2026-12-17 05:38 UTC
+ 31. Version B gets the marble floor too.  The Anthropic builder now lays
+     the floor first and then builds the walls on it in both versions; it
+     used to lay the floor in A only.
+2026-12-17 05:42 UTC
+ 32. The round endings now read "ROUND 7 OVER: UFO WON" and
+     "ROUND 7 OVER: WIN WON" (they said "UFO SIDE WON" and "WIN SIDE WON"),
+     on the round banner and on the leaderboard.
+2026-12-17 05:43 UTC
+ 33. The round ending is on two lines: "ROUND 7 OVER:" on the first line
+     and "UFO WON" or "WIN WON" under it (on the leaderboard after a
+     timed round, "ROUND 7:" over "GAME TIME OVER").  The round total
+     moves down to make room.
+2026-12-17 05:48 UTC
+ 34. Testing is over: the two testing log lines are gone ("saucer
+     enters from ..." and "panic after N dead icons this set").
+2026-12-17 05:52 UTC
+ 35. New one-time setup: "python desktop_invaders_screensaver.py
+     --install-shortcuts" puts "Asteroids A" and "Asteroids B" icons on
+     the desktop (hotkeys Ctrl+Alt+A and Ctrl+Alt+B) and a copy of each in
+     Downloads.  B is the black-space version.  Icons come from
+     asteroids_sc.ico and asteroids_saucer.ico beside the script when they
+     are there.  An existing shortcut with the same name is kept as
+     ".bak-<UTC time>", never deleted.
+2026-12-17 05:54 UTC
+ 36. The setup keeps old shortcuts in the shortcut-backups folder inside
+     %LOCALAPPDATA%/DesktopInvaders instead of beside the new ones, so the desktop shows
+     only "Asteroids A" and "Asteroids B".
+2026-12-17 06:03 UTC
+ 37. Clean icon cutouts in both versions.  Icons in the first column or top
+     row (This PC, Recycle Bin, Osaio, BlueStacks and others) were cut from
+     the screenshot because their cell ran past the screen edge, and picked
+     up wallpaper specks.  Every icon with a Windows picture now uses that
+     clean picture, whatever the wallpaper or screen.  Finished cutouts are
+     saved in the sprite-cache folder inside %LOCALAPPDATA%/DesktopInvaders
+     and reused on later runs (a changed icon gets a fresh cutout).
+2026-12-17 06:14 UTC
+ 38. At the end of every fifth short round the game goes straight to the
+     leaderboard, with no "ROUND 5 OVER" banner first, and the board is
+     headed "ROUND 5:" over "GAME OVER".  After a 14-minute round the board
+     is headed "ROUND 7:" over "GAME TIME OVER" as planned in entry 33
+     (it had been showing the winner instead).
 
 What you see
 ------------
@@ -174,10 +278,12 @@ import time
 
 APP_NAME = "Desktop Invaders"
 UFO_WIN_BONUS = 100000        # UFO wiped out every icon and every defender ship
+SHORT_ROUNDS_PER_BOARD = 5    # Cindy 04:59 UTC Dec 17: board after every fifth early-won round
 UFO_WIN_SECONDS = 4.0         # how long "UFO WINS" stays up before the leaderboard
 ROUND_UFO_COUNT = 24          # fallback only; Cindy 04:31 UTC Dec 17: each round now picks its own
-ROUND_UFO_MIN = 5             # fewest saucers in a round's force
-ROUND_UFO_SHARE = 0.35        # most saucers: about 35% of the icon count (never below the minimum)
+ROUND_UFO_MIN = 10            # fewest saucers in a round's force (absolute floor; Cindy 04:57 UTC Dec 17: was 6)
+ROUND_UFO_MIN_SHARE = 0.10    # Cindy 04:38 UTC Dec 17: floor is the greater of 10% of icons or the minimum
+ROUND_UFO_SHARE = 0.50        # Cindy 04:38 UTC Dec 17: most saucers: 50% of the icon count (was 35%)
 CONFIG_ENV = "TSL_CONFIG"          # same password file as transparent_screen_lock.py
 PASSWORD_ENV = "TSL_PASSWORD"      # optional password for testing only
 SCORES_ENV = "DINV_SCORES"         # optional override of the scores path
@@ -770,6 +876,11 @@ def build_parser():
                              "sizes (read-only), then exit")
     parser.add_argument("--self-test", action="store_true",
                         help="run built-in checks, then exit (no window)")
+    # Cindy 05:52 UTC Dec 17: one-time setup that makes the A and B icons.
+    parser.add_argument("--install-shortcuts", action="store_true",
+                        help="Windows: put 'Asteroids A' and 'Asteroids B' shortcuts on "
+                             "the desktop (with hotkeys Ctrl+Alt+A / Ctrl+Alt+B) and a "
+                             "copy of each in Downloads, then exit")
     return parser
 
 
@@ -1571,34 +1682,385 @@ def _desktop_icons_args():
         return [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc]
 
 
+ICON_READER_PY = r'''# Cindy Dec 17 UTC: read-only desktop icon reader in plain Python (ctypes),
+# same output as the PowerShell helper, without starting PowerShell.
+import base64, ctypes, struct, sys
+from ctypes import wintypes as W
+
+ole32 = ctypes.WinDLL("ole32"); shell32 = ctypes.WinDLL("shell32")
+user32 = ctypes.WinDLL("user32"); gdi32 = ctypes.WinDLL("gdi32")
+VP = ctypes.c_void_p; HR = ctypes.c_long
+
+
+class GUID(ctypes.Structure):
+    _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_uint16), ("c", ctypes.c_uint16), ("d", ctypes.c_ubyte * 8)]
+
+    def __init__(self, s):
+        s = s.strip("{}").replace("-", "")
+        super().__init__(int(s[0:8], 16), int(s[8:12], 16), int(s[12:16], 16),
+                         (ctypes.c_ubyte * 8)(*bytes.fromhex(s[16:32])))
+
+
+class VARIANT(ctypes.Structure):
+    _fields_ = [("vt", ctypes.c_ushort), ("r1", ctypes.c_ushort), ("r2", ctypes.c_ushort),
+                ("r3", ctypes.c_ushort), ("val", ctypes.c_longlong), ("pad", ctypes.c_longlong)]
+
+
+class POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class SIZE(ctypes.Structure):
+    _fields_ = [("cx", ctypes.c_long), ("cy", ctypes.c_long)]
+
+
+class BITMAP(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_long), ("w", ctypes.c_long), ("h", ctypes.c_long), ("stride", ctypes.c_long),
+                ("planes", ctypes.c_ushort), ("bpp", ctypes.c_ushort), ("bits", VP)]
+
+
+class BITMAPINFOHEADER(ctypes.Structure):
+    _fields_ = [("biSize", ctypes.c_uint32), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
+                ("biPlanes", ctypes.c_ushort), ("biBitCount", ctypes.c_ushort), ("biCompression", ctypes.c_uint32),
+                ("biSizeImage", ctypes.c_uint32), ("biXPelsPerMeter", ctypes.c_long), ("biYPelsPerMeter", ctypes.c_long),
+                ("biClrUsed", ctypes.c_uint32), ("biClrImportant", ctypes.c_uint32)]
+
+
+class BITMAPINFO(ctypes.Structure):
+    _fields_ = [("h", BITMAPINFOHEADER), ("c", ctypes.c_uint32)]
+
+
+class ICONINFO(ctypes.Structure):
+    _fields_ = [("fIcon", W.BOOL), ("xHot", W.DWORD), ("yHot", W.DWORD), ("hbmMask", VP), ("hbmColor", VP)]
+
+
+def method(ptr, idx, *argtypes):
+    vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(VP))).contents
+    fn = ctypes.WINFUNCTYPE(HR, VP, *argtypes)(vtbl[idx])
+    return lambda *a: fn(ptr, *a)
+
+
+def release(ptr):
+    if ptr:
+        try:
+            method(ptr, 2)()
+        except Exception:
+            pass
+
+
+def qi(ptr, iid):
+    out = VP()
+    if method(ptr, 0, ctypes.POINTER(GUID), ctypes.POINTER(VP))(ctypes.byref(GUID(iid)), ctypes.byref(out)) != 0:
+        return None
+    return out.value
+
+
+ole32.CoInitializeEx.argtypes = [VP, W.DWORD]
+ole32.CoCreateInstance.argtypes = [ctypes.POINTER(GUID), VP, W.DWORD, ctypes.POINTER(GUID), ctypes.POINTER(VP)]
+ole32.CoTaskMemFree.argtypes = [VP]
+shell32.SHGetNameFromIDList.argtypes = [VP, ctypes.c_uint32, ctypes.POINTER(VP)]
+shell32.SHCreateItemFromIDList.argtypes = [VP, ctypes.POINTER(GUID), ctypes.POINTER(VP)]
+shell32.ExtractIconExW.argtypes = [W.LPCWSTR, ctypes.c_int, ctypes.POINTER(VP), ctypes.POINTER(VP), ctypes.c_uint]
+shell32.ExtractIconExW.restype = ctypes.c_uint
+user32.FindWindowW.argtypes = [W.LPCWSTR, W.LPCWSTR]; user32.FindWindowW.restype = VP
+user32.FindWindowExW.argtypes = [VP, VP, W.LPCWSTR, W.LPCWSTR]; user32.FindWindowExW.restype = VP
+user32.GetWindowRect.argtypes = [VP, ctypes.POINTER(W.RECT)]
+user32.GetDC.argtypes = [VP]; user32.GetDC.restype = VP
+user32.ReleaseDC.argtypes = [VP, VP]
+user32.DestroyIcon.argtypes = [VP]
+user32.GetIconInfo.argtypes = [VP, ctypes.POINTER(ICONINFO)]
+gdi32.DeleteObject.argtypes = [VP]
+gdi32.GetObjectW.argtypes = [VP, ctypes.c_int, VP]
+gdi32.GetDIBits.argtypes = [VP, VP, ctypes.c_uint, ctypes.c_uint, VP, ctypes.POINTER(BITMAPINFO), ctypes.c_uint]
+
+ICON_SIZE = 48
+
+
+def name_of(pidl, sigdn):
+    p = VP()
+    if shell32.SHGetNameFromIDList(pidl, sigdn, ctypes.byref(p)) == 0 and p.value:
+        s = ctypes.wstring_at(p.value)
+        ole32.CoTaskMemFree(p)
+        return s
+    return ""
+
+
+def bitmap_bits(hbm, half=False):
+    bm = BITMAP()
+    gdi32.GetObjectW(hbm, ctypes.sizeof(BITMAP), ctypes.byref(bm))
+    h = bm.h // 2 if half else bm.h
+    bi = BITMAPINFO()
+    bi.h.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+    bi.h.biWidth = bm.w; bi.h.biHeight = -h; bi.h.biPlanes = 1; bi.h.biBitCount = 32
+    buf = ctypes.create_string_buffer(bm.w * h * 4)
+    dc = user32.GetDC(None)
+    gdi32.GetDIBits(dc, hbm, 0, h, buf, ctypes.byref(bi), 0)
+    user32.ReleaseDC(None, dc)
+    return bm.w, h, bytearray(buf.raw)
+
+
+def advertised_link(path):
+    """Same test as the PowerShell helper: an MSI/installer shortcut is never
+    resolved through the shell.  Returns (True/False, icon file, icon index)."""
+    try:
+        if not path or not path.lower().endswith(".lnk"):
+            return False, "", 0
+        try:
+            d = open(path, "rb").read()
+        except OSError:
+            import os
+            return (os.path.exists(path)), "", 0
+        if len(d) < 0x4C:
+            return False, "", 0
+        flags = struct.unpack_from("<I", d, 0x14)[0]
+        pos = 0x4C
+        if flags & 0x01:
+            pos += 2 + struct.unpack_from("<H", d, pos)[0]
+        if flags & 0x02:
+            pos += struct.unpack_from("<i", d, pos)[0]
+        uni = bool(flags & 0x80)
+        for bit in (0x04, 0x08, 0x10, 0x20):
+            if flags & bit:
+                n = struct.unpack_from("<H", d, pos)[0]
+                pos += 2 + (n * 2 if uni else n)
+        icon_file = ""
+        if flags & 0x40:
+            n = struct.unpack_from("<H", d, pos)[0]; pos += 2
+            raw = d[pos:pos + (n * 2 if uni else n)]
+            icon_file = raw.decode("utf-16-le" if uni else "mbcs", "replace")
+            pos += n * 2 if uni else n
+        icon_index = struct.unpack_from("<i", d, 0x38)[0]
+        darwin = bool(flags & 0x1000)
+        installer = "\\installer\\" in icon_file.lower()
+        block = d.find(struct.pack("<I", 0xA0000006), pos + 4) != -1
+        return (darwin or block or installer), icon_file, icon_index
+    except Exception:
+        return True, "", 0
+
+
+def icon_from_file(file, index):
+    import os
+    large = VP()
+    try:
+        if not file:
+            return ""
+        file = os.path.expandvars(file)
+        if shell32.ExtractIconExW(file, index, ctypes.byref(large), None, 1) == 0 or not large.value:
+            return ""
+        ii = ICONINFO()
+        if not user32.GetIconInfo(large, ctypes.byref(ii)):
+            return ""
+        hbm = ii.hbmColor or ii.hbmMask
+        w, h, bits = bitmap_bits(hbm, half=not ii.hbmColor)
+        if ii.hbmColor:
+            gdi32.DeleteObject(ii.hbmColor)
+        if ii.hbmMask:
+            gdi32.DeleteObject(ii.hbmMask)
+        if not any(bits[3::4]):
+            bits[3::4] = b"\xff" * (len(bits) // 4)
+        return f"{w},{h},{base64.b64encode(bytes(bits)).decode('ascii')}"
+    except Exception:
+        return ""
+    finally:
+        if large.value:
+            user32.DestroyIcon(large)
+
+
+IID_IMAGEFACTORY = "bcc18b79-ba16-442f-80c4-8a59c30c463b"
+
+
+def icon_image(pidl, flags=0):
+    try:
+        pth = name_of(pidl, 0x80028000)
+        adv, icf, ici = advertised_link(pth)
+        if adv:
+            return icon_from_file(icf, ici)
+        f = VP()
+        if shell32.SHCreateItemFromIDList(pidl, ctypes.byref(GUID(IID_IMAGEFACTORY)), ctypes.byref(f)) != 0 or not f.value:
+            return ""
+        try:
+            get = method(f.value, 3, SIZE, ctypes.c_int, ctypes.POINTER(VP))
+            hbm = VP()
+            sz = SIZE(ICON_SIZE, ICON_SIZE)
+            if get(sz, flags, ctypes.byref(hbm)) != 0 or not hbm.value:
+                hbm = VP()
+                if flags == 0x4 or get(sz, 0x4, ctypes.byref(hbm)) != 0 or not hbm.value:
+                    return ""
+            w, h, bits = bitmap_bits(hbm)
+            gdi32.DeleteObject(hbm)
+            return f"{w},{h},{base64.b64encode(bytes(bits)).decode('ascii')}"
+        finally:
+            release(f.value)
+    except Exception:
+        return ""
+
+
+def main():
+    global ICON_SIZE
+    ole32.CoInitializeEx(None, 0x2)
+    try:
+        user32.SetThreadDpiAwarenessContext.argtypes = [VP]
+        user32.SetThreadDpiAwarenessContext(VP(-4))
+    except Exception:
+        pass
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Bags\1\Desktop") as k:
+            v = int(winreg.QueryValueEx(k, "IconSize")[0])
+            if 16 <= v <= 256:
+                ICON_SIZE = v
+    except Exception:
+        pass
+    sw = VP()
+    if ole32.CoCreateInstance(ctypes.byref(GUID("9BA05972-F6A8-11CF-A442-00A0C90A8F39")), None, 0x17,
+                              ctypes.byref(GUID("85CB6900-4D95-11CF-960C-0080C7F4EE85")), ctypes.byref(sw)) != 0:
+        return 1
+    loc = VARIANT(); loc.vt = 3; loc.val = 0          # VT_I4, CSIDL_DESKTOP
+    root = VARIANT()                                   # VT_EMPTY
+    hwnd = ctypes.c_long(0); disp = VP()
+    method(sw.value, 15, ctypes.POINTER(VARIANT), ctypes.POINTER(VARIANT), ctypes.c_int, ctypes.POINTER(ctypes.c_long),
+           ctypes.c_int, ctypes.POINTER(VP))(ctypes.byref(loc), ctypes.byref(root), 8, ctypes.byref(hwnd), 1, ctypes.byref(disp))
+    if not disp.value:
+        return 1
+    sp = qi(disp.value, "6D5140C1-7436-11CE-8034-00AA006009FA")
+    br = VP()
+    method(sp, 3, ctypes.POINTER(GUID), ctypes.POINTER(GUID), ctypes.POINTER(VP))(
+        ctypes.byref(GUID("4C96BE40-915C-11CF-99D3-00AA004AE837")),
+        ctypes.byref(GUID("000214E2-0000-0000-C000-000000000046")), ctypes.byref(br))
+    sv = VP()
+    method(br.value, 15, ctypes.POINTER(VP))(ctypes.byref(sv))
+    view = qi(sv.value, "cde725b0-ccc9-4519-917e-325d72fab4ce")
+    if not view:
+        return 1
+    lv = None
+    progman = user32.FindWindowW("Progman", None)
+    dv = user32.FindWindowExW(progman, None, "SHELLDLL_DefView", None)
+    if not dv:
+        ww = None
+        while True:
+            ww = user32.FindWindowExW(None, ww, "WorkerW", None)
+            if not ww:
+                break
+            dv = user32.FindWindowExW(ww, None, "SHELLDLL_DefView", None)
+            if dv:
+                break
+    if dv:
+        lv = user32.FindWindowExW(dv, None, "SysListView32", None)
+    r = W.RECT()
+    if lv:
+        user32.GetWindowRect(lv, ctypes.byref(r))
+    s = POINT()
+    method(view, 12, ctypes.POINTER(POINT))(ctypes.byref(s))
+    out = [f"meta\t{r.left}\t{r.top}\t{r.right}\t{r.bottom}\t{s.x}\t{s.y}"]
+    n = ctypes.c_int(0)
+    method(view, 7, ctypes.c_uint, ctypes.POINTER(ctypes.c_int))(0, ctypes.byref(n))
+    item = method(view, 6, ctypes.c_int, ctypes.POINTER(VP))
+    pos = method(view, 11, VP, ctypes.POINTER(POINT))
+    for i in range(n.value):
+        pidl = VP()
+        if item(i, ctypes.byref(pidl)) != 0 or not pidl.value:
+            continue
+        pt = POINT()
+        pos(pidl, ctypes.byref(pt))
+        name = name_of(pidl, 0).replace("\t", " ")
+        path = name_of(pidl, 0x80028000).replace("\t", " ")
+        out.append(f"item\t{pt.x}\t{pt.y}\t{name}\t{path}\t{icon_image(pidl)}\t{icon_image(pidl, 0x4)}")
+        ole32.CoTaskMemFree(pidl)
+    sys.stdout.buffer.write(("\n".join(out) + "\n").encode("utf-8"))
+    sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        sys.exit(1)
+'''
+
+
+def _icon_reader_cmd():
+    """Cindy 05:29 UTC Dec 17: the icon reader in plain Python (no PowerShell,
+    which took about 5.8 s just to start on the NucBox).  It reads the same
+    things the same way and prints the same lines.  Kept as a script file in
+    the DesktopInvaders folder under %LOCALAPPDATA% and run by the console-less
+    python.exe that sits next to the game's Python."""
+    folder = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "DesktopInvaders")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "desktop_icons_reader.py")
+    want = ICON_READER_PY.encode("utf-8")
+    try:
+        have = open(path, "rb").read()
+    except OSError:
+        have = None
+    if have != want:
+        with open(path, "wb") as fh:
+            fh.write(want)
+    exe = sys.executable or "python"
+    base = os.path.basename(exe).lower()
+    if base in ("pythonw.exe", "pyw.exe"):
+        cand = os.path.join(os.path.dirname(exe), "python.exe")
+        if os.path.isfile(cand):
+            exe = cand
+    return [exe, "-I", path]
+
+
+def _start_ps_reader():
+    import subprocess
+    proc = subprocess.Popen(_desktop_icons_args(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    proc.dinv_kind = "ps"
+    proc.dinv_t0 = time.monotonic()
+    return proc
+
+
 def desktop_icons_start():
     """Cindy 04:05 UTC Dec 17: start the icon helper right away so it runs
     while the windows are minimized, the screen is read and the wallpaper is
-    drawn; desktop_icons_finish() collects its answer."""
+    drawn; desktop_icons_finish() collects its answer.  Cindy 05:29 UTC Dec 17:
+    the Python reader runs first; PowerShell only if it can't start."""
     if not IS_WINDOWS:
         return None
+    import subprocess
     try:
-        import subprocess
-        return subprocess.Popen(_desktop_icons_args(), stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL,
+        proc = subprocess.Popen(_icon_reader_cmd(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        proc.dinv_kind = "py"
+        proc.dinv_t0 = time.monotonic()
+        return proc
+    except Exception:
+        pass
+    try:
+        return _start_ps_reader()
     except Exception:
         return None
 
 
 def desktop_icons_finish(proc, timeout=30.0):
-    """Wait for a helper started by desktop_icons_start(); parsed dump or None."""
+    """Wait for a helper started by desktop_icons_start(); parsed dump or None.
+    Cindy 05:29 UTC Dec 17: if the Python reader fails or finds no icons,
+    PowerShell reads them instead, within the same 30 seconds."""
     if proc is None:
         return None
+    result = None
     try:
         out, _ = proc.communicate(timeout=timeout)
-        return parse_icon_dump(out.decode("utf-8", "replace"))
+        result = parse_icon_dump(out.decode("utf-8", "replace"))
     except Exception:
         try:
             proc.kill()
         except Exception:
             pass
-        return None
+    if (result is None or not result.get("items")) and getattr(proc, "dinv_kind", "") == "py":
+        left = timeout - (time.monotonic() - getattr(proc, "dinv_t0", time.monotonic()))
+        if left > 1.0:
+            try:
+                again = desktop_icons_finish(_start_ps_reader(), left)
+                if again is not None:
+                    return again
+            except Exception:
+                pass
+    return result
 
 
 def windows_desktop_icons(timeout=30.0):   # Cindy 03:50 UTC Dec 17: was 10 s
@@ -2089,6 +2551,51 @@ def shell_icon_rgba(spec):
     return w, h, px
 
 
+# Cindy 06:03 UTC Dec 17: saved icon cutouts.  Each finished sprite is kept as a
+# PNG in %LOCALAPPDATA%\\DesktopInvaders\\sprite-cache, named by a SHA-256 of
+# the icon picture and its cell, so a changed icon gets a new cutout by itself.
+SPRITE_CACHE_VERSION = "1"
+
+
+def _sprite_cache_dir():
+    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "DesktopInvaders", "sprite-cache")
+
+
+def sprite_cache_key(image_spec, cw, ch, ix, link):
+    if not image_spec:
+        return None
+    h = hashlib.sha256()
+    h.update(f"{SPRITE_CACHE_VERSION}|{cw}|{ch}|{ix}|{int(bool(link))}|".encode("ascii"))
+    h.update(str(image_spec).encode("ascii", "replace"))
+    return h.hexdigest()
+
+
+def sprite_cache_get(key):
+    if not key:
+        return None
+    try:
+        with open(os.path.join(_sprite_cache_dir(), key + ".png"), "rb") as fh:
+            data = fh.read()
+        return data if data[:8] == b"\x89PNG\r\n\x1a\n" else None
+    except OSError:
+        return None
+
+
+def sprite_cache_put(key, png):
+    if not key or not png:
+        return
+    try:
+        d = _sprite_cache_dir()
+        os.makedirs(d, exist_ok=True)
+        tmp = os.path.join(d, key + ".tmp")
+        with open(tmp, "wb") as fh:
+            fh.write(png)
+        os.replace(tmp, os.path.join(d, key + ".png"))
+    except OSError:
+        pass
+
+
 def compose_icon_sprite(icon, cell_w, cell_h, icon_x, icon_y, link=False):
     """Transparent PNG of cell_w x cell_h with the shell icon placed at
     (icon_x, icon_y); shortcut (.lnk) icons get the small shortcut arrow."""
@@ -2236,6 +2743,10 @@ def erase_icons(shot, rects, wall):
 
 
 
+OVERLAY_MIN_BLOB = 12          # Cindy 05:02 UTC Dec 17: smallest overlay shape copied (pixels)
+OVERLAY_MAX_SHARE = 0.15       # Cindy 05:06 UTC Dec 17: overlay larger than 15% of the icon = not a badge
+
+
 def add_screen_overlay(png, icon, shot, wall, it, rect, vx, vy, ox, oy, link):
     """Copy overlay badges (e.g. the OneDrive check mark) that Explorer draws on
     top of an icon from the startup screenshot onto the transparent sprite.
@@ -2276,6 +2787,8 @@ def add_screen_overlay(png, icon, shot, wall, it, rect, vx, vy, ox, oy, link):
             return png
         cw2, ch2, canvas = img
         changed = 0
+        cand = {}
+        keep = []
         # Cindy 18:31 UTC Dec 16: copy nothing below the icon picture; the rows under it
         # picked up a white bar from the label area (Research folder).
         for y in range(-4, ih):
@@ -2294,13 +2807,46 @@ def add_screen_overlay(png, icon, shot, wall, it, rect, vx, vy, ox, oy, link):
                 sr, sg, sb = shot.get(X, Y)
                 if abs(sr - er) + abs(sg - eg) + abs(sb - eb) <= 60:
                     continue
-                if abs(sr - wr) + abs(sg - wg) + abs(sb - wb) <= 40:
+                inside = 0 <= x < iw and 0 <= y < ih
+                # Cindy 05:02 UTC Dec 17: stricter test outside the icon picture, where only
+                # background should be (busy Bing wallpaper left specks on Research in B)
+                if abs(sr - wr) + abs(sg - wg) + abs(sb - wb) <= (40 if inside else 90):
                     continue          # background showing: not an overlay
                 tx, ty = ix + x, iy + y
                 if 0 <= tx < cw2 and 0 <= ty < ch2:
-                    o = (ty * cw2 + tx) * 4
-                    canvas[o:o + 4] = bytes((sr, sg, sb, 255))
-                    changed += 1
+                    cand[(tx, ty)] = (sr, sg, sb)
+        # Cindy 05:02 UTC Dec 17: keep only solid overlay shapes (connected groups of at
+        # least OVERLAY_MIN_BLOB pixels); lone specks of wallpaper are dropped.
+        seen = set()
+        for start in list(cand):
+            if start in seen:
+                continue
+            group, stack = [], [start]
+            seen.add(start)
+            while stack:
+                q = stack.pop()
+                group.append(q)
+                qx, qy = q
+                for ddx in (-1, 0, 1):
+                    for ddy in (-1, 0, 1):
+                        nb = (qx + ddx, qy + ddy)
+                        if nb in cand and nb not in seen:
+                            seen.add(nb)
+                            stack.append(nb)
+            if len(group) < OVERLAY_MIN_BLOB:
+                continue
+            keep.extend(group)
+        # Cindy 05:06 UTC Dec 17: a badge is small.  When the screen differs from the
+        # shell picture over a big area, Explorer is drawing a different picture
+        # (e.g. a folder preview of its contents); copying it doubled the icon
+        # (OpenOffice on the NucBox).  Then the shell picture is kept alone.
+        if len(keep) > OVERLAY_MAX_SHARE * iw * ih:
+            return png
+        for (tx, ty) in keep:
+            sr, sg, sb = cand[(tx, ty)]
+            o = (ty * cw2 + tx) * 4
+            canvas[o:o + 4] = bytes((sr, sg, sb, 255))
+            changed += 1
         if not changed:
             return png
         rows = [bytes(canvas[y * cw2 * 4:(y + 1) * cw2 * 4]) for y in range(ch2)]
@@ -2960,7 +3506,8 @@ class DesktopInvaders:
         px, py, pw, ph = self.prim
         self._clear_items(self.gameover_items)
         size = max(36, int(ph / 11))
-        self.gameover_items = vtext(self.canvas, "ROUND OVER", px + pw / 2,
+        # Cindy 05:37 UTC Dec 17: the round number on every round's banner
+        self.gameover_items = vtext(self.canvas, f"ROUND {self.round_no()} OVER", px + pw / 2,
                                     py + ph * 0.30, size, width=3, tags=("over",))
         self.log("STATE gameover (input)")
 
@@ -3200,19 +3747,30 @@ class DesktopInvaders:
                     shell_img = shell_icon_rgba(it.get("image"))
                 except Exception:
                     shell_img = None
-            if shell_img is not None and r == (x0, y0, x1, y1):
+            # Cindy 06:03 UTC Dec 17: always use the clean shell picture when there is
+            # one, even when the icon's cell runs past the screen edge (first column,
+            # top row).  Those icons used to be cut from the screenshot instead and
+            # brought wallpaper specks along (This PC, Recycle Bin, Osaio, BlueStacks).
+            if shell_img is not None:
                 # transparent shell icon, centred horizontally in its cell
+                r = (x0, y0, x1, y1)
                 cw, ch = x1 - x0, y1 - y0
                 ix = (cw - shell_img[0]) // 2
                 link = str(it.get("path", "")).lower().endswith(".lnk")
                 try:
-                    png2 = compose_icon_sprite(shell_img, cw, ch, ix, 2, link)
                     # overlay badges only for icons whose Explorer picture is a
                     # thumbnail / folder preview (differs from the plain icon)
                     preview = bool(it.get("image_icononly")) and it.get("image_icononly") != it.get("image")
-                    if wall is not None and not link and preview:
-                        png2 = add_screen_overlay(png2, shell_img, shot, wall, it,
-                                                  (x0, y0, x1, y1), vx, vy, ox, oy, link)
+                    # Cindy 06:03 UTC Dec 17: finished cutouts are saved and reused;
+                    # preview icons depend on the screen, so they are always made fresh.
+                    key = None if preview else sprite_cache_key(it.get("image"), cw, ch, ix, link)
+                    png2 = sprite_cache_get(key)
+                    if png2 is None:
+                        png2 = compose_icon_sprite(shell_img, cw, ch, ix, 2, link)
+                        if wall is not None and not link and preview:
+                            png2 = add_screen_overlay(png2, shell_img, shot, wall, it,
+                                                      (x0, y0, x1, y1), vx, vy, ox, oy, link)
+                        sprite_cache_put(key, png2)
                     png = png2          # label is a separate text item
                 except Exception:
                     png = png2 = None
@@ -3353,6 +3911,7 @@ class DesktopInvaders:
                 self.icons.append(ic)
             self.panic = False
             self.kills_this_set = 0
+            self.panic_after = self.pick_panic_after()   # Cindy 04:44 UTC Dec 17
             self.restore_at = None
             return
         pos = self._icon_layout(len(self.desktop_items))
@@ -3362,6 +3921,7 @@ class DesktopInvaders:
             self.icons.append(ic)
         self.panic = False
         self.kills_this_set = 0
+        self.panic_after = self.pick_panic_after()   # Cindy 04:44 UTC Dec 17
         self.restore_at = None
 
     def _drop_in_icons(self):
@@ -3376,6 +3936,8 @@ class DesktopInvaders:
             self.canvas.tag_lower("icon")
             self.canvas.tag_lower("bg")
             self.pick_ufo_force()          # now that the icon count is known
+            # Cindy 05:09 UTC Dec 17: first UFOs 1.5 s after the icons land, as at a round start
+            self.next_wave = time.monotonic() + 1.5
         except Exception as exc:
             self.log(f"icon drop-in failed: {exc!r}")
         self.log(f"icons dropped in: {len(self.icons)}")
@@ -3546,20 +4108,22 @@ class DesktopInvaders:
 
     def pick_ufo_force(self):
         """Cindy 04:31 UTC Dec 17: the round's UFO force varies from round to
-        round: at least 5, at most about 35% of the icons.  5 + a geometric
-        count, redrawn while it would pass the top (her geometric-only rule)."""
+        round.  Cindy 04:38 UTC Dec 17: at least the greater of 10% of the icons
+        or 5, at most 50% of the icons.  Floor + a geometric count, redrawn
+        while it would pass the top (her geometric-only rule)."""
         n = len(self.icons)
-        top = max(ROUND_UFO_MIN, int(round(ROUND_UFO_SHARE * n)))
-        span = top - ROUND_UFO_MIN
+        lo = max(ROUND_UFO_MIN, int(round(ROUND_UFO_MIN_SHARE * n)))
+        top = max(lo, int(round(ROUND_UFO_SHARE * n)))
+        span = top - lo
         if span <= 0:
-            k = ROUND_UFO_MIN
+            k = lo
         else:
             p = 1.0 / (span / 2.0 + 1.0)        # typical round near the middle
-            k = ROUND_UFO_MIN + geometric(p) - 1
+            k = lo + geometric(p) - 1
             while k > top:
-                k = ROUND_UFO_MIN + geometric(p) - 1
+                k = lo + geometric(p) - 1
         self.round_ufo_count = max(k, getattr(self, "saucers_spawned", 0))
-        self.log(f"round UFO force {self.round_ufo_count} (range {ROUND_UFO_MIN}-{top}, {n} icons)")
+        self.log(f"round UFO force {self.round_ufo_count} (range {lo}-{top}, {n} icons)")
 
     def ufos_left(self):
         """Saucers still alive in the round's finite force: not yet spawned
@@ -3589,21 +4153,42 @@ class DesktopInvaders:
         self._clear_items(self.banner_items)
         self.banner_items = []
         self.round_winner = "ufo"
+        if self.board_after_short_round():
+            return
         dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
-        big = self.fit_size("ROUND OVER: UFO SIDE WON", big, pw)
-        self.banner_items.extend(vtext(self.canvas, "ROUND OVER: UFO SIDE WON", px + pw / 2, py + ph * 0.38,
+        # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
+        line1, line2 = f"ROUND {self.round_no()} OVER:", f"UFO WON"
+        big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
+        self.banner_items.extend(vtext(self.canvas, line1, px + pw / 2, py + ph * 0.38,
+                                       big, width=3, tags=("banner",)))
+        self.banner_items.extend(vtext(self.canvas, line2, px + pw / 2, py + ph * 0.38 + big * 1.4,
                                        big, width=3, tags=("banner",)))
         # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_ufo)
         self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_ufo:06d}",
-                                       px + pw / 2, py + ph * 0.38 + big * 1.6, mid,
+                                       px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
-        for k, line in enumerate(self.bank_lines(dname)):
-            self.banner_items.extend(vtext(self.canvas, line, px + pw / 2,
-                                           py + ph * 0.38 + big * 1.6 + mid * (2.0 + 1.5 * k), mid,
-                                           tags=("banner",)))
+        # Cindy 04:59 UTC Dec 17: no GAME TOTAL on short-round banners; game totals
+        # show only with the leaderboard (every fifth short round, and at time over).
         self.banner_until = self.ufowin_end
         self.update_hud(force=True)
         self.log(f"STATE ufo wins: all icons and defenders destroyed, bonus {UFO_WIN_BONUS}")
+
+    def board_after_short_round(self):
+        """Cindy 06:14 UTC Dec 17: at the end of every fifth short round, go
+        straight to the leaderboard ("ROUND 5:" over "GAME OVER") with no
+        round-over banner first.  Returns True when the board was shown."""
+        self.short_rounds = getattr(self, "short_rounds", 0) + 1
+        if self.short_rounds % SHORT_ROUNDS_PER_BOARD:
+            return False
+        self.short_rounds = 0
+        table, ranks = self.record_scores()
+        self.show_board_screen(table, ranks, heading="GAME OVER")
+        self.log("STATE leaderboard after five short rounds")
+        return True
+
+    def round_no(self):
+        """Cindy 05:37 UTC Dec 17: this round's number since the game started."""
+        return max(1, int(self.stats.get("rounds", 0) or 0))
 
     def win_side_wins(self):
         """True when no saucer of the round's force is left alive while at
@@ -3625,17 +4210,21 @@ class DesktopInvaders:
         self._clear_items(self.banner_items)
         self.banner_items = []
         self.round_winner = "def"
-        big = self.fit_size(f"ROUND OVER: {dname} SIDE WON", big, pw)
-        self.banner_items.extend(vtext(self.canvas, f"ROUND OVER: {dname} SIDE WON", px + pw / 2, py + ph * 0.38,
+        if self.board_after_short_round():
+            return
+        # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
+        line1, line2 = f"ROUND {self.round_no()} OVER:", f"{dname} WON"
+        big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
+        self.banner_items.extend(vtext(self.canvas, line1, px + pw / 2, py + ph * 0.38,
+                                       big, width=3, tags=("banner",)))
+        self.banner_items.extend(vtext(self.canvas, line2, px + pw / 2, py + ph * 0.38 + big * 1.4,
                                        big, width=3, tags=("banner",)))
         # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_def)
         self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_def:06d}",
-                                       px + pw / 2, py + ph * 0.38 + big * 1.6, mid,
+                                       px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
-        for k, line in enumerate(self.bank_lines(dname)):
-            self.banner_items.extend(vtext(self.canvas, line, px + pw / 2,
-                                           py + ph * 0.38 + big * 1.6 + mid * (2.0 + 1.5 * k), mid,
-                                           tags=("banner",)))
+        # Cindy 04:59 UTC Dec 17: no GAME TOTAL on short-round banners; game totals
+        # show only with the leaderboard (every fifth short round, and at time over).
         self.banner_until = self.ufowin_end
         self.update_hud(force=True)
         self.log(f"STATE {dname} wins: all saucers gone, ship and icons survive, "
@@ -3711,6 +4300,17 @@ class DesktopInvaders:
             self.round_winner = "def"
         else:
             self.round_winner = "tie"
+        self.short_rounds = 0        # Cindy 04:59 UTC Dec 17: the board was just shown
+        table, ranks = self.record_scores()
+        self.show_board_screen(table, ranks)
+        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        self.log(f"STATE timeover (UFO {self.score_ufo}, {dname} {self.score_def}, "
+                 f"{survivors} survivors)")
+
+    def show_board_screen(self, table, ranks, heading="GAME TIME OVER"):
+        """Clear the field and show the leaderboard (with game totals) for the
+        game-over time, then a new round starts.  Used at time over and, since
+        Cindy 04:59 UTC Dec 17, after every fifth short round."""
         self.phase = "timeover"
         self.timeover_end = time.monotonic() + self.args.gameover_seconds
         c = self.canvas
@@ -3734,11 +4334,9 @@ class DesktopInvaders:
         self.bullets.clear()
         self._clear_items(self.banner_items)
         dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
-        table, ranks = self.record_scores()
+        self.board_heading = heading     # Cindy 06:14 UTC Dec 17
         self.draw_board(table, ranks, dname)
         self.update_hud(force=True)
-        self.log(f"STATE timeover (UFO {self.score_ufo}, {dname} {self.score_def}, "
-                 f"{survivors} survivors)")
 
     def draw_board(self, table, ranks, dname):
         self._clear_items(self.board_items)
@@ -3748,11 +4346,15 @@ class DesktopInvaders:
         mid = max(14, int(ph / 42))
         y = py + ph * 0.10
         add = self.board_items.extend
-        w = getattr(self, "round_winner", None)
-        who = {"ufo": "UFO SIDE WON", "def": f"{dname} SIDE WON", "tie": "TIE"}.get(w, "")
-        title = f"ROUND OVER: {who}" if who else "GAME TIME OVER"
-        add(vtext(self.canvas, title, cx, y, self.fit_size(title, big, pw), width=3,
-                  tags=("board",)))
+        # Cindy 05:37 UTC Dec 17: the round number on every round's banner
+        n = self.round_no()
+        # Cindy 05:43, 06:14 UTC Dec 17: the board is headed "ROUND 7:" over
+        # "GAME TIME OVER" (14-minute round) or "GAME OVER" (fifth short round)
+        line1, line2 = f"ROUND {n}:", getattr(self, "board_heading", "GAME TIME OVER")
+        tsz = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
+        add(vtext(self.canvas, line1, cx, y, tsz, width=3, tags=("board",)))
+        y += tsz * 1.4
+        add(vtext(self.canvas, line2, cx, y, tsz, width=3, tags=("board",)))
         y += big * 1.7
         add(vtext(self.canvas, f"ROUND TOTAL   UFO {self.score_ufo:06d}     {dname} {self.score_def:06d}",
                   cx, y, mid, tags=("board",)))
@@ -3883,13 +4485,23 @@ class DesktopInvaders:
     # ---- spawning ----------------------------------------------------------
     def spawn_saucer(self, small, at=None):
         c = self.canvas
-        left = chance(0.5)
-        x = -25.0 if left else self.W + 25.0
-        y = exp_between(self.H * 0.1, self.H * 0.9)
+        # Cindy 04:32 UTC Dec 17: UFOs enter from random places on all four edges
+        # (fair edge pick by exponential race, exponential spot along the edge).
         speed = 115.0 if small else 70.0
+        edge = fair_choice(("left", "right", "top", "bottom"))
+        if edge == "left":
+            x, y, vx, vy = -25.0, exp_between(self.H * 0.1, self.H * 0.9), speed, 0.0
+        elif edge == "right":
+            x, y, vx, vy = self.W + 25.0, exp_between(self.H * 0.1, self.H * 0.9), -speed, 0.0
+        elif edge == "top":
+            x, y, vx, vy = exp_between(self.W * 0.1, self.W * 0.9), -25.0, exp_signed(speed * 0.6), speed
+        else:
+            x, y, vx, vy = exp_between(self.W * 0.1, self.W * 0.9), self.H + 25.0, exp_signed(speed * 0.6), -speed
         if at is not None:              # an Asteroids shortcut icon turned saucer
             x, y = at
-        s = Saucer(small, x, y, speed if left else -speed, 0.0)
+            edge = "icon"
+        s = Saucer(small, x, y, vx, vy)
+        s.edge = edge
         now = time.monotonic()
         s.turn_t = now + wait_time(2.5)
         s.shot_t = now + wait_time(1.8 if small else 2.6)
@@ -4283,8 +4895,14 @@ class DesktopInvaders:
                 ic.x + 15, ic.y + 4, ic.x + 23, ic.y + 12, outline=crater_col, width=1.5, tags=("fx",)))
         self.canvas.delete(ic.tag)
         ic.tag = None
-        if not self.panic and self.kills_this_set >= 2:
+        if not self.panic and self.kills_this_set >= getattr(self, "panic_after", 2):
             self.start_panic()
+
+    def pick_panic_after(self):
+        """Cindy 04:44 UTC Dec 17: panic starts after two or three dead icons, not
+        always two.  One geometric try: 2 on success (p 0.5), otherwise 3."""
+        n = 2 if chance(0.5) else 3
+        return n
 
     def start_panic(self):
         self.panic = True
@@ -4589,7 +5207,10 @@ class DesktopInvaders:
     def step(self, dt, now):
         c = self.canvas
         # waves
-        if now >= self.next_wave:
+        # Cindy 05:09 UTC Dec 17: no UFOs before the icons are on screen (B drops them in late)
+        if getattr(self, "_icons_pending", False) or not self.icons:
+            self.next_wave = max(self.next_wave, now + 1.5)
+        elif now >= self.next_wave:
             self.spawn_wave()
             # Cindy 18:20 UTC Dec 16: original 15:29 UTC spawn waits
             self.next_wave = now + wait_time(14.0 if self.defender_arrived else 22.0)
@@ -4604,8 +5225,13 @@ class DesktopInvaders:
                 tgt = None
             if now >= s.turn_t:   # Cindy 18:20 UTC Dec 16: original 15:29 UTC saucer movement
                 s.turn_t = now + wait_time(2.5)
-                sp = abs(s.vx)
-                s.vy = pick([0.0, sp * 0.6, -sp * 0.6], 0.4)
+                # Cindy 04:32 UTC Dec 17: no turns until the saucer is on screen (top/bottom
+                # entrants would stall off screen); turn speed from the saucer's own speed.
+                if getattr(s, "entered", False):
+                    sp = 115.0 if s.small else 70.0
+                    if abs(s.vx) < sp * 0.5:
+                        s.vx = sp if s.vx >= 0 else -sp
+                    s.vy = pick([0.0, sp * 0.6, -sp * 0.6], 0.4)
             # Cindy 18:10 UTC Dec 16: saucers no longer leave the screen; once fully visible
             # they stay on screen and bounce off the edges (only the builder leaves).
             nx, ny = s.x + s.vx * dt, s.y + s.vy * dt
@@ -4614,6 +5240,9 @@ class DesktopInvaders:
                 s.entered = True
             if getattr(s, "entered", False):
                 nx, ny, s.vx, s.vy, _hx, _hy = self.bounce(nx, ny, s.vx, s.vy, mxs, mys)
+            elif getattr(s, "edge", "left") in ("top", "bottom"):
+                if nx < mxs or nx > self.W - mxs:      # keep top/bottom entrants inside sideways
+                    nx, _y, s.vx, _vy, _hx, _hy = self.bounce(nx, s.y, s.vx, s.vy, mxs, mys)
             elif ny < mys or ny > self.H - mys:
                 _x, ny, _vx, s.vy, _hx, _hy = self.bounce(s.x, ny, s.vx, s.vy, mxs, mys)
             c.move(s.tag, nx - s.x, ny - s.y)
@@ -4729,12 +5358,13 @@ class DesktopInvaders:
             if d < 3:
                 b["state"] = "build"
                 b["next_brick"] = now
-                if self.args.background != "black":   # Cindy 17:22 UTC Dec 16: marble floor only in AD, not BC
-                    # Cindy 17:59 UTC Dec 16: the builder lays the marble floor FIRST, before any brick
-                    self.draw_floor(w)
-                    for bx, by, _m in list(w.plan):
-                        fb = Brick(bx, by, w.bw, w.bh, "earth", 1)
-                        self.draw_floor_tile(w, fb)
+                # Cindy 05:38 UTC Dec 17: the marble floor in both versions (B too);
+                # it was A only (17:22 UTC Dec 16).
+                # Cindy 17:59 UTC Dec 16: the builder lays the marble floor FIRST, before any brick
+                self.draw_floor(w)
+                for bx, by, _m in list(w.plan):
+                    fb = Brick(bx, by, w.bw, w.bh, "earth", 1)
+                    self.draw_floor_tile(w, fb)
             else:
                 mx, my = dx / d * step, dy / d * step
                 c.move("builder", mx, my)
@@ -5019,7 +5649,9 @@ class DesktopInvaders:
                         self._clear_items(self.banner_items)
                         # resume: bank the round's scores (weekly totals carry
                         # over), then a fresh round; only a click or key exits
-                        self.record_scores()
+                        table, ranks = self.record_scores()
+                        # Cindy 06:14 UTC Dec 17: every fifth short round already went
+                        # straight to the leaderboard at the round's end
                         self.start_round()
                 else:
                     self.step_timeover(now, dt)
@@ -5473,12 +6105,106 @@ def dump_icons():
     return 0
 
 
+# Cindy 05:52 UTC Dec 17: --install-shortcuts makes the two desktop icons, the
+# same way Cindy's own A and B shortcuts are set up.  It uses Windows' own
+# shortcut maker (WScript.Shell through PowerShell); nothing is compiled.
+INSTALL_PS = r"""
+$ErrorActionPreference = 'Stop'
+$w = New-Object -ComObject WScript.Shell
+$l = $w.CreateShortcut($env:DI_LNK)
+$l.TargetPath = $env:DI_TARGET
+$l.Arguments = $env:DI_ARGS
+$l.WorkingDirectory = $env:DI_DIR
+$l.WindowStyle = 7
+$l.Description = $env:DI_DESC
+if ($env:DI_ICON) { $l.IconLocation = $env:DI_ICON }
+if ($env:DI_HOTKEY) { $l.Hotkey = $env:DI_HOTKEY }
+$l.Save()
+"""
+
+
+def install_shortcuts():
+    """Windows only: make 'Asteroids A' (your desktop) and 'Asteroids B' (black
+    space) shortcuts on the desktop and in Downloads.  An existing shortcut with
+    the same name is moved to %LOCALAPPDATA%\\DesktopInvaders\\shortcut-backups
+    first, never deleted."""
+    if not IS_WINDOWS:
+        print("--install-shortcuts works on Windows only.")
+        return 1
+    import shutil
+    import subprocess
+    script = os.path.abspath(__file__)
+    folder = os.path.dirname(script)
+    no_window = 0x08000000                 # CREATE_NO_WINDOW
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    pre = ""
+    if not os.path.isfile(pyw):
+        pyw = shutil.which("pythonw") or ""
+    if not pyw:
+        pyw, pre = shutil.which("pyw") or "", "-3 "
+    if not pyw:
+        print("Could not find pythonw.exe or pyw.exe; install Python 3 from python.org first.")
+        return 1
+    ps = shutil.which("powershell") or "powershell"
+    try:
+        desktop = subprocess.run(
+            [ps, "-NoProfile", "-NonInteractive", "-Command",
+             "[Environment]::GetFolderPath('Desktop')"],
+            capture_output=True, text=True, timeout=60,
+            creationflags=no_window).stdout.strip()
+    except Exception:
+        desktop = ""
+    if not desktop or not os.path.isdir(desktop):
+        desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+    downloads = os.path.join(os.path.expanduser("~"), "Downloads")
+    stamp = time.strftime("%Y%m%d-%H%M%SZ", time.gmtime())
+    versions = (
+        ("Asteroids A", "", "asteroids_sc.ico", "Alt+Ctrl+A",
+         "Asteroid Invaders A: plays over your own desktop."),
+        ("Asteroids B", " --background black", "asteroids_saucer.ico", "Alt+Ctrl+B",
+         "Asteroid Invaders B: plays on black space."),
+    )
+    made = 0
+    for place, hotkeys in ((desktop, True), (downloads, False)):
+        if not os.path.isdir(place):
+            print(f"Skipped {place} (folder not found).")
+            continue
+        for name, extra, ico, key, desc in versions:
+            lnk = os.path.join(place, name + ".lnk")
+            if os.path.exists(lnk):
+                # Cindy 05:54 UTC Dec 17: backups go to a folder off the desktop,
+                # so only "Asteroids A" and "Asteroids B" show there.
+                keep = os.path.join(os.environ.get("LOCALAPPDATA", folder),
+                                    "DesktopInvaders", "shortcut-backups")
+                os.makedirs(keep, exist_ok=True)
+                old = os.path.join(keep, f"{os.path.basename(place)}-{name}.lnk.bak-{stamp}")
+                os.replace(lnk, old)
+                print(f"Kept the old {lnk} as {old}")
+            icon = os.path.join(folder, ico)
+            env = dict(os.environ,
+                       DI_LNK=lnk, DI_TARGET=pyw, DI_DIR=folder, DI_DESC=desc,
+                       DI_ARGS=f'{pre}"{script}"{extra}',
+                       DI_ICON=(icon + ",0") if os.path.isfile(icon) else "",
+                       DI_HOTKEY=key if hotkeys else "")
+            r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", INSTALL_PS],
+                               env=env, capture_output=True, text=True, timeout=60,
+                               creationflags=no_window)
+            if r.returncode == 0 and os.path.isfile(lnk):
+                print(f"Made {lnk}")
+                made += 1
+            else:
+                print(f"Could not make {lnk}: {(r.stderr or r.stdout).strip()}")
+    return 0 if made else 1
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.self_test:
         return self_test()
     if args.dump_icons:
         return dump_icons()
+    if args.install_shortcuts:
+        return install_shortcuts()
     if args.seed is not None:
         RNG.seed(args.seed)
     try:

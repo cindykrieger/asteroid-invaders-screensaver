@@ -13,11 +13,13 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 ## Usage notes
 
+- **Setting it up.** Put `desktop_invaders_screensaver.py`, `asteroids_sc.ico` and `asteroids_saucer.ico` in one folder, then run `python desktop_invaders_screensaver.py --install-shortcuts` once. It puts "Asteroids A" and "Asteroids B" icons on your desktop (hotkeys Ctrl+Alt+A and Ctrl+Alt+B) and a copy of each in Downloads. If shortcuts with those names already exist, the old ones are moved to `%LOCALAPPDATA%\DesktopInvaders\shortcut-backups`, never deleted.
 - **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." shows once, steadily, for up to 1.5 seconds while the game gets ready, so you can walk away right away knowing it is working.
 - **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
 - **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
 - **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
-- **Rounds.** Each round plays for 14 minutes, then the round and game totals show for one minute, and a new round starts. Scores are only ever added, so it is never a zero-sum game. High scores are kept in `~/.desktop_invaders_scores.json`.
+- **Rounds.** Each round plays for up to 14 minutes. A round ends early when either side wins, with a two-line banner such as "ROUND 7 OVER:" over "UFO WON" or "WIN WON". The leaderboard shows for one minute after every 14-minute round ("GAME TIME OVER") and right at the end of every fifth short round ("GAME OVER"). Rounds are numbered from 1 each time the game starts. Scores are only ever added, so it is never a zero-sum game. High scores are kept in `%APPDATA%\DesktopInvaders\scores.json`.
+- **Saved icon cutouts.** The first time the game sees an icon it makes a clean cutout from the icon's own Windows picture and saves it in `%LOCALAPPDATA%\DesktopInvaders\sprite-cache`. Later runs reuse it; a changed icon gets a fresh cutout.
 - **Try it in a window.** `pythonw desktop_invaders_screensaver.py --demo` runs it in a window without locking.
 
 ## Videos
@@ -93,6 +95,95 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 **2026-12-17, 04:31 UTC**
 
 18. The number of UFOs in a round now varies from round to round: at least 5, and at most about 35% of the icons (with 43 icons, 5 to 15). It is 5 plus a geometric count, drawn again if it would pass the top. It used to be 24 every round. In B it is picked again once the icons drop in.
+
+**2026-12-17, 04:32 UTC**
+
+19. UFOs now come in from random places on all four edges of the screen, not just the left and right. The edge is a fair pick (each one equally likely, chosen by an exponential race), and the spot along the edge is an exponential offset. Saucers from the top or bottom wait until they are on screen before they start turning.
+
+**2026-12-17, 04:38 UTC**
+
+20. The UFO range per round is wider: at most 50% of the icons, and at least the greater of 10% of the icons or 5. The draw is the floor plus a geometric count, drawn again if it would pass the top.
+
+**2026-12-17, 04:44 UTC**
+
+21. Panic mode (the icons start moving and fighting back) now begins after two or three dead icons in a set, not always two. Each set decides with one geometric try: two half the time, three the other half.
+
+**2026-12-17, 04:45 UTC**
+
+22. The fewest UFOs in a round is now 6 (it was 5).
+
+**2026-12-17, 04:57 UTC**
+
+23. The fewest UFOs in a round is now 10 (it was 6). The floor is the greater of 10% of the icons or 10, and the top is 50% of the icons, never below the floor (with 43 icons, 10 to 22).
+
+**2026-12-17, 04:59 UTC**
+
+24. Short rounds (won early by either side) show the leaderboard after every fifth one, for the same time as the time-over board. The short-round banner no longer shows a GAME TOTAL line. Every round is added to the totals exactly once. A full 14-minute round's board starts the count of five over.
+
+**2026-12-17, 05:02 UTC**
+
+25. Cleaner icon cutouts. Overlay pixels copied from the screen must form a solid shape of at least 12 connected pixels, and around the icon picture a pixel must differ much more from the wallpaper (90 instead of 40) before it is kept.
+
+**2026-12-17, 05:06 UTC**
+
+26. No more doubled icons. If what would be copied from the screen covers more than 15% of the icon picture, Explorer is drawing a different picture there (such as a folder preview), so the icon's own picture is used alone.
+
+**2026-12-17, 05:09 UTC**
+
+27. UFOs no longer appear before the icons. No wave comes in while the icons are still being read (version B) or while there are none on screen; the first UFOs arrive 1.5 seconds after the icons land.
+
+**2026-12-17, 05:29 UTC**
+
+28. Faster icon read. The icon reader is now plain Python (on the slower test PC, PowerShell alone took about 5.8 seconds to start). All icons, positions and images matched the PowerShell reader exactly, in 0.8 seconds instead of 6 to 17. If the Python reader fails, PowerShell reads the icons instead, within the same 30 seconds.
+
+**2026-12-17, 05:37 UTC**
+
+29. The round number shows on every banner, for example "ROUND 7 OVER". Rounds are counted from 1 each time the game starts.
+
+**2026-12-17, 05:38 UTC**
+
+30. Version B gets the marble floor too. The Anthropic builder lays the floor first and then builds the walls on it in both versions.
+
+**2026-12-17, 05:42 UTC**
+
+31. The round endings read "UFO WON" and "WIN WON" (they said "UFO SIDE WON" and "WIN SIDE WON"), on the round banner and on the leaderboard.
+
+**2026-12-17, 05:43 UTC**
+
+32. The round ending is on two lines: "ROUND 7 OVER:" on the first line and "UFO WON" or "WIN WON" under it (on the leaderboard after a timed round, "ROUND 7:" over "GAME TIME OVER").
+
+**2026-12-17, 05:48 UTC**
+
+33. Testing is over: the two testing log lines (saucer entry points and the panic count) are removed.
+
+**2026-12-17, 05:52 UTC**
+
+34. New one-time setup, `--install-shortcuts`, makes the "Asteroids A" and "Asteroids B" desktop icons with hotkeys and a copy of each in Downloads, using Windows' own shortcut maker.
+
+**2026-12-17, 05:54 UTC**
+
+35. The setup keeps old shortcuts in `%LOCALAPPDATA%\DesktopInvaders\shortcut-backups`, so the desktop shows only "Asteroids A" and "Asteroids B".
+
+**2026-12-17, 06:03 UTC**
+
+36. Clean icon cutouts in both versions. Icons in the first column or top row were cut from the screenshot because their spot ran past the screen edge, and picked up wallpaper specks. Every icon with a Windows picture now uses that clean picture, whatever the wallpaper or screen. Finished cutouts are saved and reused on later runs.
+
+**2026-12-17, 06:14 UTC**
+
+37. At the end of every fifth short round the game goes straight to the leaderboard, with no "ROUND 5 OVER" banner first, and the board is headed "ROUND 5:" over "GAME OVER". After a 14-minute round the board is headed "ROUND 7:" over "GAME TIME OVER" (it had been showing the winner instead).
+
+## Files and SHA-256
+
+Versions A and B are the same program file; B is started with `--background black`. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
+
+| File | SHA-256 |
+|---|---|
+| `desktop_invaders_screensaver.py` | `d448bd15faebe38eebfe19a2e33d010d094f1f1dad21463097c7fc05c49228cf` |
+| `asteroids_sc.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
+| `asteroids_saucer.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
+| `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
+| `Asteroid_Invaders_in_Space_B.mp4` | `f98ff80bf3557dd0548b993dab30742522df5f37a92c93fb72fd2bf7ab6d8e47` |
+| `LICENSE` | `9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b` |
 
 ## License
 
