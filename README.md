@@ -90,6 +90,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 17. No flash of the earlier screen at the end. When the game closes, it now locks Windows first, while the game still covers the screen, waits until the Windows sign-in screen is up, and only then closes its window and brings the minimized windows back behind the sign-in screen.
 
+**2026-12-17, 04:31 UTC**
+
+18. The number of UFOs in a round now varies from round to round: at least 5, and at most about 35% of the icons (with 43 icons, 5 to 15). It is 5 plus a geometric count, drawn again if it would pass the top. It used to be 24 every round. In B it is picked again once the icons drop in.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.

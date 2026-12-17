@@ -105,6 +105,11 @@ Modification log
      now locks Windows first, while the game still covers the screen, waits
      until the Windows sign-in screen is up, and only then closes its window
      and brings the minimized windows back behind the sign-in screen.
+2026-12-17 04:31 UTC
+ 19. The number of UFOs in a round now varies from round to round: at least
+     5, and at most about 35% of the icons (with 43 icons, 5 to 15).  It is
+     5 plus a geometric count, drawn again if it would pass the top.  It used
+     to be 24 every round.  In B it is picked again once the icons drop in.
 
 What you see
 ------------
@@ -170,7 +175,9 @@ import time
 APP_NAME = "Desktop Invaders"
 UFO_WIN_BONUS = 100000        # UFO wiped out every icon and every defender ship
 UFO_WIN_SECONDS = 4.0         # how long "UFO WINS" stays up before the leaderboard
-ROUND_UFO_COUNT = 24          # saucers per round; afterwards the UFO force is exhausted
+ROUND_UFO_COUNT = 24          # fallback only; Cindy 04:31 UTC Dec 17: each round now picks its own
+ROUND_UFO_MIN = 5             # fewest saucers in a round's force
+ROUND_UFO_SHARE = 0.35        # most saucers: about 35% of the icon count (never below the minimum)
 CONFIG_ENV = "TSL_CONFIG"          # same password file as transparent_screen_lock.py
 PASSWORD_ENV = "TSL_PASSWORD"      # optional password for testing only
 SCORES_ENV = "DINV_SCORES"         # optional override of the scores path
@@ -3368,6 +3375,7 @@ class DesktopInvaders:
             # new icons go underneath everything already flying
             self.canvas.tag_lower("icon")
             self.canvas.tag_lower("bg")
+            self.pick_ufo_force()          # now that the icon count is known
         except Exception as exc:
             self.log(f"icon drop-in failed: {exc!r}")
         self.log(f"icons dropped in: {len(self.icons)}")
@@ -3496,6 +3504,8 @@ class DesktopInvaders:
         self.score_ufo = 0
         self.score_def = 0
         self.build_icons()
+        self.saucers_spawned = 0
+        self.pick_ufo_force()
         now = time.monotonic()
         self.phase = "play"
         self.round_start = now
@@ -3531,10 +3541,30 @@ class DesktopInvaders:
         self.log(f"STATE round {self.stats['rounds']} start ({len(self.icons)} icons, "
                  f"theme {self.theme})")
 
+    def _ufo_force(self):
+        return getattr(self, "round_ufo_count", ROUND_UFO_COUNT)
+
+    def pick_ufo_force(self):
+        """Cindy 04:31 UTC Dec 17: the round's UFO force varies from round to
+        round: at least 5, at most about 35% of the icons.  5 + a geometric
+        count, redrawn while it would pass the top (her geometric-only rule)."""
+        n = len(self.icons)
+        top = max(ROUND_UFO_MIN, int(round(ROUND_UFO_SHARE * n)))
+        span = top - ROUND_UFO_MIN
+        if span <= 0:
+            k = ROUND_UFO_MIN
+        else:
+            p = 1.0 / (span / 2.0 + 1.0)        # typical round near the middle
+            k = ROUND_UFO_MIN + geometric(p) - 1
+            while k > top:
+                k = ROUND_UFO_MIN + geometric(p) - 1
+        self.round_ufo_count = max(k, getattr(self, "saucers_spawned", 0))
+        self.log(f"round UFO force {self.round_ufo_count} (range {ROUND_UFO_MIN}-{top}, {n} icons)")
+
     def ufos_left(self):
         """Saucers still alive in the round's finite force: not yet spawned
         plus those on screen."""
-        unspawned = max(0, ROUND_UFO_COUNT - getattr(self, "saucers_spawned", 0))
+        unspawned = max(0, self._ufo_force() - getattr(self, "saucers_spawned", 0))
         return unspawned + len(self.saucers)
 
     def ufo_wipeout(self):
@@ -3877,7 +3907,7 @@ class DesktopInvaders:
 
     def spawn_wave(self):
         cap = 3                 # Cindy 18:11 UTC Dec 16: cap simultaneous UFOs at 3 (was 9)
-        left = ROUND_UFO_COUNT - getattr(self, "saucers_spawned", 0)
+        left = self._ufo_force() - getattr(self, "saucers_spawned", 0)
         if left <= 0:
             return                      # the round's UFO force is used up
         # Cindy 18:20 UTC Dec 16: original 15:29 UTC wave sizes (geometric); only the cap is 3
