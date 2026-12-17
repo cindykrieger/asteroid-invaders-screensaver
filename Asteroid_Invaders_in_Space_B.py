@@ -397,6 +397,9 @@ Modification log
  61. Updated `fr-CA` regional wording from `CONTEST` to French `CONCOURS`
      (`CONCOURS {n} TERMINÉ :`, `CONCOURS {n} :`, `TOTAL CONCOURS`).
      (Some language translations are still being tested.)
+2026-12-17 22:33 UTC
+ 62. Updated German (`de`) icon/glyph HUD word from `SYMBOLE` to `GLYPHEN`.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -605,7 +608,7 @@ _LANG_PACKS = {
            "...ეკრანის დაბლოკვა...", "ბრძოლა {n} დასრულდა:", "ბრძოლა {n}:", "{side} გაიმარჯვა",
            "ბრძოლის ჯამი", "თამაშის ჯამი", "ფრე: ქულები არ დაემატა",
            "თამაშის დრო ამოიწურა", "თამაში დასრულდა", "უმაღლესი ქულები", "ახალი თამაში {s}-ში"),
-    "de": ("TOT", "ALIENS", "UFO", "WIN", "SYMBOLE",
+    "de": ("TOT", "ALIENS", "UFO", "WIN", "GLYPHEN",
            "...Bildschirm wird gesperrt...", "GEFECHT {n} VORBEI:", "GEFECHT {n}:", "{side} GEWINNT",
            "GEFECHTSSUMME", "GESAMTPUNKTE", "UNENTSCHIEDEN: KEINE PUNKTE",
            "SPIELZEIT ABGELAUFEN", "SPIEL VORBEI", "BESTENLISTE", "NEUES SPIEL IN {s}"),
