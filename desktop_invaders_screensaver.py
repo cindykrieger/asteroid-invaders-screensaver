@@ -28,6 +28,15 @@ Modification log
      when the game ends.  Nothing is closed.
   4. Header text updated to match.
 
+2026-12-16 21:12 CST (Cinders' Grok, at Cindy's request)
+  5. As soon as the game's desktop appears, "...Locking Screen Now..." shows
+     in large letters in the middle of the main screen, so you can walk away
+     right away knowing it is working.
+2026-12-16 21:13 CST
+  6. The "...Locking Screen Now..." message flashes three times, holds for
+     about a second, then fades away into the background as the game starts
+     (about 4 seconds in all).
+
 What you see
 ------------
 * Your desktop.  On Windows every open window is minimized when the game
@@ -4747,6 +4756,7 @@ class DesktopInvaders:
             pass
         self.start_round()
         self.update_hud(force=True)
+        self._show_locking_note()
         if not self.demo:
             self._keepalive_id = root.after(KEEPALIVE_MS, self._keepalive)
         self._tick_id = root.after(self.frame_ms, self.tick)
@@ -4754,6 +4764,69 @@ class DesktopInvaders:
             root.mainloop()
         finally:
             self._teardown()
+
+    def _show_locking_note(self):
+        """Cindy 21:10/21:11 Dec 16: as soon as the desktop appears,
+        '...Locking Screen Now...' flashes, then fades away as the game starts,
+        so she can walk away right away knowing it is working."""
+        try:
+            px, py, pw, ph = self.prim
+            cx, cy = px + pw / 2, py + ph / 2
+            fam = "Segoe UI" if IS_WINDOWS else "DejaVu Sans"
+            size = max(20, int(ph / 22))
+            fg = self.canvas.winfo_rgb(self.fg)
+            fg = tuple(v // 257 for v in fg)
+            bg = (0, 0, 0)
+            shot = self.win_shot
+            if shot is not None and self.args.background != "black":
+                tot, n = [0, 0, 0], 0
+                for gx in range(-8, 9):
+                    for gy in range(-2, 3):
+                        sx = int(cx + gx * pw / 40)
+                        sy = int(cy + gy * size / 2)
+                        if 0 <= sx < shot.w and 0 <= sy < shot.h:
+                            r, g, b_ = shot.get(sx, sy)
+                            tot[0] += r; tot[1] += g; tot[2] += b_; n += 1
+                if n:
+                    bg = tuple(t // n for t in tot)
+            it = self.canvas.create_text(cx, cy, text="...Locking Screen Now...",
+                                         fill=self.fg, font=(fam, size, "bold"),
+                                         tags=("locknote",))
+        except Exception as exc:
+            self.log(f"locking note failed: {exc!r}")
+            return
+        # timeline (ms): 3 flashes on/off, a short hold, then a smooth fade
+        steps = []
+        for _ in range(3):
+            steps += [("show", 280), ("hide", 180)]
+        steps += [("show", 900)]
+        fade_n = 24
+        for k in range(1, fade_n + 1):
+            t = k / fade_n
+            col = "#%02x%02x%02x" % tuple(int(f + (g - f) * t) for f, g in zip(fg, bg))
+            steps.append((col, 70))
+        steps.append(("delete", 0))
+
+        def run(i=0):
+            if i >= len(steps):
+                return
+            what, wait = steps[i]
+            try:
+                if what == "delete":
+                    self.canvas.delete(it)
+                    return
+                if what == "show":
+                    self.canvas.itemconfigure(it, state="normal", fill=self.fg)
+                elif what == "hide":
+                    self.canvas.itemconfigure(it, state="hidden")
+                else:
+                    self.canvas.itemconfigure(it, state="normal", fill=what)
+                self.canvas.tag_raise(it)
+                self.root.after(wait, lambda: run(i + 1))
+            except Exception:
+                pass
+
+        run()
 
     def unlock(self):
         self.unlocked = True

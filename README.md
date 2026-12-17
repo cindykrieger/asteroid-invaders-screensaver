@@ -13,7 +13,7 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 ## Usage notes
 
-- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B).
+- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." flashes and fades away, so you can walk away right away knowing it is working.
 - **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
 - **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
 - **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
@@ -37,6 +37,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 2. On Windows the game always ends with the normal Windows sign-in. The separate built-in password box is no longer used on Windows.
 3. At start, every open window is minimized (`Shell.Application.MinimizeAll`) before the desktop is read, so the game shows just the desktop even over a full-screen document. The windows are restored (`UndoMinimizeALL`) when the game ends. Nothing is closed.
 4. The program's header text was updated to match, and this log was added at the top of the program.
+
+**2026-12-16, 9:13 PM CST**
+
+5. As soon as the game's desktop appears, "...Locking Screen Now..." flashes three times in large letters in the middle of the main screen, holds for about a second, then fades into the background as the game starts (about 4 seconds in all).
 
 ## License
 
