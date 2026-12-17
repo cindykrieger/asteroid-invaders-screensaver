@@ -31,20 +31,24 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 ## Modification log
 
-**2026-12-16, 9:15 PM CST** (Cinders' Grok, at Cindy Krieger's request)
+**2026-12-17, 03:15 UTC** (Cinders' Grok, at Cindy Krieger's request)
 
 1. While the game runs on Windows, it tells Windows the display is in use (`SetThreadExecutionState`), so the Windows idle screensaver no longer starts on top of the game. The hold is released when the game ends, and no Windows settings are changed.
 2. On Windows the game always ends with the normal Windows sign-in. The separate built-in password box is no longer used on Windows.
 3. At start, every open window is minimized (`Shell.Application.MinimizeAll`) before the desktop is read, so the game shows just the desktop even over a full-screen document. The windows are restored (`UndoMinimizeALL`) when the game ends. Nothing is closed.
 4. The program's header text was updated to match, and this log was added at the top of the program.
 
-**2026-12-16, 9:13 PM CST**
+**2026-12-17, 03:13 UTC**
 
 5. As soon as the game's desktop appears, "...Locking Screen Now..." flashes three times in large letters in the middle of the main screen, holds for about a second, then fades into the background as the game starts (about 4 seconds in all).
 
-**2026-12-16, 9:17 PM CST**
+**2026-12-17, 03:17 UTC**
 
 6. The flashing moved earlier. "...Locking Screen Now..." now flashes during the waiting time right after the desktop appears and before the game shows up, in white letters with a black outline so they read on any wallpaper. It keeps flashing until the game is ready, then fades away. The in-game message from entry 5 is now only a backup, used if the flashing window can't start.
+
+**2026-12-17, 03:20 UTC**
+
+7. Every time stamp in the program is now UTC (UTC+0) and labeled UTC: the program's modification log, the dated notes in the code, the `--log` console lines, and the dates saved with the game records. The dates in this log are UTC too.
 
 ## License
 

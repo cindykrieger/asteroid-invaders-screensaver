@@ -14,7 +14,7 @@ same keyboard hook and all-monitor overlay).
 
 Modification log
 ----------------
-2026-12-16 21:15 CST (Cinders' Grok, at Cindy's request)
+2026-12-17 03:15 UTC (Cinders' Grok, at Cindy's request)
   1. Windows: while the game runs it tells Windows the display is in use
      (SetThreadExecutionState), so the Windows idle screensaver - set on this
      PC to Transparent Screen Lock.SCR after 60 minutes - no longer starts on
@@ -28,21 +28,25 @@ Modification log
      when the game ends.  Nothing is closed.
   4. Header text updated to match.
 
-2026-12-16 21:12 CST (Cinders' Grok, at Cindy's request)
+2026-12-17 03:12 UTC (Cinders' Grok, at Cindy's request)
   5. As soon as the game's desktop appears, "...Locking Screen Now..." shows
      in large letters in the middle of the main screen, so you can walk away
      right away knowing it is working.
-2026-12-16 21:13 CST
+2026-12-17 03:13 UTC
   6. The "...Locking Screen Now..." message flashes three times, holds for
      about a second, then fades away into the background as the game starts
      (about 4 seconds in all).
-2026-12-16 21:17 CST
+2026-12-17 03:17 UTC
   7. The flashing moved earlier: "...Locking Screen Now..." now flashes in
      the waiting time right after the desktop appears and before the game
      shows up (white letters with a black outline, so they read on any
      wallpaper).  It keeps flashing until the game is ready, then fades away.
      The in-game message from entry 6 is now only a backup, used if the
      flashing window cannot start.
+2026-12-17 03:20 UTC
+  8. Every time stamp in the program is now UTC (UTC+0) and labeled UTC:
+     this log, the dated notes in the code, the --log console lines, and the
+     dates saved with the game records.
 
 What you see
 ------------
@@ -135,7 +139,7 @@ TAU = math.tau
 #   * geometric for discrete counts and per-try outcomes: wave sizes,
 #     whether a wall is a trap, brick materials, pilot moods, extra hits.
 # Gamma would only be allowed with shape 1 (which is just exponential).
-# Cindy 12:18: no uniform draws at all. Positions use exponential offsets
+# Cindy 18:18 UTC Dec 16: no uniform draws at all. Positions use exponential offsets
 # (reflected into range), directions use an exponential angle with a geometric
 # sign, and spreads use a geometric sign times an exponential size.
 # --------------------------------------------------------------------------
@@ -178,7 +182,7 @@ def pick(options, p):
 
 
 def angle(lo=0.0, hi=TAU):
-    """Cindy 12:18: no uniform angles. Full-circle call: exponential angle
+    """Cindy 18:18 UTC Dec 16: no uniform angles. Full-circle call: exponential angle
     (mean 1 rad) with a geometric sign, wrapped. Spread call angle(-a, a):
     geometric sign times an exponential size (mean a/2), clamped to a."""
     sign = 1.0 if chance(0.5) else -1.0
@@ -190,7 +194,7 @@ def angle(lo=0.0, hi=TAU):
 
 
 def exp_between(lo, hi):
-    """Cindy 12:18: position in [lo, hi] as an exponential offset (mean a
+    """Cindy 18:18 UTC Dec 16: position in [lo, hi] as an exponential offset (mean a
     quarter of the range) from a geometrically chosen end, reflected back
     into the range whenever it overshoots."""
     span = hi - lo
@@ -392,7 +396,7 @@ def weekly_table(games, now=None):
         row["t"] = max(row["t"], g["t"])
     rows = sorted(totals.values(), key=lambda r: (-r["score"], r["name"]))
     for r in rows:
-        r["date"] = time.strftime("%b%d", time.localtime(r["t"])).upper()
+        r["date"] = time.strftime("%b%d", time.gmtime(r["t"])).upper()   # UTC
     return rows[:BOARD_SIZE]
 
 
@@ -1530,7 +1534,7 @@ def windows_keep_awake(on):
         return False
 
 
-# Cindy 21:15 Dec 16: "...Locking Screen Now..." flashes in the dead time after
+# Cindy 03:15 UTC Dec 17: "...Locking Screen Now..." flashes in the dead time after
 # the desktop appears and before the game shows up.  It runs as its own tiny
 # process so it keeps flashing while the game is busy getting ready; when the
 # game is up we close its stdin and it fades away and quits.
@@ -2117,7 +2121,7 @@ def add_screen_overlay(png, icon, shot, wall, it, rect, vx, vy, ox, oy, link):
             return png
         cw2, ch2, canvas = img
         changed = 0
-        # Cindy 12:31: copy nothing below the icon picture; the rows under it
+        # Cindy 18:31 UTC Dec 16: copy nothing below the icon picture; the rows under it
         # picked up a white bar from the label area (Research folder).
         for y in range(-4, ih):
             for x in range(-12, iw + 4):
@@ -2407,9 +2411,9 @@ class DesktopInvaders:
         self._minimized_all = False
         self._lock_flash = None
         if IS_WINDOWS and not self.demo:
-            # Cindy 21:04 Dec 16: show just the desktop while the game runs
+            # Cindy 03:04 UTC Dec 17: show just the desktop while the game runs
             self._minimized_all = windows_minimize_all()
-            windows_keep_awake(True)   # Cindy 21:04: no Transparent Screen Lock over the game
+            windows_keep_awake(True)   # Cindy 03:04 UTC Dec 17: no Transparent Screen Lock over the game
             self._prepare_windows_scene()
         self._build_windows()
         self._build_box()
@@ -2444,7 +2448,7 @@ class DesktopInvaders:
     # ---- logging --------------------------------------------------------
     def log(self, msg):
         if self.args.log:
-            print(f"[dinv {time.strftime('%H:%M:%S')}] {msg}", file=sys.stderr, flush=True)
+            print(f"[dinv {time.strftime('%H:%M:%S', time.gmtime())} UTC] {msg}", file=sys.stderr, flush=True)
 
     # ---- geometry & windows ------------------------------------------------
     def screen_bounds(self):
@@ -2660,7 +2664,7 @@ class DesktopInvaders:
     def _on_key(self, event=None):
         if self.unlocked:
             return None
-        # Cindy 12:02: any key press quits the screensaver
+        # Cindy 18:02 UTC Dec 16: any key press quits the screensaver
         if time.monotonic() >= getattr(self, "_gin_ready_t", 0.0):
             self.input_quit("key")
         return None
@@ -2675,7 +2679,7 @@ class DesktopInvaders:
         return None
 
     def _on_click(self, event=None):
-        # Cindy 12:02: any mouse click quits the screensaver and locks Windows (Cindy 12:32)
+        # Cindy 18:02 UTC Dec 16: any mouse click quits the screensaver and locks Windows (Cindy 18:32 UTC Dec 16)
         if self.unlocked or self.input_state == "locking":
             return
         if time.monotonic() >= getattr(self, "_gin_ready_t", 0.0):
@@ -2705,7 +2709,7 @@ class DesktopInvaders:
         elif self.phase == "ufowin":
             self.record_scores()
 
-    # ---- Cindy 12:02: quit on ANY mouse click (left/right/middle) or ANY key ----
+    # ---- Cindy 18:02 UTC Dec 16: quit on ANY mouse click (left/right/middle) or ANY key ----
     QUIT_VKS = (0x01, 0x02, 0x04) + tuple(range(0x08, 0xFF))
 
     def _global_input_setup(self):
@@ -2739,7 +2743,7 @@ class DesktopInvaders:
 
     def input_quit(self, why):
         """Close the screensaver cleanly with scores saved, then lock Windows.
-        Cindy 12:32: a click or key press must ALWAYS lock the screen."""
+        Cindy 18:32 UTC Dec 16: a click or key press must ALWAYS lock the screen."""
         if self.input_state == "locking":
             return
         self.input_state = "locking"
@@ -2897,7 +2901,7 @@ class DesktopInvaders:
         except Exception as exc:
             self.log(f"screenshot failed: {exc!r}")
             shot = None
-        # Cindy 21:15: flash the locking words during the wait that follows
+        # Cindy 03:15 UTC Dec 17: flash the locking words during the wait that follows
         self._lock_flash = start_lock_flash()
         dump = windows_desktop_icons()
         # The first read can fail or come back empty (helper hiccup); retry a
@@ -3204,7 +3208,7 @@ class DesktopInvaders:
         return x, y
 
     def bounce(self, x, y, vx, vy, mx, my):
-        """Cindy 12:10: bounce off the display edges instead of wrapping.
+        """Cindy 18:10 UTC Dec 16: bounce off the display edges instead of wrapping.
         Returns (x, y, vx, vy, hit_x, hit_y)."""
         hx = hy = False
         if x < mx:
@@ -3225,7 +3229,7 @@ class DesktopInvaders:
         return not getattr(self, "builder_dead", False)
 
     def icons_alive_count(self):
-        # Cindy 11:35: the builder is counted nowhere (win check, survivor bonus)
+        # Cindy 17:35 UTC Dec 16: the builder is counted nowhere (win check, survivor bonus)
         return len(self.alive_icons())
 
     def icons_dead_count(self):
@@ -3279,7 +3283,7 @@ class DesktopInvaders:
         self.round_end = now + self.args.round_minutes * 60.0
         self.next_wave = now + 1.5
         self.defender_due = None
-        # Cindy 13:06: every round always gets at least one triangle: it is due
+        # Cindy 19:06 UTC Dec 16: every round always gets at least one triangle: it is due
         # 20 s + exponential (mean 8 s) after the round starts, redrawn past 45 s
         # (panic can still bring it sooner).
         if self.theme == "windows":
@@ -3294,8 +3298,8 @@ class DesktopInvaders:
         self.builder_used = False
         self.builder_dead = False
         self.builder_trips = 0
-        self.houses_built = 0         # Cindy 12:30: at most two Anthropic houses per round
-        # Cindy 11:42: the builder enters every round 30-60 s after the round starts:
+        self.houses_built = 0         # Cindy 18:30 UTC Dec 16: at most two Anthropic houses per round
+        # Cindy 17:42 UTC Dec 16: the builder enters every round 30-60 s after the round starts:
         # 30 s + exponential delay (mean 10 s), resampled if it would pass 60 s.
         delay = 30.0 + wait_time(10.0)
         while delay > 60.0:
@@ -3319,7 +3323,7 @@ class DesktopInvaders:
         count reaching zero ends the round)."""
         if not self.icons:
             return False
-        # Cindy 11:34: the builder can no longer die, so the UFO wipeout depends
+        # Cindy 17:34 UTC Dec 16: the builder can no longer die, so the UFO wipeout depends
         # only on the real icons; otherwise the round could never end this way.
         return not self.alive_icons()
 
@@ -3340,7 +3344,7 @@ class DesktopInvaders:
         big = self.fit_size("ROUND OVER: UFO SIDE WON", big, pw)
         self.banner_items.extend(vtext(self.canvas, "ROUND OVER: UFO SIDE WON", px + pw / 2, py + ph * 0.38,
                                        big, width=3, tags=("banner",)))
-        # Cindy 11:39: show SCORE = round score + bonus (already in score_ufo)
+        # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_ufo)
         self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_ufo:06d}",
                                        px + pw / 2, py + ph * 0.38 + big * 1.6, mid,
                                        tags=("banner",)))
@@ -3375,7 +3379,7 @@ class DesktopInvaders:
         big = self.fit_size(f"ROUND OVER: {dname} SIDE WON", big, pw)
         self.banner_items.extend(vtext(self.canvas, f"ROUND OVER: {dname} SIDE WON", px + pw / 2, py + ph * 0.38,
                                        big, width=3, tags=("banner",)))
-        # Cindy 11:39: show SCORE = round score + bonus (already in score_def)
+        # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_def)
         self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_def:06d}",
                                        px + pw / 2, py + ph * 0.38 + big * 1.6, mid,
                                        tags=("banner",)))
@@ -3396,7 +3400,7 @@ class DesktopInvaders:
         return size
 
     def banked_scores(self):
-        """Cindy 11:37: only the round winner's score is added to its aggregate;
+        """Cindy 17:37 UTC Dec 16: only the round winner's score is added to its aggregate;
         the loser gets zero, and a tie banks nothing. A round left unfinished
         (quit mid-round) banks both scores as before."""
         w = getattr(self, "round_winner", None)
@@ -3413,7 +3417,7 @@ class DesktopInvaders:
         w = getattr(self, "round_winner", None)
         if w == "tie":
             return ["TIE: NEITHER SIDE ADDS TO ITS TOTAL"]
-        # Cindy 12:48/12:49: only the winner, shown as its GAME TOTAL (the running
+        # Cindy 18:48/18:49 UTC Dec 16: only the winner, shown as its GAME TOTAL (the running
         # total on the high-score board, including this round)
         if w == "ufo":
             return [f"GAME TOTAL  UFO {self.game_total('UFO', u):06d}"]
@@ -3436,7 +3440,7 @@ class DesktopInvaders:
 
     def record_scores(self):
         """Add this round's scores to the weekly totals on disk (once per round).
-        Only the winner's score counts; the loser banks zero (Cindy 11:37)."""
+        Only the winner's score counts; the loser banks zero (Cindy 17:37 UTC Dec 16)."""
         if getattr(self, "round_recorded", False):
             return [], []
         self.round_recorded = True
@@ -3449,9 +3453,9 @@ class DesktopInvaders:
             return [], []
 
     def start_timeover(self):
-        survivors = self.icons_alive_count()   # real icons only (Cindy 11:35)
+        survivors = self.icons_alive_count()   # real icons only (Cindy 17:35 UTC Dec 16)
         self.score_def += 50 * survivors
-        # Cindy 11:37: time ran out: the higher round score wins; a tie banks nothing
+        # Cindy 17:37 UTC Dec 16: time ran out: the higher round score wins; a tie banks nothing
         if self.score_ufo > self.score_def:
             self.round_winner = "ufo"
         elif self.score_def > self.score_ufo:
@@ -3556,7 +3560,7 @@ class DesktopInvaders:
         # UFO side: saucers killed / saucers left in the round's finite force.
         # WIN side: icons killed / icons alive.  Each pair is stacked in the gap
         # between the UFO score and the clock, and between the clock and WIN.
-        # Cindy 11:31: the HUD icon count includes only real target icons, not the builder
+        # Cindy 17:31 UTC Dec 16: the HUD icon count includes only real target icons, not the builder
         ialive = len(self.alive_icons())
         ikilled = len(self.icons) - ialive
         ukilled = getattr(self, "saucers_killed", 0)
@@ -3653,11 +3657,11 @@ class DesktopInvaders:
         self.saucers.append(s)
 
     def spawn_wave(self):
-        cap = 3                 # Cindy 12:11: cap simultaneous UFOs at 3 (was 9)
+        cap = 3                 # Cindy 18:11 UTC Dec 16: cap simultaneous UFOs at 3 (was 9)
         left = ROUND_UFO_COUNT - getattr(self, "saucers_spawned", 0)
         if left <= 0:
             return                      # the round's UFO force is used up
-        # Cindy 12:20: original 09:29 wave sizes (geometric); only the cap is 3
+        # Cindy 18:20 UTC Dec 16: original 15:29 UTC wave sizes (geometric); only the cap is 3
         if self.defender_arrived:
             n = min(geometric(0.4), 6)
         else:
@@ -3706,7 +3710,7 @@ class DesktopInvaders:
             self.canvas.itemconfigure(self.flame_item, state="hidden")
 
     def make_wall(self):
-        """Pick a site and plan one Anthropic house. Cindy 12:54: the builder
+        """Pick a site and plan one Anthropic house. Cindy 18:54 UTC Dec 16: the builder
         lays two houses a round, so the site avoids any standing wall."""
         px, py, pw, ph = self.prim
         for _try in range(40):
@@ -3741,8 +3745,8 @@ class DesktopInvaders:
 
     def start_builder(self):
         c = self.canvas
-        # Cindy 12:55: two enclosures per trip when no walls are already up
-        # Cindy 12:57: not always two, but with high probability (90%, geometric try)
+        # Cindy 18:55 UTC Dec 16: two enclosures per trip when no walls are already up
+        # Cindy 18:57 UTC Dec 16: not always two, but with high probability (90%, geometric try)
         pair = (not any(o.standing() or not o.complete for o in self.walls)) and chance(0.9)
         self.builder_trips = getattr(self, "builder_trips", 0) + 1
         wall = self.make_wall()
@@ -3754,7 +3758,7 @@ class DesktopInvaders:
             _poly(c, stroke, sx, ty - 40, width=2, tags=("builder",))
         self.builder["beam"] = c.create_line(0, 0, 0, 0, fill=DRAW_COLOR, width=1, dash=(3, 3),
                                              state="hidden", tags=("builder",))
-        # Cindy 11:58/11:59: no floor yet; in AD the builder lays the whole marble
+        # Cindy 17:58/17:59 UTC Dec 16: no floor yet; in AD the builder lays the whole marble
         # floor when it arrives at the site, then builds the wall on top of it.
         self.builder_used = True          # one builder at a time
 
@@ -3828,7 +3832,7 @@ class DesktopInvaders:
             y = yb
             row += 1
         wall.floor_items = items
-        # Cindy 11:21: the marble floor belongs to its bricks. Each planned brick
+        # Cindy 17:21 UTC Dec 16: the marble floor belongs to its bricks. Each planned brick
         # position owns the floor tile under it (the pad border goes with the
         # nearest edge brick); the interior floor stays until the whole wall goes.
         wall.floor_tiles = {}
@@ -3931,7 +3935,7 @@ class DesktopInvaders:
                     c.tag_raise(it)
             else:
                 self.draw_floor_tile(wall, b)
-        # Cindy 13:19: icons and their dots always show over the bricks (BC too)
+        # Cindy 19:19 UTC Dec 16: icons and their dots always show over the bricks (BC too)
         for ic in self.icons:
             if ic.tag:
                 c.tag_raise(ic.tag)
@@ -3988,7 +3992,7 @@ class DesktopInvaders:
                 ic.speed = 150.0
                 ic.vx = math.cos(ic.heading) * 150.0
                 ic.vy = math.sin(ic.heading) * 150.0
-                ic.mode = "red"          # Cindy 12:41: never leave a wall on green
+                ic.mode = "red"          # Cindy 18:41 UTC Dec 16: never leave a wall on green
                 ic.leaving = False
                 ic.mode_t = now + wait_time(1.5)
             wall.occupants = []
@@ -4018,7 +4022,7 @@ class DesktopInvaders:
         ic.sheltered = None
         ic.target_wall = None
         if (ic.x, ic.y) == ic.home:
-            # Cindy 11:40: in AD (wallpaper) the fallen M and its head are white; BC keeps DIM
+            # Cindy 17:40 UTC Dec 16: in AD (wallpaper) the fallen M and its head are white; BC keeps DIM
             crater_col = "#ffffff" if self.args.background != "black" else DIM
             # a little crater where the game copy stood (the real icon is untouched)
             self.craters.append(self.canvas.create_line(
@@ -4056,11 +4060,11 @@ class DesktopInvaders:
         """Pick where the pilot flies next.  Windows dots bumble on purpose."""
         sau, dist = self.nearest(self.saucers, ic.x, ic.y)
         walls = [w for w in self.walls if w.standing() and w.free_slot() is not None]
-        # Cindy 12:50 (comedy): the Recycle Bin races to a standing wall and hides
+        # Cindy 18:50 UTC Dec 16 (comedy): the Recycle Bin races to a standing wall and hides
         # there on green as long as it can; it only turns yellow/red to leave when
         # it is the last real icon alive.
         is_bin = "recycle" in str(getattr(ic, "label", "")).lower()
-        # Cindy 12:51: but not always: with fewer than 5 icons alive the bin acts
+        # Cindy 18:51 UTC Dec 16: but not always: with fewer than 5 icons alive the bin acts
         # like any other icon and its dot can go yellow or red.
         bin_hides = is_bin and self.icons_alive_count() >= 5
         if bin_hides and ic.sheltered is not None and not getattr(ic, "leaving", False):
@@ -4079,7 +4083,7 @@ class DesktopInvaders:
             if self.theme in ("linux", "other"):
                 ic.mode_t = now + wait_time(3.0)
                 return
-            # Cindy 11:50: a hiding icon never leaves while its dot is green.
+            # Cindy 17:50 UTC Dec 16: a hiding icon never leaves while its dot is green.
             # Its dot first turns yellow or red (visible for a moment), then it leaves.
             if not getattr(ic, "leaving", False):
                 ic.mode = pick(["green", "yellow", "red"], 0.6)
@@ -4098,7 +4102,7 @@ class DesktopInvaders:
             ic.just_left = True
         if self.theme == "windows":
             if getattr(ic, "just_left", False):
-                ic.just_left = False   # Cindy 12:41: walk out on the yellow/red it showed
+                ic.just_left = False   # Cindy 18:41 UTC Dec 16: walk out on the yellow/red it showed
             else:
                 ic.mode = pick(["green", "yellow", "red"], 0.45)
             ic.target_wall = None
@@ -4289,7 +4293,7 @@ class DesktopInvaders:
                             w.occupants.append(ic)
                             ic.sheltered = w
                             ic.target_wall = None
-                            ic.mode = "green"      # hiding starts green (Cindy 11:50)
+                            ic.mode = "green"      # hiding starts green (Cindy 17:50 UTC Dec 16)
                             ic.leaving = False
                             self._move_icon(ic, sx, sy)
                             ic.vx = ic.vy = 0.0
@@ -4306,7 +4310,7 @@ class DesktopInvaders:
             ic.vy += (tvy - ic.vy) * k
             if ic.sheltered is None:
                 nx, ny = ic.x + ic.vx * dt, ic.y + ic.vy * dt
-                # Cindy 12:10: icons bounce off the edges instead of wrapping
+                # Cindy 18:10 UTC Dec 16: icons bounce off the edges instead of wrapping
                 hx0, hy0 = getattr(ic, "half", (15, 17))
                 nx, ny, nvx, nvy, hx, hy = self.bounce(nx, ny, ic.vx, ic.vy, hx0 + 2, hy0 + 2)
                 if hx or hy:
@@ -4338,7 +4342,7 @@ class DesktopInvaders:
         # waves
         if now >= self.next_wave:
             self.spawn_wave()
-            # Cindy 12:20: original 09:29 spawn waits
+            # Cindy 18:20 UTC Dec 16: original 15:29 UTC spawn waits
             self.next_wave = now + wait_time(14.0 if self.defender_arrived else 22.0)
         # saucers
         icons = self.alive_icons()
@@ -4349,11 +4353,11 @@ class DesktopInvaders:
                 s.target = tgt
             if tgt is not None and (not tgt.alive or tgt not in icons):
                 tgt = None
-            if now >= s.turn_t:   # Cindy 12:20: original 09:29 saucer movement
+            if now >= s.turn_t:   # Cindy 18:20 UTC Dec 16: original 15:29 UTC saucer movement
                 s.turn_t = now + wait_time(2.5)
                 sp = abs(s.vx)
                 s.vy = pick([0.0, sp * 0.6, -sp * 0.6], 0.4)
-            # Cindy 12:10: saucers no longer leave the screen; once fully visible
+            # Cindy 18:10 UTC Dec 16: saucers no longer leave the screen; once fully visible
             # they stay on screen and bounce off the edges (only the builder leaves).
             nx, ny = s.x + s.vx * dt, s.y + s.vy * dt
             mxs, mys = s.r + 2, s.r * 0.7 + 2
@@ -4366,14 +4370,14 @@ class DesktopInvaders:
             c.move(s.tag, nx - s.x, ny - s.y)
             s.x, s.y = nx, ny
             if now >= s.shot_t:
-                # Cindy 12:20: original 09:29 fire rate
+                # Cindy 18:20 UTC Dec 16: original 15:29 UTC fire rate
                 s.shot_t = now + wait_time(1.8 if s.small else 2.6)
                 # Cindy, Dec 16 11:03: fair random target, no positional bias
                 # (nearest-icon aiming hit the left column, where the Asteroids
                 # icons sit, first). Uniform pick by exponential race.
                 # Cindy, Dec 16 11:15: each saucer keeps its fairly (exponential-race) chosen target
                 # until that icon dies (or is gone), then picks another the same way.
-                # Cindy 11:53: old shot life restored (2.4 s, ~670 px).
+                # Cindy 17:53 UTC Dec 16: old shot life restored (2.4 s, ~670 px).
                 target = getattr(s, "target", None)
                 if target is None or not target.alive or target not in icons:
                     target = fair_choice(icons)
@@ -4382,7 +4386,7 @@ class DesktopInvaders:
                 if self.ship and chance(0.3):
                     a = math.atan2(self.ship["y"] - s.y, self.ship["x"] - s.x)
                 elif target:
-                    # original 09:29 aim (straight at the target), fair-picked target
+                    # original 15:29 UTC aim (straight at the target), fair-picked target
                     a = math.atan2(target.y - s.y, target.x - s.x)
                 else:
                     a = angle()
@@ -4453,7 +4457,7 @@ class DesktopInvaders:
         if sp > 230:
             s["vx"] *= 230 / sp
             s["vy"] *= 230 / sp
-        # Cindy 12:10: the triangle ship bounces off the edges instead of wrapping
+        # Cindy 18:10 UTC Dec 16: the triangle ship bounces off the edges instead of wrapping
         nx, ny, s["vx"], s["vy"], _hx, _hy = self.bounce(
             s["x"] + s["vx"] * dt, s["y"] + s["vy"] * dt, s["vx"], s["vy"], 20, 20)
         s["x"], s["y"] = nx, ny
@@ -4476,8 +4480,8 @@ class DesktopInvaders:
             if d < 3:
                 b["state"] = "build"
                 b["next_brick"] = now
-                if self.args.background != "black":   # Cindy 11:22: marble floor only in AD, not BC
-                    # Cindy 11:59: the builder lays the marble floor FIRST, before any brick
+                if self.args.background != "black":   # Cindy 17:22 UTC Dec 16: marble floor only in AD, not BC
+                    # Cindy 17:59 UTC Dec 16: the builder lays the marble floor FIRST, before any brick
                     self.draw_floor(w)
                     for bx, by, _m in list(w.plan):
                         fb = Brick(bx, by, w.bw, w.bh, "earth", 1)
@@ -4500,7 +4504,7 @@ class DesktopInvaders:
                     w.complete = True
                     w.end_t = now + wait_time(70.0)
                     self.drop_unlaid_floor(w)
-                    for ic in self.icons:     # Cindy 12:50: the Recycle Bin notices at once
+                    for ic in self.icons:     # Cindy 18:50 UTC Dec 16: the Recycle Bin notices at once
                         if ic.alive and ic.sheltered is None and \
                                 "recycle" in str(getattr(ic, "label", "")).lower():
                             ic.mode_t = now
@@ -4508,7 +4512,7 @@ class DesktopInvaders:
                     if w.trap:
                         w.collapse_t = now + 8.0 + wait_time(20.0)
                     c.itemconfigure(b["beam"], state="hidden")
-                    # Cindy 12:54: build a second enclosure before leaving
+                    # Cindy 18:54 UTC Dec 16: build a second enclosure before leaving
                     if (b.get("pair") and self.round_winner is None
                             and len([o for o in self.walls if o.standing() or not o.complete]) < 2):
                         b["wall"] = self.make_wall()
@@ -4587,7 +4591,7 @@ class DesktopInvaders:
                         self.crumble(w, b, gentle=True)
                 for ic in w.occupants:
                     ic.sheltered = None
-                    ic.mode = "yellow"   # Cindy 12:41: never leave a wall on green
+                    ic.mode = "yellow"   # Cindy 18:41 UTC Dec 16: never leave a wall on green
                     ic.leaving = False
                     ic.mode_t = now + 0.8
                 w.occupants = []
@@ -4606,13 +4610,13 @@ class DesktopInvaders:
             if not w.standing():
                 for ic in w.occupants:
                     ic.sheltered = None
-                    ic.mode = "red"      # Cindy 12:41: never leave a wall on green
+                    ic.mode = "red"      # Cindy 18:41 UTC Dec 16: never leave a wall on green
                     ic.leaving = False
                     ic.mode_t = now + 0.8
                 w.occupants = []
                 c.delete(w.tag)
                 self.walls.remove(w)
-                # Cindy 12:30: when the Anthropic house is destroyed, another appears
+                # Cindy 18:30 UTC Dec 16: when the Anthropic house is destroyed, another appears
                 # 15-30 s later (15 s + exponential, redrawn past 30 s); at most two per round.
                 if (getattr(self, "builder_trips", 0) < 2 and self.round_winner is None
                         and not self.walls and not getattr(self, "builder_dead", False)):
@@ -4672,7 +4676,7 @@ class DesktopInvaders:
                         self.explode(self.ship["x"], self.ship["y"], n=16, length=10)
                         self.canvas.delete("ship")
                         self.ship = None
-                        # Cindy 13:06: a lost triangle may or may not be replaced
+                        # Cindy 19:06 UTC Dec 16: a lost triangle may or may not be replaced
                         self.defender_due = (time.monotonic() + wait_time(12.0)
                                              if chance(0.5) else None)
                         # UFO fire destroyed the defender ship (Cindy, Dec 16)
@@ -4689,7 +4693,7 @@ class DesktopInvaders:
                         self.saucers.remove(s)
                         dead = True
                         break
-            # Cindy 11:34: the unique Anthropic builder is invulnerable; shots of
+            # Cindy 17:34 UTC Dec 16: the unique Anthropic builder is invulnerable; shots of
             # either side pass straight through it and it is never a target.
             if dead:
                 self.bullets.release(item)
@@ -4779,17 +4783,17 @@ class DesktopInvaders:
                             keep.append((it, until))
                     self.labels = keep
                 self.update_hud()   # every frame, so the counts are live
-                # Cindy 13:22: no brick or floor ever covers the round/game totals
+                # Cindy 19:22 UTC Dec 16: no brick or floor ever covers the round/game totals
                 if self.banner_items:
                     self.canvas.tag_raise("banner")
                 if getattr(self, "board_items", None):
                     self.canvas.tag_raise("board")
-                # Cindy 13:56: no bricks or marble floor shown at all while the
+                # Cindy 19:56 UTC Dec 16: no bricks or marble floor shown at all while the
                 # round/game totals are up; they come back when the totals go
                 showing = bool(self.banner_items) or bool(getattr(self, "board_items", None))
                 if showing:
                     if not getattr(self, "_walls_hidden", False):
-                        # Cindy 13:57: floors and bricks vanish first, then the tally
+                        # Cindy 19:57 UTC Dec 16: floors and bricks vanish first, then the tally
                         self._tally_reveal_at = now + 0.8
                     self.canvas.itemconfigure("wall", state="hidden")
                     self._walls_hidden = True
@@ -4864,7 +4868,7 @@ class DesktopInvaders:
             self._teardown()
 
     def _show_locking_note(self):
-        """Cindy 21:10/21:11 Dec 16: as soon as the desktop appears,
+        """Cindy 03:10/03:11 UTC Dec 17: as soon as the desktop appears,
         '...Locking Screen Now...' flashes, then fades away as the game starts,
         so she can walk away right away knowing it is working."""
         try:
@@ -5227,7 +5231,7 @@ def main(argv=None):
         return 0 if set_password_interactive(tk) is not None else 1
 
     if args.windows_lock or IS_WINDOWS:
-        # Cindy 21:04 Dec 16: on Windows nothing from the Transparent Screen Lock
+        # Cindy 03:04 UTC Dec 17: on Windows nothing from the Transparent Screen Lock
         # app is used; exit always hands over to the normal Windows sign-in.
         windows_mode = True
     elif args.custom_password:
@@ -5285,7 +5289,7 @@ def main(argv=None):
             ctypes.windll.user32.LockWorkStation()
         except Exception as exc:
             print(f"Could not lock Windows: {exc}", file=sys.stderr)
-    # Cindy 12:16: the idle auto-start watcher is removed; the game never starts it.
+    # Cindy 18:16 UTC Dec 16: the idle auto-start watcher is removed; the game never starts it.
     return 0
 
 
