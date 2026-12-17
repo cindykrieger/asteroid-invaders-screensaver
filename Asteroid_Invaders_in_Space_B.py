@@ -393,6 +393,10 @@ Modification log
        calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.); non-
        English locales display the time zone universally as `UTC±h`.
      - Note: some of the language translations are still being tested.
+2026-12-17 22:19 UTC
+ 61. Updated `fr-CA` regional wording from `CONTEST` to French `CONCOURS`
+     (`CONCOURS {n} TERMINÉ :`, `CONCOURS {n} :`, `TOTAL CONCOURS`).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -943,9 +947,9 @@ UI_TEXT_REGIONAL = {
         "round_total": "MATCH TOTAL",
     },
     "fr_ca": {
-        "round_over": "CONTEST {n} TERMINÉ :",
-        "round_hdr": "CONTEST {n} :",
-        "round_total": "TOTAL CONTEST",
+        "round_over": "CONCOURS {n} TERMINÉ :",
+        "round_hdr": "CONCOURS {n} :",
+        "round_total": "TOTAL CONCOURS",
     },
     "zh_tw": {
         "locking": "...正在鎖定螢幕...",
@@ -7280,11 +7284,11 @@ def self_test():
           and "נועל את המסך" in ui_text("locking", "he")
           and "mn" in HUD_WORDS and "iu" in HUD_WORDS and "kl" in HUD_WORDS
           and "ja" in UI_TEXT and "zh" in UI_TEXT and "ko" in UI_TEXT)
-    check("regional locale wording overrides (en-GB/en-UK MATCH, fr-CA CONTEST)",
+    check("regional locale wording overrides (en-GB/en-UK MATCH, fr-CA CONCOURS)",
           ui_text("round_over", "en-GB", n=1) == "MATCH 1 OVER:"
           and ui_text("round_total", "en-UK") == "MATCH TOTAL"
-          and ui_text("round_over", "fr-CA", n=2) == "CONTEST 2 TERMINÉ :"
-          and ui_text("round_total", "fr-CA") == "TOTAL CONTEST"
+          and ui_text("round_over", "fr-CA", n=2) == "CONCOURS 2 TERMINÉ :"
+          and ui_text("round_total", "fr-CA") == "TOTAL CONCOURS"
           and ui_text("round_total", "fr-FR") == "TOTAL MANCHE")
     check("all Microsoft Windows languages (>=95), bout/match wording, Farsi RTL, and vertical clock languages",
           len(_LANG_PACKS) >= 95
