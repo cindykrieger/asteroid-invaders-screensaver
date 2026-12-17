@@ -64,6 +64,15 @@ Modification log
      retries stretched the wait to about 20 seconds.  The icons are read
      after the windows are minimized again, as before entry 10.  The faster
      taskbar minimize stays, and it no longer waits on Explorer.
+2026-12-17 03:53 UTC
+ 12. The real cause of the stand-in icons and the long wait: on this PC the
+     icon reader, sent to PowerShell as one long encoded command, took 8 to
+     34 seconds, past the game's 10-second limit, and was then retried.  It
+     now runs from a small script file kept in
+     %LOCALAPPDATA%\\DesktopInvaders\\desktop_icons.ps1 (rewritten only when
+     the program changes), which timed at about 4-5 seconds.  Its limit is
+     30 seconds, and it is tried again at most once, only if it answered
+     with no icons.
 
 What you see
 ------------
@@ -1487,7 +1496,7 @@ def parse_icon_dump(text):
     return meta
 
 
-def windows_desktop_icons(timeout=10.0):
+def windows_desktop_icons(timeout=30.0):   # Cindy 03:50 UTC Dec 17: was 10 s
     """Run the read-only PowerShell helper; returns parsed dump or None."""
     if not IS_WINDOWS:
         return None
@@ -1495,10 +1504,31 @@ def windows_desktop_icons(timeout=10.0):
     import base64 as b64
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
                        "WindowsPowerShell", "v1.0", "powershell.exe")
-    enc = b64.b64encode(DESKTOP_ICONS_PS.encode("utf-16-le")).decode("ascii")
+    # Cindy 03:50 UTC Dec 17: run the helper from a script file instead of a
+    # long -EncodedCommand.  Timed on DESKTOP-3AAD5BN: encoded 8-34 s (past the
+    # old 10 s limit, so real icons were lost), script file about 4-5 s.
+    args = None
     try:
-        p = subprocess.run([exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
-                            "-EncodedCommand", enc],
+        folder = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(),
+                              "DesktopInvaders")
+        os.makedirs(folder, exist_ok=True)
+        ps1 = os.path.join(folder, "desktop_icons.ps1")
+        want = DESKTOP_ICONS_PS.encode("utf-8-sig")
+        try:
+            have = open(ps1, "rb").read()
+        except OSError:
+            have = None
+        if have != want:
+            with open(ps1, "wb") as fh:
+                fh.write(want)
+        args = [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps1]
+    except Exception:
+        args = None
+    if args is None:
+        enc = b64.b64encode(DESKTOP_ICONS_PS.encode("utf-16-le")).decode("ascii")
+        args = [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc]
+    try:
+        p = subprocess.run(args,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return parse_icon_dump(p.stdout.decode("utf-8", "replace"))
@@ -2942,7 +2972,9 @@ class DesktopInvaders:
         # The first read can fail or come back empty (helper hiccup); retry a
         # couple of times before falling back to drawn placeholder icons.
         tries = 1
-        while (dump is None or not dump.get("items")) and tries < 3:
+        # Cindy 03:50 UTC Dec 17: one more try at most (was two), and only if the
+        # helper answered with no icons; a timed-out read is not repeated.
+        while dump is not None and not dump.get("items") and tries < 2:
             time.sleep(0.6)
             tries += 1
             again = windows_desktop_icons()

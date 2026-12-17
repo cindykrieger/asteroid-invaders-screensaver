@@ -62,6 +62,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 10. Fix for entry 9. Reading the desktop icons in the background while the windows were being minimized made the icon read fail, so the game showed stand-in shapes instead of the real icons, and its retries stretched the wait to about 20 seconds. The icons are read after the windows are minimized again, as before entry 9. The faster taskbar minimize stays, and it no longer waits on Explorer.
 
+**2026-12-17, 03:53 UTC**
+
+11. The real cause of the stand-in icons and the long wait: on the test PC the icon reader, handed to PowerShell as one long encoded command, took 8 to 34 seconds, past the game's 10-second limit, and was then retried. It now runs from a small script file kept at `%LOCALAPPDATA%\DesktopInvaders\desktop_icons.ps1` (rewritten only when the program changes), which reads all the icons in about 4 seconds. Its limit is now 30 seconds, and it is tried again at most once, only if it answered with no icons.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.
