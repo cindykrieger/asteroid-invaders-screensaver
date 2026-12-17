@@ -320,14 +320,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 72. Translated `WIN` into native script for all remaining RTL languages in `HUD_WORDS` — Farsi (`ویندوز`), Dari (`ویندوز`), Arabic (`ويندوز`), Urdu (`ونڈوز`), Kurdish (`ویندۆز`), Sindhi (`ونڊوز`), and Uyghur (`ۋىندوۋس`) — and removed `ar` from `UTC_LABELS` so Arabic also uses clean `UTC-6` without bidi scrambling. *(Some language translations are still being tested.)*
 
+**2026-12-17, 23:57 UTC**
+
+73. Fixed RTL summary, banner, and countdown visual ordering in Tk: added `_rtl_tk_visual()` so mixed RTL/number/punctuation lines (`קרב 1:`, `משחק חדש בעוד 59`) render true right-to-left on Windows Tk; used localized defender names (`חלונות`, `ویندوز`, etc.) on the summary and win banners while keeping the ASCII high-score lookup key; and ordered RTL Round Total and Game Total lines right-to-left. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `fce0ccd5c586875ab1f5cd3dad1c35210714dfee7c9501dd8f4f6112c7a1a55a` |
-| `Asteroid_Invaders_in_Space_B.py` | `fce0ccd5c586875ab1f5cd3dad1c35210714dfee7c9501dd8f4f6112c7a1a55a` |
+| `Asteroid_Invaders_on_Earth_A.py` | `8b1670808e4aaf1d17b803ac4cb2873e485849df7a48531040e4e821bbe73b6b` |
+| `Asteroid_Invaders_in_Space_B.py` | `8b1670808e4aaf1d17b803ac4cb2873e485849df7a48531040e4e821bbe73b6b` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

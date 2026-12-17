@@ -476,6 +476,16 @@ Modification log
      (`ۋىندوۋس`), and removed `ar` from `UTC_LABELS` so Arabic also uses
      clean `UTC-6` without bidi scrambling.
      (Some language translations are still being tested.)
+2026-12-17 23:57 UTC
+ 73. Fixed RTL summary, banner, and countdown visual ordering in Tk:
+     - Added `_rtl_tk_visual(text)` to convert logical RTL strings with mixed
+       digits or punctuation (`קרב 1:`, `קרב 1 הסתיים:`, `משחק חדש בעוד 59`)
+       into true right-to-left visual order for Windows Tk's LTR paragraph base.
+     - Used localized defender name (`hw['win']`, e.g. `חלונות` / `ویندوز`) on
+       the summary and win banners while keeping the ASCII high-score lookup key.
+     - Ordered RTL Round Total and Game Total lines right-to-left (label on
+       the right, side names and scores to the left).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1080,6 +1090,37 @@ def is_vertical_clock_lang(lang=None):
 def is_rtl_lang(lang=None):
     code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
     return code in RTL_LANGS
+
+
+def _rtl_tk_visual(text):
+    """Convert a logical RTL string containing mixed digits/punctuation into
+    visual order for Windows Tk canvas text (whose paragraph base is LTR).
+    Pure-RTL multi-word runs stay intact so GDI renders them right-to-left,
+    while trailing colons, numbers, and LTR runs move to the left end."""
+    s = text.replace("\u202b", "").replace("\u202c", "").strip()
+    if not s or not is_rtl_lang():
+        return text
+    # Split into runs: pure RTL words (with internal spaces/gershayim) vs non-RTL tokens (digits, ':', Latin)
+    import re as _re
+    tokens = _re.findall(r'[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc״׳"\'\-]+|\d[\d,.]*|[:!?]+|[^\s\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc:!?]+', s)
+    # Merge adjacent pure-RTL runs separated by spaces so GDI lays out Hebrew/Arabic phrases naturally RTL
+    def _is_rtl_tok(t):
+        return any("\u0590" <= ch <= "\u08ff" or "\ufb1d" <= ch <= "\ufeff" for ch in t)
+    chunks = []
+    for tok in tokens:
+        if _is_rtl_tok(tok) and chunks and _is_rtl_tok(chunks[-1]):
+            chunks[-1] = chunks[-1] + " " + tok
+        else:
+            chunks.append(tok)
+    if len(chunks) <= 1:
+        return s
+    chunks.reverse()
+    out = []
+    for i, ch in enumerate(chunks):
+        if i > 0 and ch not in (":", "!", "?") and chunks[i - 1] not in (":", "!", "?"):
+            out.append(" ")
+        out.append(ch)
+    return "".join(out)
 
 
 def ui_text(key, lang=None, **kwargs):
@@ -5300,18 +5341,20 @@ class DesktopInvaders:
         self.round_winner = "ufo"
         if self.board_after_short_round():
             return
-        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
-        # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         hw = hud_words()
-        line1 = ui_text("round_over", n=self.round_no())
-        line2 = ui_text("won", side=hw["ufo"])
+        dname = {"windows": hw["win"], "linux": "TUX"}.get(self.theme, "CAR")
+        # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
+        line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
+        line2 = _rtl_tk_visual(ui_text("won", side=hw["ufo"]))
+        rt_txt = (f"{format_score(self.score_ufo)} {_rtl_tk_visual(ui_text('round_total'))}"
+                  if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_ufo)}")
         big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
         self.banner_items.extend(vtext(self.canvas, line1, px + pw / 2, py + ph * 0.38,
                                        big, width=3, tags=("banner",)))
         self.banner_items.extend(vtext(self.canvas, line2, px + pw / 2, py + ph * 0.38 + big * 1.4,
                                        big, width=3, tags=("banner",)))
         # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_ufo)
-        self.banner_items.extend(vtext(self.canvas, f"{ui_text('round_total')} {format_score(self.score_ufo)}",
+        self.banner_items.extend(vtext(self.canvas, rt_txt,
                                        px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
         self.banner_items = self._box_behind(self.banner_items, pad_x=28, pad_y=18, tag="banner") + self.banner_items
@@ -5354,22 +5397,25 @@ class DesktopInvaders:
         px, py, pw, ph = self.prim
         big = max(30, int(ph / 13))
         mid = max(14, int(ph / 42))
-        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        hw = hud_words()
+        dname = {"windows": hw["win"], "linux": "TUX"}.get(self.theme, "CAR")
         self._clear_items(self.banner_items)
         self.banner_items = []
         self.round_winner = "def"
         if self.board_after_short_round():
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
-        line1 = ui_text("round_over", n=self.round_no())
-        line2 = ui_text("won", side=dname)
+        line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
+        line2 = _rtl_tk_visual(ui_text("won", side=dname))
+        rt_txt = (f"{format_score(self.score_def)} {_rtl_tk_visual(ui_text('round_total'))}"
+                  if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_def)}")
         big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
         self.banner_items.extend(vtext(self.canvas, line1, px + pw / 2, py + ph * 0.38,
                                        big, width=3, tags=("banner",)))
         self.banner_items.extend(vtext(self.canvas, line2, px + pw / 2, py + ph * 0.38 + big * 1.4,
                                        big, width=3, tags=("banner",)))
         # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_def)
-        self.banner_items.extend(vtext(self.canvas, f"{ui_text('round_total')} {format_score(self.score_def)}",
+        self.banner_items.extend(vtext(self.canvas, rt_txt,
                                        px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
         self.banner_items = self._box_behind(self.banner_items, pad_x=28, pad_y=18, tag="banner") + self.banner_items
@@ -5404,17 +5450,24 @@ class DesktopInvaders:
         u, d = self.banked_scores()
         w = getattr(self, "round_winner", None)
         hw = hud_words()
-        gt = ui_text("game_total")
+        d_disp = hw["win"] if dname == "WIN" else dname
+        rtl = is_rtl_lang()
+        gt = _rtl_tk_visual(ui_text("game_total")) if rtl else ui_text("game_total")
         if w == "tie":
-            return [ui_text("tie")]
+            return [_rtl_tk_visual(ui_text("tie")) if rtl else ui_text("tie")]
         # Cindy 18:48/18:49 UTC Dec 16: only the winner, shown as its GAME TOTAL (the running
         # total on the high-score board, including this round)
         if w == "ufo":
-            return [f"{gt}  {hw['ufo']} {format_score(self.game_total('UFO', u))}"]
+            sc = format_score(self.game_total('UFO', u))
+            return [f"{sc} {hw['ufo']}  {gt}" if rtl else f"{gt}  {hw['ufo']} {sc}"]
         if w == "def":
-            return [f"{gt}  {dname} {format_score(self.game_total(dname, d))}"]
-        return [f"{gt}  {hw['ufo']} {format_score(self.game_total('UFO', 0))}   "
-                f"{dname} {format_score(self.game_total(dname, 0))}"]
+            sc = format_score(self.game_total(dname, d))
+            return [f"{sc} {d_disp}  {gt}" if rtl else f"{gt}  {d_disp} {sc}"]
+        su = format_score(self.game_total('UFO', 0))
+        sd = format_score(self.game_total(dname, 0))
+        if rtl:
+            return [f"{sd} {d_disp}   {su} {hw['ufo']}  {gt}"]
+        return [f"{gt}  {hw['ufo']} {su}   {d_disp} {sd}"]
 
     def game_total(self, name, added):
         """Running total for one side over the high-score window, plus this
@@ -5506,13 +5559,19 @@ class DesktopInvaders:
         rtl = is_rtl_lang()
         raw_head = getattr(self, "board_heading", "GAME TIME OVER")
         head_key = "game_over" if raw_head == "GAME OVER" else "game_time_over"
-        line1, line2 = ui_text("round_hdr", n=n), ui_text(head_key)
+        line1 = _rtl_tk_visual(ui_text("round_hdr", n=n)) if rtl else ui_text("round_hdr", n=n)
+        line2 = _rtl_tk_visual(ui_text(head_key)) if rtl else ui_text(head_key)
         tsz = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
         add(vtext(self.canvas, line1, cx, y, tsz, width=3, tags=("board",)))
         y += tsz * 1.4
         add(vtext(self.canvas, line2, cx, y, tsz, width=3, tags=("board",)))
         y += big * 1.7
-        rt_line = f"{ui_text('round_total')}   {hw['ufo']} {format_score(self.score_ufo)}     {dname} {format_score(self.score_def)}"
+        d_disp = hw["win"] if dname == "WIN" else dname
+        if rtl:
+            rt_lbl = _rtl_tk_visual(ui_text("round_total"))
+            rt_line = f"{format_score(self.score_def)} {d_disp}     {format_score(self.score_ufo)} {hw['ufo']}   {rt_lbl}"
+        else:
+            rt_line = f"{ui_text('round_total')}   {hw['ufo']} {format_score(self.score_ufo)}     {d_disp} {format_score(self.score_def)}"
         add(vtext(self.canvas, rt_line, cx, y, mid, tags=("board",)))
         y += mid * 1.6
         for line in self.bank_lines(dname):
@@ -5541,7 +5600,8 @@ class DesktopInvaders:
 
     def step_timeover(self, now, dt):
         left = max(0, int(math.ceil(self.timeover_end - now)))
-        text = ui_text("new_game_in", s=f"{left:02d}")
+        raw_text = ui_text("new_game_in", s=f"{left:02d}")
+        text = _rtl_tk_visual(raw_text) if is_rtl_lang() else raw_text
         if text != self.countdown_text:
             self._clear_items(self.countdown_items)
             px, py, pw, ph = self.prim
