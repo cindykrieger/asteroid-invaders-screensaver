@@ -47,6 +47,10 @@ Modification log
   8. Every time stamp in the program is now UTC (UTC+0) and labeled UTC:
      this log, the dated notes in the code, the --log console lines, and the
      dates saved with the game records.
+2026-12-17 03:26 UTC
+  9. No more flashing or fading: "...Locking Screen Now..." shows steadily,
+     once, during the wait after the desktop appears.  As soon as the game is
+     ready the words disappear at once and the game starts right away.
 
 What you see
 ------------
@@ -1534,10 +1538,10 @@ def windows_keep_awake(on):
         return False
 
 
-# Cindy 03:15 UTC Dec 17: "...Locking Screen Now..." flashes in the dead time after
+# Cindy 03:15 UTC Dec 17 (changed 03:26 UTC): "...Locking Screen Now..." shows (no flashing) in the dead time after
 # the desktop appears and before the game shows up.  It runs as its own tiny
-# process so it keeps flashing while the game is busy getting ready; when the
-# game is up we close its stdin and it fades away and quits.
+# process so it stays up while the game is busy getting ready; when the game
+# is ready we close its stdin, it disappears at once, and the game starts.
 LOCK_FLASH_CODE = r"""
 import sys, threading, time, tkinter as tk
 done = threading.Event()
@@ -1565,24 +1569,12 @@ items = []
 for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
     items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
 items.append(c.create_text(w//2, h//2, text=t, font=f, fill="#ffffff"))
-state = {"on": True, "t0": time.monotonic()}
-def flash():
-    if done.is_set() or time.monotonic() - state["t0"] > 90:
-        return fade(1.0)
-    state["on"] = not state["on"]
-    for i in items:
-        c.itemconfigure(i, state="normal" if state["on"] else "hidden")
-    r.after(350 if state["on"] else 200, flash)
-def fade(a):
-    for i in items:
-        c.itemconfigure(i, state="normal")
-    a -= 0.08
-    if a <= 0:
+t0 = time.monotonic()
+def check():
+    if done.is_set() or time.monotonic() - t0 > 90:
         r.destroy(); return
-    try: r.attributes("-alpha", a)
-    except Exception: r.destroy(); return
-    r.after(60, lambda: fade(a))
-r.after(350, flash)
+    r.after(40, check)
+r.after(40, check)
 r.mainloop()
 """
 
@@ -1605,17 +1597,22 @@ def start_lock_flash():
         return None
 
 
-def stop_lock_flash(proc):
-    """Tell the flashing window to fade away and quit."""
+def stop_lock_flash(proc, wait=False):
+    """Tell the words window to close at once; optionally wait until it is gone."""
     if proc is None:
         return
     try:
         proc.stdin.close()
     except Exception:
+        pass
+    if wait:
         try:
-            proc.kill()
+            proc.wait(0.5)
         except Exception:
-            pass
+            try:
+                proc.kill()
+            except Exception:
+                pass
 
 
 class ScreenImage:
@@ -4842,6 +4839,11 @@ class DesktopInvaders:
         self.frame_no = 0
         self.last = time.monotonic()
         self.phase = "play"
+        flash_was_up = self._lock_flash is not None
+        if flash_was_up:
+            # Cindy 03:26 UTC Dec 17: the words go away, then the game starts at once
+            stop_lock_flash(self._lock_flash, wait=True)
+            self._lock_flash = None
         root.update()
         if self.win_api and not self.demo and not self.args.no_hook:
             if not self.win_api.install_keyboard_hook():
@@ -4854,11 +4856,8 @@ class DesktopInvaders:
             pass
         self.start_round()
         self.update_hud(force=True)
-        if self._lock_flash is not None:
-            stop_lock_flash(self._lock_flash)   # game is up: words fade away
-            self._lock_flash = None
-        else:
-            self._show_locking_note()           # fallback if the flash window could not start
+        if not flash_was_up and IS_WINDOWS and not self.demo:
+            self._show_locking_note()           # fallback if the words window could not start
         if not self.demo:
             self._keepalive_id = root.after(KEEPALIVE_MS, self._keepalive)
         self._tick_id = root.after(self.frame_ms, self.tick)

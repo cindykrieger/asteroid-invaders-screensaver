@@ -13,7 +13,7 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 ## Usage notes
 
-- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." flashes during the few seconds the game takes to get ready, then fades away when the game appears, so you can walk away right away knowing it is working.
+- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." shows once, steadily, while the game gets ready; the moment it disappears the game starts, so you can walk away right away knowing it is working.
 - **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
 - **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
 - **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
@@ -49,6 +49,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 **2026-12-17, 03:20 UTC**
 
 7. Every time stamp in the program is now UTC (UTC+0) and labeled UTC: the program's modification log, the dated notes in the code, the `--log` console lines, and the dates saved with the game records. The dates in this log are UTC too.
+
+**2026-12-17, 03:26 UTC**
+
+8. No more flashing or fading. "...Locking Screen Now..." shows steadily, once, during the wait after the desktop appears. As soon as the game is ready the words disappear at once and the game starts right away.
 
 ## License
 
