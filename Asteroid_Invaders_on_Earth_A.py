@@ -223,6 +223,66 @@ Modification log
      files when they are in the same folder, and uses the icons
      "Asteroids A.ico" and "Asteroids B.ico", or asteroids_sc.ico and
      asteroids_saucer.ico when those are what is there.  A file with any other name works exactly as before.
+2026-12-17 18:44 UTC
+ 40. Version B (black background) now shows a muted medium gray (#808080)
+     vertical date down the left edge ("2026Dec17" format) and a vertical
+     24-hour clock with hours, minutes, seconds and time zone down the right
+     edge (e.g. "12:44:00 CST"), in a font size comparable to the Windows
+     lock-screen date and time without filling the screen top to bottom.
+     Both appear once the icons start to panic and sit behind the gameplay.
+     Version A is unchanged for now while B is tried first.
+2026-12-17 18:50 UTC
+ 41. Version B side clock readability update: flipped the left-edge vertical
+     date 180 degrees (angle 270 -> 90) so the bottom of the letters faces the
+     inside of the screen on both sides (the right-edge time stays at angle
+     270, where its bottom already faces inward), and increased the font size
+     by 25% (from 5.2% to 6.5% of screen height, minimum 40 px).
+2026-12-17 18:54 UTC
+ 42. Version B side clock polish: increased the font size another 25% (from
+     6.5% to 8.125% of screen height, minimum 50 px), added spaces in the date
+     format ("2026 Dec 17", keeping single-digit days zero-padded like "03"),
+     and switched the side clock font to Consolas on Windows (DejaVu Sans Mono
+     on Linux) so every zero renders with a diagonal slash through it.
+2026-12-17 18:57 UTC
+ 43. Version B clock layout trial: moved the muted medium gray (#808080)
+     Consolas clock from the left and right edges to a single horizontal line
+     centered along the bottom of the screen, showing time first and then date
+     (e.g. "12:56:00 CST    2026 Dec 17"), at the same size (8.125% of screen
+     height, capped to fit narrower screens) and still starting after icon
+     panic behind the gameplay.
+2026-12-17 18:59 UTC
+ 44. Leaderboard now fills all 10 positions with artificial competitors
+     (MIN_RIVALS raised from 4 to 10, and any existing scores file with fewer
+     than 10 rivals is topped up right away on the next leaderboard update so
+     no rows are left empty).
+2026-12-17 19:01 UTC
+ 45. Zero-gravity walls in Version B (Space): when brick walls dissolve,
+     collapse, or take hits on the black space background, brick chunks,
+     debris, and chip sparks now have zero gravity and drift weightlessly in
+     random directions instead of falling downward.  Version A (Earth) keeps
+     normal downward gravity.
+2026-12-17 19:03 UTC
+ 46. Version B (Space) zero-gravity wall dissolution and debris now radiate
+     outward in polar coordinates from the center of the walled structure, with
+     each particle's radial travel distance drawn from a Weibull distribution
+     (scale * Exp(1)^(1/k), k = 1.5) for brick chunks, fragments, leaking sand
+     grains, and bullet chip sparks.  Version A (Earth) is unchanged.
+2026-12-17 19:06 UTC
+ 47. Version B bottom clock order swapped to date first, then 24-hour time and
+     time zone (e.g. "2026 Dec 17    13:06:00 CST").
+2026-12-17 19:07 UTC
+ 48. Side/bottom clock month abbreviation now follows the system's Windows/OS
+     time locale (via locale.setlocale(LC_TIME, "") and strftime("%b"),
+     falling back to English three-letter month names if unavailable).
+2026-12-17 19:24 UTC
+ 49. Version A (Earth) now also displays the horizontal bottom date and 24-hour
+     time clock after icon panic (same Consolas font, locale month, and layout
+     as Version B, layered behind the gameplay).  Its colour is chosen per
+     launch from black (#000000), white (#ffffff), or gray (#808080) by
+     sampling the underlying background pixels behind the clock strip and
+     picking whichever colour has the highest 10th-percentile WCAG contrast
+     ratio across that region (white on dark, black on light, gray on mixed
+     high-contrast backgrounds).  Version B keeps muted medium gray (#808080).
 
 What you see
 ------------
@@ -273,10 +333,12 @@ limits global grabs.  Use the operating system lock for strong protection.
 
 import argparse
 import base64
+import datetime
 import getpass
 import hashlib
 import hmac
 import json
+import locale
 import math
 import os
 import random
@@ -306,6 +368,52 @@ IS_LINUX = sys.platform.startswith("linux")
 KEY = "#010101"      # Windows colour key: this colour becomes see-through
 WHITE = "#ffffff"
 DRAW_COLOR = "#ffffff"     # set per launch to contrast with the background
+SIDE_CLOCK_COLOR_B = "#808080"  # Cindy 18:44 UTC Dec 17: muted medium gray for B
+SIDE_CLOCK_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_LC_TIME_INIT = False
+
+
+def _locale_month_abbrev(dt):
+    """Cindy 19:08 UTC Dec 17: month abbreviation matching the OS/Windows
+    LC_TIME locale (falls back to English 3-letter names if unavailable)."""
+    global _LC_TIME_INIT
+    if not _LC_TIME_INIT:
+        _LC_TIME_INIT = True
+        try:
+            locale.setlocale(locale.LC_TIME, "")
+        except locale.Error:
+            pass
+    try:
+        mon = dt.strftime("%b").strip()
+        if mon:
+            return mon
+    except Exception:
+        pass
+    return SIDE_CLOCK_MONTHS[dt.month - 1]
+
+
+def side_clock_texts(now=None):
+    """Cindy 19:08 UTC Dec 17: locale-aware date ('2026 Dec 17', two-digit
+    zero-padded day like '03') and 24-hour clock with seconds and short
+    local time zone ('13:08:00 CST')."""
+    dt = (datetime.datetime.now().astimezone() if now is None
+          else datetime.datetime.fromtimestamp(now).astimezone())
+    date_str = f"{dt.year:04d} {_locale_month_abbrev(dt)} {dt.day:02d}"
+    tz = (dt.tzname() or "").strip()
+    if " " in tz:
+        tz = "".join(w[0].upper() for w in tz.split() if w)
+    if not tz or len(tz) > 6:
+        off = dt.utcoffset()
+        if off is None:
+            tz = "UTC"
+        else:
+            mins = int(round(off.total_seconds() / 60))
+            sign = "+" if mins >= 0 else "-"
+            h, m = divmod(abs(mins), 60)
+            tz = f"UTC{sign}{h}" + (f":{m:02d}" if m else "")
+    time_str = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d} {tz}"
+    return date_str, time_str
 DIM = "#6a6a6a"
 HUD_RED = "#ff3030"       # icons killed (HUD)
 HUD_GREEN = "#30ff30"     # icons still alive (HUD)
@@ -329,6 +437,25 @@ RNG = random.Random()
 def wait_time(mean):
     """Exponential waiting time with the given mean (seconds)."""
     return RNG.expovariate(1.0 / mean)
+
+
+def weibull(scale, shape=1.5):
+    """Weibull random variable with scale lambda and shape k:
+    lambda * Exp(1)^(1/k).  Cindy 19:04 UTC Dec 17: radial travel distance for
+    zero-G Space wall dissolution/debris in polar coordinates."""
+    return scale * (wait_time(1.0) ** (1.0 / shape))
+
+
+def space_radial_velocity(origin_x, origin_y, px, py, life, scale, shape=1.5, jitter=0.0):
+    """Polar-coordinate velocity radiating outward from (origin_x, origin_y)
+    through (px, py), with radial travel distance over `life` drawn from
+    Weibull(scale, shape)."""
+    dx, dy = px - origin_x, py - origin_y
+    theta = math.atan2(dy, dx) if (dx * dx + dy * dy) > 1e-6 else angle()
+    if jitter:
+        theta += angle(-jitter, jitter)
+    vr = weibull(scale, shape) / max(0.05, life)
+    return math.cos(theta) * vr, math.sin(theta) * vr
 
 
 def geometric(p):
@@ -516,7 +643,7 @@ def load_record(path=None):
 # own accounts never do (UFO, WIN, TUX, CAR).
 SCORE_WINDOW = 7 * 24 * 3600.0
 BOARD_SIZE = 10
-MIN_RIVALS = 4
+MIN_RIVALS = BOARD_SIZE
 
 
 def _read_score_file(path):
@@ -642,9 +769,8 @@ def refresh_rivals(games, dname, rival_updates, now=None):
     except (TypeError, ValueError):
         seeded_at = None
     rivals = set(g["name"] for g in live if g["rival"])
-    may_seed = (not rivals) or seeded_at is None or now - seeded_at >= day
     guard = 0
-    while len(rivals) < MIN_RIVALS and may_seed and guard < 50:
+    while len(rivals) < MIN_RIVALS and guard < 50:
         guard += 1
         free = [n for n in names if n not in rivals]
         if not free:
@@ -2958,6 +3084,57 @@ def contrast_colour(img):
     return "#ffffff" if lum < 140 else "#101010"
 
 
+def _srgb_rel_lum(r, g, b):
+    def lin(c):
+        v = c / 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def clock_contrast_colour(img, rect=None):
+    """Cindy 19:25 UTC Dec 17: pick black (#000000), white (#ffffff), or gray
+    (#808080) with the highest 10th-percentile WCAG contrast ratio across the
+    underlying screen background pixels behind the bottom clock strip."""
+    if img is None or img.w <= 0 or img.h <= 0:
+        return DRAW_COLOR
+    if rect is None:
+        x0, y0, x1, y1 = 0, int(img.h * 0.85), img.w, img.h
+    else:
+        x0 = max(0, min(img.w - 1, int(rect[0])))
+        y0 = max(0, min(img.h - 1, int(rect[1])))
+        x1 = max(x0 + 1, min(img.w, int(rect[2])))
+        y1 = max(y0 + 1, min(img.h, int(rect[3])))
+    rw, rh = x1 - x0, y1 - y0
+    stride = max(1, int(math.sqrt(max(1, (rw * rh) / 4000.0))))
+    px = img.px
+    w = img.w
+    lums = []
+    for y in range(y0, y1, stride):
+        row = y * w
+        for x in range(x0, x1, stride):
+            idx = (row + x) * 3
+            lums.append(_srgb_rel_lum(px[idx], px[idx + 1], px[idx + 2]))
+    if not lums:
+        return DRAW_COLOR
+    candidates = (
+        ("#000000", _srgb_rel_lum(0, 0, 0)),
+        ("#ffffff", _srgb_rel_lum(255, 255, 255)),
+        ("#808080", _srgb_rel_lum(128, 128, 128)),
+    )
+    best_col, best_score = "#ffffff", -1.0
+    p10_idx = max(0, int(len(lums) * 0.10))
+    for col, clum in candidates:
+        ratios = sorted(
+            ((clum + 0.05) / (bl + 0.05) if clum >= bl else (bl + 0.05) / (clum + 0.05))
+            for bl in lums
+        )
+        score = ratios[p10_idx]
+        if score > best_score:
+            best_score = score
+            best_col = col
+    return best_col
+
+
 class Pool:
     """Reusable canvas items (bullets / debris) - no per-frame create/delete."""
 
@@ -3157,6 +3334,8 @@ class DesktopInvaders:
         self.hud_items = {}
         self.hud_text = {}
         self.hud_csize = {}
+        self.side_clock_items = {}
+        self.side_clock_state = None
         self.score_ufo = 0
         self.score_def = 0
         self.input_state = None
@@ -4493,6 +4672,58 @@ class DesktopInvaders:
                     self.hud_items[key] = items
                     self.hud_text[key] = text
                     self.hud_csize[key] = csize
+        self.update_side_clock(force=force)
+
+    def update_side_clock(self, force=False):
+        """Cindy 19:25 UTC Dec 17: horizontal bottom-edge date followed by
+        24-hour time + zone in Consolas, starting after icon panic behind the
+        gameplay.  Version B uses muted medium gray (#808080); Version A picks
+        whichever of black (#000000), white (#ffffff), or gray (#808080) has
+        the highest contrast against the underlying background strip."""
+        show = bool(getattr(self, "panic", False))
+        if not show:
+            if self.side_clock_items:
+                for it in self.side_clock_items.values():
+                    self.canvas.delete(it)
+                self.side_clock_items = {}
+                self.side_clock_state = None
+            return
+        dtext, ttext = side_clock_texts()
+        line = f"{dtext}    {ttext}"
+        if not force and self.side_clock_state == line and self.side_clock_items:
+            return
+        px, py, pw, ph = self.prim
+        target_px = max(50, int(round(ph * 0.08125)))
+        max_w_px = max(24, int(round(pw * 0.88 / (max(1, len(line)) * 0.62))))
+        font_px = min(target_px, max_w_px)
+        fam = "Consolas" if IS_WINDOWS else "DejaVu Sans Mono"
+        font = (fam, -font_px)
+        margin = max(24, int(round(font_px * 0.72)))
+        cx = px + pw * 0.50
+        by = py + ph - margin
+        if self.args.background == "black":
+            fill_col = SIDE_CLOCK_COLOR_B
+        else:
+            fill_col = getattr(self, "side_clock_color_a", None)
+            if fill_col is None or force:
+                est_w = min(pw * 0.92, len(line) * font_px * 0.62)
+                rect = (cx - est_w * 0.5, by - font_px * 0.65,
+                        cx + est_w * 0.5, by + font_px * 0.65)
+                fill_col = clock_contrast_colour(getattr(self, "win_clean", None), rect)
+                self.side_clock_color_a = fill_col
+        if not self.side_clock_items or force:
+            for it in self.side_clock_items.values():
+                self.canvas.delete(it)
+            self.side_clock_items = {
+                "clock": self.canvas.create_text(
+                    cx, by, text=line, fill=fill_col,
+                    font=font, angle=0, anchor="c", tags=("side_clock",)),
+            }
+            self.canvas.tag_lower("side_clock")
+            self.canvas.tag_lower("bg")
+        else:
+            self.canvas.itemconfigure(self.side_clock_items["clock"], text=line)
+        self.side_clock_state = line
 
     # ---- spawning ----------------------------------------------------------
     def spawn_saucer(self, small, at=None):
@@ -4827,15 +5058,39 @@ class DesktopInvaders:
         b.items = []
         hz = "sand" if getattr(b, "dashed", False) else "heavy"
         bx, by = b.x + b.w / 2, b.y + b.h / 2
-        # the brick itself drops as a chunk, then breaks into debris
+        # the brick itself breaks loose as a chunk, then splits into debris
+        # (Earth: falls with gravity; Space: radiates outward in polar
+        # coordinates from the wall center with Weibull radial distance)
+        in_space = (self.args.background == "black")
+        wcx = (wall.zone[0] + wall.zone[2]) * 0.5
+        wcy = (wall.zone[1] + wall.zone[3]) * 0.5
         item = self.particles.take()
         if item is not None:
             self.canvas.itemconfigure(item, fill=color, width=3)
-            self.particles.live.append([item, bx, by, exp_signed(25.0), 10.0, 0.0,
-                                        angle(-3, 3), b.w * 0.8, 1.1, 300.0, hz])
-        self.explode(bx, by, n=5 if gentle else 8, color=color,
-                     speed=30 * speed, life=0.9 / speed + 0.4, length=3, gravity=260 * speed,
-                     hazard=hz)
+            if in_space:
+                vx, vy = space_radial_velocity(wcx, wcy, bx, by, life=1.1, scale=75.0, shape=1.5)
+                chunk_grav = 0.0
+            else:
+                vx, vy, chunk_grav = exp_signed(25.0), 10.0, 300.0
+            self.particles.live.append([item, bx, by, vx, vy, 0.0,
+                                        angle(-3, 3), b.w * 0.8, 1.1, chunk_grav, hz])
+        frag_n = 5 if gentle else 8
+        frag_life = 0.9 / speed + 0.4
+        if in_space:
+            for _ in range(frag_n):
+                it = self.particles.take()
+                if it is None:
+                    break
+                self.canvas.itemconfigure(it, fill=color, width=2)
+                life_i = min(frag_life * 2.5, max(0.25, wait_time(frag_life)))
+                vx, vy = space_radial_velocity(
+                    wcx, wcy, bx, by, life=life_i, scale=65.0 * speed, shape=1.5, jitter=0.22)
+                self.particles.live.append([
+                    it, bx, by, vx, vy, angle(), angle(-6, 6), 3.0, life_i, 0.0, hz])
+        else:
+            self.explode(bx, by, n=frag_n, color=color,
+                         speed=30 * speed, life=frag_life, length=3,
+                         gravity=260 * speed, hazard=hz)
 
     def collapse(self, wall):
         # Not every trap destroys what is inside: when it starts collapsing,
@@ -5440,17 +5695,20 @@ class DesktopInvaders:
                     py = b.y + b.h * (1 - min(1.0, b.leak))
                     c.itemconfigure(item, fill=color, width=3)
                     c.tag_raise(item)
+                    grain_life = 1.2 + wait_time(0.6)
                     if self.args.background == "black":
-                        # BC: grains drift off in random directions
-                        ang = angle()
-                        sp = 15.0 + min(45.0, wait_time(25.0))
-                        vx, vy, grav = math.cos(ang) * sp, math.sin(ang) * sp, 0.0
+                        # Space: grains radiate outward from wall center (Weibull distance)
+                        wcx = (w.zone[0] + w.zone[2]) * 0.5
+                        wcy = (w.zone[1] + w.zone[3]) * 0.5
+                        vx, vy = space_radial_velocity(
+                            wcx, wcy, px, py, life=grain_life, scale=70.0, shape=1.5, jitter=0.18)
+                        grav = 0.0
                     else:
-                        # SC: grains fall down
+                        # Earth: grains fall down
                         vx, vy, grav = exp_signed(6.0), 20.0, 220.0
                     self.particles.live.append([item, px, py, vx, vy,
                                                 math.pi / 2, 0.0, 3.0,
-                                                1.2 + wait_time(0.6), grav, "sand"])
+                                                grain_life, grav, "sand"])
                 if b.leak >= 1.0:
                     b.alive = False
                     self.drop_floor_tile(b)
@@ -5549,8 +5807,22 @@ class DesktopInvaders:
                                 self.score_ufo += 10
                                 dead = True
                             else:
-                                self.explode(x, y, n=3, color=MATERIALS[b.material][0],
-                                             speed=40, life=0.5, length=2, gravity=200)
+                                if self.args.background == "black":
+                                    wcx = (w.zone[0] + w.zone[2]) * 0.5
+                                    wcy = (w.zone[1] + w.zone[3]) * 0.5
+                                    col = MATERIALS[b.material][0]
+                                    for _ in range(3):
+                                        it = self.particles.take()
+                                        if it is None:
+                                            break
+                                        c.itemconfigure(it, fill=col, width=2)
+                                        vx, vy = space_radial_velocity(
+                                            wcx, wcy, x, y, life=0.5, scale=50.0, shape=1.5, jitter=0.25)
+                                        self.particles.live.append([
+                                            it, x, y, vx, vy, angle(), angle(-6, 6), 2.0, 0.5, 0.0, None])
+                                else:
+                                    self.explode(x, y, n=3, color=MATERIALS[b.material][0],
+                                                 speed=40, life=0.5, length=2, gravity=200)
                                 dead = True
                             break
                     if dead:
@@ -5977,20 +6249,27 @@ def self_test():
         sp = os.path.join(d, "scores.json")
         t0 = time.time()
         table, ranks = add_scores([("UFO", 1200), ("WIN", 4500)], sp, now=t0)
-        mine = {e["name"]: e["score"] for e in table}
+        def stored_totals(want_rival):
+            tot = {}
+            for g in load_games(sp, now=t0):
+                if bool(g.get("rival")) is want_rival:
+                    tot[g["name"]] = tot.get(g["name"], 0) + g["score"]
+            return tot
+        mine = stored_totals(False)
         check("scores saved and ranked", mine.get("UFO") == 1200 and mine.get("WIN") == 4500
+              and len(table) == BOARD_SIZE
               and all(table[i]["name"] in ("UFO", "WIN") for i in ranks))
         rivals = [e["name"] for e in table if e.get("rival")]
         check("fictional rivals seeded with a number, machine names without",
               len(rivals) >= 1 and all(n[-1].isdigit() for n in rivals)
               and not any(ch.isdigit() for e in table if not e.get("rival")
                           for ch in e["name"]))
-        rival_totals = lambda tb: sorted((e["name"], e["score"]) for e in tb if e.get("rival"))
-        before = rival_totals(table)
+        before = sorted(stored_totals(True).items())
         table2, _ = add_scores([("UFO", 300), ("WIN", 100)], sp, now=t0 + 3600)
         check("rivals unchanged within 24 h, machine totals accumulate",
-              rival_totals(table2) == before
-              and {e["name"]: e["score"] for e in table2}.get("WIN") == 4600)
+              sorted(stored_totals(True).items()) == before
+              and len(table2) == BOARD_SIZE
+              and stored_totals(False).get("WIN") == 4600)
         table3, _ = add_scores([("UFO", 0), ("WIN", 0)], sp, now=t0 + 25 * 3600)
         check("leaderboard after 24 h still lists rivals",
               any(e.get("rival") for e in table3))
@@ -6053,6 +6332,11 @@ def self_test():
     check(f"geometric mean ~4.0 (got {gm:.2f})", 3.85 < gm < 4.15 and min(gs) == 1)
     tr = sum(chance(0.4) for _ in range(n)) / n
     check(f"per-try chance ~0.40 (got {tr:.3f})", 0.38 < tr < 0.42)
+    ws = [weibull(80.0, 1.5) for _ in range(n)]
+    wm = sum(ws) / n
+    w_exp = 80.0 * math.gamma(1.0 + 1.0 / 1.5)
+    check(f"Weibull(80, 1.5) mean ~{w_exp:.1f} (got {wm:.1f})",
+          abs(wm - w_exp) < 2.5 and min(ws) >= 0.0)
     try:
         with open(os.path.abspath(__file__), encoding="utf-8") as fh:
             src = fh.read()
@@ -6083,6 +6367,20 @@ def self_test():
     check("--windows-lock and --custom-password are exclusive", ok)
     check("materials: sand is weakest", all(MATERIALS[m][1] == 1 for m in SAND)
           and MATERIALS["earth"][1] > MATERIALS["red_clay"][1] >= 3)
+    sd, st = side_clock_texts()
+    sd_pad, _ = side_clock_texts(datetime.datetime(2027, 1, 3, 9, 5, 7, tzinfo=datetime.timezone.utc).timestamp())
+    check("side clock formats date as YYYY Mon DD (locale month, zero-padded day) and 24h time with zone",
+          bool(re.match(r"^\d{4} \S+ \d{2}$", sd))
+          and sd_pad.endswith(" 03")
+          and bool(re.match(r"^\d{2}:\d{2}:\d{2} \S+$", st)))
+    dark_bg = ScreenImage(40, 20); dark_bg.px[:] = b"\x10\x10\x10" * (40 * 20)
+    light_bg = ScreenImage(40, 20); light_bg.px[:] = b"\xf0\xf0\xf0" * (40 * 20)
+    mixed_bg = ScreenImage(40, 20)
+    mixed_bg.px[:] = (b"\x00\x00\x00" * 20 + b"\xff\xff\xff" * 20) * 20
+    check("Version A clock picks white on dark, black on light, gray on mixed background",
+          clock_contrast_colour(dark_bg, (0, 0, 40, 20)) == "#ffffff"
+          and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#000000"
+          and clock_contrast_colour(mixed_bg, (0, 0, 40, 20)) == "#808080")
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 

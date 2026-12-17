@@ -176,14 +176,54 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 38. The game and icons are named A and B to match the videos: `Asteroid_Invaders_on_Earth_A.py` and `Asteroid_Invaders_in_Space_B.py`, with `Asteroids A.ico` and `Asteroids B.ico`. The two game files have the same contents; the B file starts on black space because of its name. The shortcut setup uses these files and icons when they are in the same folder.
 
+**2026-12-17, 18:44 UTC**
+
+39. Version B (black background) now shows a muted medium gray (`#808080`) date and 24-hour clock with seconds and local time zone after the icons start to panic, layered behind the gameplay.
+
+**2026-12-17, 18:50 UTC**
+
+40. Adjusted Version B clock readability: flipped the vertical left-edge date 180 degrees so letter bottoms faced inward and increased the font size by 25%.
+
+**2026-12-17, 18:54 UTC**
+
+41. Increased the clock font size another 25%, added spaces to the date (`2026 Dec 17`, keeping single-digit days zero-padded like `03`), and switched the font to `Consolas` on Windows (`DejaVu Sans Mono` on Linux) so every zero renders with a diagonal slash through it.
+
+**2026-12-17, 18:57 UTC**
+
+42. Moved the Version B clock to a single horizontal line centered along the bottom of the screen behind the gameplay (icons, UFOs, and the defender ship fly over it).
+
+**2026-12-17, 18:59 UTC**
+
+43. Leaderboard now fills all 10 positions with artificial competitors (`MIN_RIVALS` raised from 4 to 10, and any existing scores file with fewer than 10 rivals is topped up immediately on the next leaderboard update).
+
+**2026-12-17, 19:01 UTC**
+
+44. Zero-gravity walls in Version B (Space): dissolving or collapsing brick chunks, debris, and bullet chip sparks now have zero gravity instead of falling downward. Version A (Earth) keeps normal downward gravity.
+
+**2026-12-17, 19:03 UTC**
+
+45. Version B (Space) zero-gravity wall dissolution and debris now radiate outward in polar coordinates from the center of the walled structure, with each particle's radial travel distance drawn from a Weibull distribution (`scale * Exp(1)^(1/k)`, `k = 1.5`).
+
+**2026-12-17, 19:06 UTC**
+
+46. Swapped the bottom clock order to date first, then 24-hour time and time zone (e.g. `2026 Dec 17    13:06:00 CST`).
+
+**2026-12-17, 19:07 UTC**
+
+47. Month abbreviations in the bottom clock now follow the computer's Windows/OS `LC_TIME` locale (`strftime("%b")`), falling back to English three-letter names if unavailable.
+
+**2026-12-17, 19:24 UTC**
+
+48. Version A (Earth) now also shows the horizontal bottom date and 24-hour time clock after icon panic behind the gameplay, choosing whichever of black (`#000000`), white (`#ffffff`), or gray (`#808080`) has the highest 10th-percentile WCAG contrast ratio against the underlying background strip behind the clock. Version B keeps muted medium gray (`#808080`).
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `2e965dc423277812eadad83a1a029bdb599669d27011f4d2458c57043230dbd7` |
-| `Asteroid_Invaders_in_Space_B.py` | `2e965dc423277812eadad83a1a029bdb599669d27011f4d2458c57043230dbd7` |
+| `Asteroid_Invaders_on_Earth_A.py` | `d3b8dd359c2de657c32841fc9e9db10a750d7da931db86b4e7c1673844319dd4` |
+| `Asteroid_Invaders_in_Space_B.py` | `d3b8dd359c2de657c32841fc9e9db10a750d7da931db86b4e7c1673844319dd4` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
