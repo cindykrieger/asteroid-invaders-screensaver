@@ -83,6 +83,11 @@ Modification log
      launches, and runs alongside the minimizing, the screen read and the
      wallpaper drawing.  Its C# part is compiled once into a DLL kept in
      %LOCALAPPDATA%\\DesktopInvaders and reused on later starts.
+2026-12-17 04:10 UTC
+ 15. Version B (black background): when "...Locking Screen Now..." goes
+     away, the screen turns black at once and stays black until the game
+     appears, instead of showing the plain desktop.  B also no longer draws
+     the wallpaper, which it never shows.  Version A is unchanged.
 
 What you see
 ------------
@@ -1653,17 +1658,39 @@ for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
     items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
 items.append(c.create_text(w//2, h//2, text=t, font=f, fill="#ffffff"))
 t0 = time.monotonic()
+# Cindy 04:10 UTC Dec 17: version B (black background) turns this window into
+# a full black screen when the words go away, and keeps it up until the game
+# window is ready, so the plain desktop is not left showing.
+black = len(sys.argv) > 1 and sys.argv[1] == "black"
+try:
+    vb = [int(v) for v in sys.argv[2:6]]
+except Exception:
+    vb = []
+if len(vb) != 4:
+    vb = [0, 0, sw, sh]
+covered = [False]
 def check():
-    if done.is_set() or time.monotonic() - t0 > 1.5:   # Cindy 03:56 UTC Dec 17: 1-2 s max
+    if done.is_set():
         r.destroy(); return
+    age = time.monotonic() - t0
+    if age > 1.5:                                       # Cindy 03:56 UTC Dec 17: 1-2 s max
+        if not black or age > 45.0:
+            r.destroy(); return
+        if not covered[0]:
+            covered[0] = True
+            c.delete("all")
+            r.configure(bg="#000000", cursor="none")
+            c.configure(bg="#000000", width=vb[2], height=vb[3])
+            r.geometry("%dx%d%+d%+d" % (vb[2], vb[3], vb[0], vb[1]))
     r.after(40, check)
 r.after(40, check)
 r.mainloop()
 """
 
 
-def start_lock_flash():
-    """Start the flashing '...Locking Screen Now...' window (Windows)."""
+def start_lock_flash(black=False, bounds=None):
+    """Start the '...Locking Screen Now...' window (Windows).  With black=True
+    it becomes a full black screen over 'bounds' when the words go away."""
     try:
         import subprocess
         exe = sys.executable or "pythonw.exe"
@@ -1673,7 +1700,10 @@ def start_lock_flash():
             if os.path.exists(alt):
                 exe = alt
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        return subprocess.Popen([exe, "-c", LOCK_FLASH_CODE], stdin=subprocess.PIPE,
+        extra = []
+        if black:
+            extra = ["black"] + [str(int(v)) for v in (bounds or ())]
+        return subprocess.Popen([exe, "-c", LOCK_FLASH_CODE] + extra, stdin=subprocess.PIPE,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 creationflags=flags)
     except Exception:
@@ -2987,14 +3017,18 @@ class DesktopInvaders:
             self.log(f"screenshot failed: {exc!r}")
             shot = None
         # Cindy 03:15 UTC Dec 17: flash the locking words during the wait that follows
-        self._lock_flash = start_lock_flash()
+        is_black = self.args.background == "black"
+        self._lock_flash = start_lock_flash(is_black, bounds)
         # Cindy 04:05 UTC Dec 17: draw the wallpaper while the icon reader
         # (started at launch) is still working, then collect the icons.
+        # Cindy 04:10 UTC Dec 17: version B never shows the wallpaper, so it
+        # is not drawn there at all.
         wall = None
-        try:
-            wall = wallpaper_canvas(bounds, windows_monitors())
-        except Exception as exc:
-            self.log(f"wallpaper render failed: {exc!r}")
+        if not is_black:
+            try:
+                wall = wallpaper_canvas(bounds, windows_monitors())
+            except Exception as exc:
+                self.log(f"wallpaper render failed: {exc!r}")
         proc, self._icon_proc = self._icon_proc, None
         dump = desktop_icons_finish(proc) if proc is not None else windows_desktop_icons()
         # The first read can fail or come back empty (helper hiccup); retry a

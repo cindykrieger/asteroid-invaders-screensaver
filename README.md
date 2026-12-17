@@ -74,6 +74,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 13. Shorter pause before the game. On the test PC, getting ready took about 7 seconds, 5.8 of them reading the desktop icons and 1 drawing the wallpaper. The icon reader now starts the moment the program launches and runs alongside the minimizing, the screen read and the wallpaper drawing. Its C# part is compiled once into a DLL kept in `%LOCALAPPDATA%\DesktopInvaders` and reused, so a full icon read now takes about 2.5 seconds. This applies to both shortcuts, A and B.
 
+**2026-12-17, 04:10 UTC**
+
+14. Version B (black background): when "...Locking Screen Now..." goes away, the screen turns black at once and stays black until the game appears, instead of showing the plain desktop. B also no longer draws the wallpaper, which it never shows. Version A is unchanged.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.
