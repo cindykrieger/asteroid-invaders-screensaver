@@ -404,6 +404,20 @@ Modification log
  63. Updated Dutch (`nl`) battle/round wording from `WEDSTRIJD` to shorter
      `STRIJD` (`STRIJD {n} VOORBIJ:`, `STRIJD {n}:`, `STRIJDTOTAAL`).
      (Some language translations are still being tested.)
+2026-12-17 23:03 UTC
+ 64. Uniform top-row HUD font and native UTC clock abbreviations:
+     - Added `_locale_uses_system_font()` and updated `vtext()` so whenever the
+       active language has any non-ASCII HUD word (such as Russian, Hebrew,
+       Farsi, Arabic, French, Spanish, CJK), every HUD label including `WIN`
+       renders in the exact same `Consolas` / `DejaVu Sans Mono` bold font and
+       size (with slashed zeros), matching `VFONT`'s slashed zero in ASCII
+       languages.
+     - Added `UTC_LABELS` so languages with an established native abbreviation
+       for UTC use it on the side clock (e.g. `ВСВ` for Russian, `ВКЧ` for
+       Ukrainian, `TUC` for French/Spanish/Portuguese/Italian/Romanian/Catalan,
+       `ΣΠΧ` for Greek, `ت ع م` for Arabic, `זע"מ` for Hebrew), while other
+       non-English locales keep `UTC±h`.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1185,16 +1199,38 @@ def _windows_locale_date(dt):
     return None
 
 
-def _format_gmt_offset(dt):
+UTC_LABELS = {
+    "ru": "ВСВ",    # Всемирное координированное время
+    "uk": "ВКЧ",    # Всесвітній координований час
+    "be": "СКЧ",    # Сусветны каардынаваны час
+    "bg": "КУВ",    # Координирано универсално време
+    "sr": "КУВ",    # Координисано универзално време
+    "mk": "КУВ",    # Координирано универзално време
+    "fr": "TUC",    # Temps universel coordonné
+    "es": "TUC",    # Tiempo universal coordinado
+    "pt": "TUC",    # Tempo Universal Coordenado
+    "it": "TUC",    # Tempo coordinato universale
+    "ro": "TUC",    # Timpul universal coordonat
+    "ca": "TUC",    # Temps universal coordinat
+    "gl": "TUC",    # Tempo universal coordinado
+    "el": "ΣΠΧ",    # Συντονισμένος Παγκόσμιος Χρόνος
+    "ar": "ت ع م",  # التوقيت العالمي المنسق
+    "he": 'זע"מ',   # זמן עולמי מתואם
+    "iw": 'זע"מ',
+}
+
+
+def _format_gmt_offset(dt, lang="en"):
     off = dt.utcoffset()
     if off is None:
-        return "UTC"
+        return UTC_LABELS.get(lang, "UTC")
     mins = int(round(off.total_seconds() / 60))
     if mins == 0:
-        return "UTC"
+        return UTC_LABELS.get(lang, "UTC")
     sign = "+" if mins >= 0 else "-"
     h, m = divmod(abs(mins), 60)
-    return f"UTC{sign}{h}" + (f":{m:02d}" if m else "")
+    label = UTC_LABELS.get(lang, "UTC")
+    return f"{label}{sign}{h}" + (f":{m:02d}" if m else "")
 
 
 def side_clock_texts(now=None, lang=None):
@@ -1208,7 +1244,7 @@ def side_clock_texts(now=None, lang=None):
     date_str = win_date or f"{dt.year:04d} {_locale_month_abbrev(dt)} {dt.day:02d}"
     code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
     if code != "en":
-        tz = _format_gmt_offset(dt)
+        tz = _format_gmt_offset(dt, code)
     else:
         tz = (dt.tzname() or "").strip()
         if " " in tz:
@@ -1693,15 +1729,24 @@ def vtext_width(text, size):
     return max(0.0, len(text) * 6 * u - 2 * u)
 
 
+def _locale_uses_system_font(lang=None):
+    """True when the active language's HUD words use any character outside the
+    ASCII VFONT table, so every HUD label (including WIN/TUX) shares the same
+    Consolas / DejaVu Sans Mono bold font and size with slashed zeros."""
+    words = HUD_WORDS.get(lang or _system_lang_code(), HUD_WORDS["en"])
+    vals = words.values() if isinstance(words, dict) else words
+    return any(ch not in VFONT for w in vals for ch in str(w).upper())
+
+
 def vtext(canvas, text, x, y, size, anchor="c", fill=None, width=2, tags=("hud",)):
     if fill is None:
         fill = TEXT_COLOR
     """Draw text with line segments; returns the list of canvas items.
     anchor: 'c' centred on x, 'w' starts at x, 'e' ends at x; y is the top.
-    Falls back to a crisp system font when a localized string contains
-    accented or non-Latin characters outside VFONT."""
+    Uses a uniform monospace system font (with slashed zero) whenever the text
+    or the active locale's HUD contains characters outside VFONT."""
     text = text.upper()
-    if any(ch not in VFONT for ch in text):
+    if any(ch not in VFONT for ch in text) or _locale_uses_system_font():
         tk_anchor = {"c": "n", "w": "nw", "e": "ne"}.get(anchor, "n")
         fam = "Consolas" if IS_WINDOWS else "DejaVu Sans Mono"
         fsize = max(8, int(round(size * 0.92)))
