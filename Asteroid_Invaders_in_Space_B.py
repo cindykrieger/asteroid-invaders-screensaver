@@ -331,6 +331,22 @@ Modification log
      so HUD words, month abbreviations, and leaderboard thousands
      separators all stay in sync with the user's Windows Regional Format
      even when Windows itself is running an English UI or US keyboard.
+2026-12-17 21:40 UTC
+ 58. Full on-screen localization and right-to-left (RTL) display support:
+     - Translated "...Locking Screen Now..." (both the startup flash window
+       and the in-game overlay) as well as all round-over and leaderboard
+       headings (ROUND OVER, WON, ROUND TOTAL, GAME TOTAL, TIE, GAME TIME
+       OVER, GAME OVER, HIGH SCORES, NEW GAME IN) across all supported
+       languages, and formatted round/game score totals with the locale
+       thousands separator.
+     - Added Mongolian (mn), Inuktitut (iu), and Kalaallisut/Greenlandic
+       (kl) alongside Modern Standard Arabic (ar), Hebrew (he), Russian
+       (ru), Japanese (ja), Simplified Chinese (zh), Korean (ko), French
+       (fr), German (de), and all other supported locales.
+     - Added right-to-left (RTL) layout mirroring and Unicode BiDi framing
+       for Arabic (ar), Hebrew (he), Persian (fa), and Urdu (ur) in the top
+       HUD, stat counters, and leaderboard rows.
+     - Note: some of the language translations are still being tested.
 
 What you see
 ------------
@@ -453,7 +469,421 @@ HUD_WORDS = {
     "hi": {"dead": "मृत", "aliens": "एलियन", "ufo": "यूएफओ", "win": "WIN", "icons": "आइकन"},
     "vi": {"dead": "CHẾT", "aliens": "NGOÀI HT", "ufo": "UFO", "win": "WIN", "icons": "BIỂU TƯỢNG"},
     "id": {"dead": "MATI", "aliens": "ALIEN", "ufo": "UFO", "win": "WIN", "icons": "IKON"},
+    "mn": {"dead": "УСТГАСАН", "aliens": "ХАРЬ ГАРИГ", "ufo": "НМБ", "win": "WIN", "icons": "ДҮРС"},
+    "iu": {"dead": "ᑐᖁᑕᐅᔪᑦ", "aliens": "ᓯᓚᕐᔪᐊᕐᒥᐅᑕᐃᑦ", "ufo": "UFO", "win": "WIN", "icons": "ᓇᓗᓇᐃᒃᑯᑕᐃᑦ"},
+    "kl": {"dead": "TOQUTAT", "aliens": "AVATAARS.", "ufo": "UFO", "win": "WIN", "icons": "ILISARNAUTIT"},
 }
+
+RTL_LANGS = {"ar", "he", "fa", "ur"}
+
+# Full on-screen UI strings (some language translations are still being tested).
+UI_TEXT = {
+    "en": {
+        "locking": "...Locking Screen Now...",
+        "round_over": "ROUND {n} OVER:",
+        "round_hdr": "ROUND {n}:",
+        "won": "{side} WON",
+        "round_total": "ROUND TOTAL",
+        "game_total": "GAME TOTAL",
+        "tie": "TIE: NEITHER SIDE ADDS TO ITS TOTAL",
+        "game_time_over": "GAME TIME OVER",
+        "game_over": "GAME OVER",
+        "high_scores": "HIGH SCORES",
+        "new_game_in": "NEW GAME IN {s}",
+    },
+    "fr": {
+        "locking": "...Verrouillage de l'écran...",
+        "round_over": "MANCHE {n} TERMINÉE :",
+        "round_hdr": "MANCHE {n} :",
+        "won": "{side} GAGNE",
+        "round_total": "TOTAL MANCHE",
+        "game_total": "TOTAL PARTIE",
+        "tie": "ÉGALITÉ : AUCUN POINT AJOUTÉ",
+        "game_time_over": "TEMPS ÉCOULÉ",
+        "game_over": "FIN DE PARTIE",
+        "high_scores": "MEILLEURS SCORES",
+        "new_game_in": "NOUVELLE PARTIE DANS {s}",
+    },
+    "de": {
+        "locking": "...Bildschirm wird gesperrt...",
+        "round_over": "RUNDE {n} VORBEI:",
+        "round_hdr": "RUNDE {n}:",
+        "won": "{side} GEWINNT",
+        "round_total": "RUNDENSUMME",
+        "game_total": "GESAMTPUNKTE",
+        "tie": "UNENTSCHIEDEN: KEINE PUNKTE",
+        "game_time_over": "SPIELZEIT ABGELAUFEN",
+        "game_over": "SPIEL VORBEI",
+        "high_scores": "BESTENLISTE",
+        "new_game_in": "NEUES SPIEL IN {s}",
+    },
+    "es": {
+        "locking": "...Bloqueando pantalla ahora...",
+        "round_over": "RONDA {n} TERMINADA:",
+        "round_hdr": "RONDA {n}:",
+        "won": "{side} GANÓ",
+        "round_total": "TOTAL RONDA",
+        "game_total": "TOTAL JUEGO",
+        "tie": "EMPATE: NADIE SUMA PUNTOS",
+        "game_time_over": "TIEMPO AGOTADO",
+        "game_over": "FIN DEL JUEGO",
+        "high_scores": "MEJORES PUNTUACIONES",
+        "new_game_in": "NUEVA PARTIDA EN {s}",
+    },
+    "it": {
+        "locking": "...Blocco schermo in corso...",
+        "round_over": "ROUND {n} TERMINATO:",
+        "round_hdr": "ROUND {n}:",
+        "won": "{side} VINCE",
+        "round_total": "TOTALE ROUND",
+        "game_total": "TOTALE PARTITA",
+        "tie": "PAREGGIO: NESSUN PUNTO AGGIUNTO",
+        "game_time_over": "TEMPO SCADUTO",
+        "game_over": "FINE PARTITA",
+        "high_scores": "CLASSIFICA",
+        "new_game_in": "NUOVA PARTITA TRA {s}",
+    },
+    "pt": {
+        "locking": "...Bloqueando a tela agora...",
+        "round_over": "RODADA {n} ENCERRADA:",
+        "round_hdr": "RODADA {n}:",
+        "won": "{side} VENCEU",
+        "round_total": "TOTAL DA RODADA",
+        "game_total": "TOTAL DO JOGO",
+        "tie": "EMPATE: NENHUM LADO SOMA PONTOS",
+        "game_time_over": "TEMPO ESGOTADO",
+        "game_over": "FIM DE JOGO",
+        "high_scores": "RECORDES",
+        "new_game_in": "NOVO JOGO EM {s}",
+    },
+    "nl": {
+        "locking": "...Scherm wordt vergrendeld...",
+        "round_over": "RONDE {n} VOORBIJ:",
+        "round_hdr": "RONDE {n}:",
+        "won": "{side} WINT",
+        "round_total": "RONDETOTAAL",
+        "game_total": "SPELTOTAAL",
+        "tie": "GELIJKSPEL: GEEN PUNTEN TOEGEVOEGD",
+        "game_time_over": "SPEELTIJD VOORBIJ",
+        "game_over": "SPEL VOORBIJ",
+        "high_scores": "TOP SCORES",
+        "new_game_in": "NIEUW SPEL OVER {s}",
+    },
+    "sv": {
+        "locking": "...Låser skärmen nu...",
+        "round_over": "RUNDA {n} SLUT:",
+        "round_hdr": "RUNDA {n}:",
+        "won": "{side} VANN",
+        "round_total": "RUNDTOTAL",
+        "game_total": "SPELTOTAL",
+        "tie": "OAVGJORT: INGA POÄNG TILLAGDA",
+        "game_time_over": "SPELTIDEN SLUT",
+        "game_over": "SPELET SLUT",
+        "high_scores": "TOPPResultat".upper(),
+        "new_game_in": "NYTT SPEL OM {s}",
+    },
+    "no": {
+        "locking": "...Låser skjermen nå...",
+        "round_over": "RUNDE {n} OVER:",
+        "round_hdr": "RUNDE {n}:",
+        "won": "{side} VANT",
+        "round_total": "RUNDETOTAL",
+        "game_total": "SPILLTOTAL",
+        "tie": "UAVGJORT: INGEN POENG LAGT TIL",
+        "game_time_over": "SPILLETID OVER",
+        "game_over": "SPILLET OVER",
+        "high_scores": "TOPP-POENG",
+        "new_game_in": "NYTT SPILL OM {s}",
+    },
+    "da": {
+        "locking": "...Låser skærmen nu...",
+        "round_over": "RUNDE {n} SLUT:",
+        "round_hdr": "RUNDE {n}:",
+        "won": "{side} VANDT",
+        "round_total": "RUNDETOTAL",
+        "game_total": "SPILTOTAL",
+        "tie": "UAFGJORT: INGEN POINT TILFØJET",
+        "game_time_over": "SPILLETID UDLØBET",
+        "game_over": "SPILLET SLUT",
+        "high_scores": "TOPSCORER",
+        "new_game_in": "NYT SPIL OM {s}",
+    },
+    "fi": {
+        "locking": "...Lukitaan näyttö nyt...",
+        "round_over": "KIERROS {n} PÄÄTTYI:",
+        "round_hdr": "KIERROS {n}:",
+        "won": "{side} VOITTI",
+        "round_total": "KIERROKSEN PISTEET",
+        "game_total": "KOKONAISPISTEET",
+        "tie": "TASAPELI: EI PISTEITÄ",
+        "game_time_over": "PELIAIKA PÄÄTTYI",
+        "game_over": "PELI PÄÄTTYI",
+        "high_scores": "PARHAAT PISTEET",
+        "new_game_in": "UUSI PELI {s} S",
+    },
+    "pl": {
+        "locking": "...Blokowanie ekranu...",
+        "round_over": "RUNDA {n} ZAKOŃCZONA:",
+        "round_hdr": "RUNDA {n}:",
+        "won": "{side} WYGRYWA",
+        "round_total": "SUMA RUNDY",
+        "game_total": "SUMA GRY",
+        "tie": "REMIS: BRAK PUNKTÓW",
+        "game_time_over": "CZAS GRY MINĄŁ",
+        "game_over": "KONIEC GRY",
+        "high_scores": "NAJLEPSZE WYNIKI",
+        "new_game_in": "NOWA GRA ZA {s}",
+    },
+    "cs": {
+        "locking": "...Zamykání obrazovky...",
+        "round_over": "KOLO {n} SKONČILO:",
+        "round_hdr": "KOLO {n}:",
+        "won": "{side} VYHRÁL",
+        "round_total": "SOUČET KOLA",
+        "game_total": "CELKOVÉ SKÓRE",
+        "tie": "REMÍZA: ŽÁDNÉ BODY NEPŘIČTENY",
+        "game_time_over": "ČAS HRY VYPRŠEL",
+        "game_over": "KONEC HRY",
+        "high_scores": "NEJLEPŠÍ SKÓRE",
+        "new_game_in": "NOVÁ HRA ZA {s}",
+    },
+    "tr": {
+        "locking": "...Ekran şimdi kilitleniyor...",
+        "round_over": "TUR {n} BİTTİ:",
+        "round_hdr": "TUR {n}:",
+        "won": "{side} KAZANDI",
+        "round_total": "TUR TOPLAMI",
+        "game_total": "OYUN TOPLAMI",
+        "tie": "BERABERE: PUAN EKLENMEDİ",
+        "game_time_over": "OYUN SÜRESİ BİTTİ",
+        "game_over": "OYUN BİTTİ",
+        "high_scores": "EN YÜKSEK SKORLAR",
+        "new_game_in": "YENİ OYUN {s}",
+    },
+    "ro": {
+        "locking": "...Se blochează ecranul...",
+        "round_over": "RUNDA {n} S-A TERMINAT:",
+        "round_hdr": "RUNDA {n}:",
+        "won": "{side} A CÂȘTIGAT",
+        "round_total": "TOTAL RUNDĂ",
+        "game_total": "TOTAL JOC",
+        "tie": "EGALITATE: FĂRĂ PUNCTE",
+        "game_time_over": "TIMPUL A EXPIRAT",
+        "game_over": "SFÂRȘIT DE JOC",
+        "high_scores": "SCORURI MARI",
+        "new_game_in": "JOC NOU ÎN {s}",
+    },
+    "hu": {
+        "locking": "...Képernyő zárolása...",
+        "round_over": "{n}. KÖR VÉGE:",
+        "round_hdr": "{n}. KÖR:",
+        "won": "{side} NYERT",
+        "round_total": "KÖR ÖSSZESEN",
+        "game_total": "JÁTÉK ÖSSZESEN",
+        "tie": "DÖNTETLEN: NINCS PONT",
+        "game_time_over": "LEJÁRT A JÁTÉKIDŐ",
+        "game_over": "JÁTÉK VÉGE",
+        "high_scores": "RANGLISTA",
+        "new_game_in": "ÚJ JÁTÉK {s} MP",
+    },
+    "ru": {
+        "locking": "...Блокировка экрана...",
+        "round_over": "РАУНД {n} ОКОНЧЕН:",
+        "round_hdr": "РАУНД {n}:",
+        "won": "ПОБЕДИЛ {side}",
+        "round_total": "ИТОГ РАУНДА",
+        "game_total": "ОБЩИЙ СЧЁТ",
+        "tie": "НИЧЬЯ: ОЧКИ НЕ НАЧИСЛЕНЫ",
+        "game_time_over": "ВРЕМЯ ИГРЫ ИСТЕКЛО",
+        "game_over": "КОНЕЦ ИГРЫ",
+        "high_scores": "РЕКОРДЫ",
+        "new_game_in": "НОВАЯ ИГРА ЧЕРЕЗ {s}",
+    },
+    "uk": {
+        "locking": "...Блокування екрана...",
+        "round_over": "РАУНД {n} ЗАВЕРШЕНО:",
+        "round_hdr": "РАУНД {n}:",
+        "won": "ПЕРЕМІГ {side}",
+        "round_total": "ПІДСУМОК РАУНДУ",
+        "game_total": "ЗАГАЛЬНИЙ РАХУНОК",
+        "tie": "НІЧИЯ: БАЛИ НЕ НАРАХОВАНО",
+        "game_time_over": "ЧАС ГРИ ВИЧЕРПАНО",
+        "game_over": "КІНЕЦЬ ГРИ",
+        "high_scores": "РЕКОРДИ",
+        "new_game_in": "НОВА ГРА ЧЕРЕЗ {s}",
+    },
+    "el": {
+        "locking": "...Κλείδωμα οθόνης τώρα...",
+        "round_over": "ΤΕΛΟΣ ΓΥΡΟΥ {n}:",
+        "round_hdr": "ΓΥΡΟΣ {n}:",
+        "won": "ΝΙΚΗΤΗΣ {side}",
+        "round_total": "ΣΥΝΟΛΟ ΓΥΡΟΥ",
+        "game_total": "ΣΥΝΟΛΟ ΠΑΙΧΝΙΔΙΟΥ",
+        "tie": "ΙΣΟΠΑΛΙΑ: ΧΩΡΙΣ ΠΟΝΤΟΥΣ",
+        "game_time_over": "ΛΗΞΗ ΧΡΟΝΟΥ",
+        "game_over": "ΤΕΛΟΣ ΠΑΙΧΝΙΔΙΟΥ",
+        "high_scores": "ΚΟΡΥΦΑΙΑ ΣΚΟΡ",
+        "new_game_in": "ΝΕΟ ΠΑΙΧΝΙΔΙ ΣΕ {s}",
+    },
+    "ja": {
+        "locking": "...画面をロック中...",
+        "round_over": "ラウンド {n} 終了:",
+        "round_hdr": "ラウンド {n}:",
+        "won": "{side} の勝利",
+        "round_total": "ラウンド合計",
+        "game_total": "ゲーム合計",
+        "tie": "引き分け: 得点加算なし",
+        "game_time_over": "タイムアップ",
+        "game_over": "ゲームオーバー",
+        "high_scores": "ハイスコア",
+        "new_game_in": "次のゲームまで {s}",
+    },
+    "zh": {
+        "locking": "...正在锁定屏幕...",
+        "round_over": "第 {n} 回合结束:",
+        "round_hdr": "第 {n} 回合:",
+        "won": "{side} 获胜",
+        "round_total": "本回合总分",
+        "game_total": "游戏总分",
+        "tie": "平局：双方均不加分",
+        "game_time_over": "游戏时间结束",
+        "game_over": "游戏结束",
+        "high_scores": "最高分榜",
+        "new_game_in": "{s} 秒后开始新游戏",
+    },
+    "ko": {
+        "locking": "...화면 잠그는 중...",
+        "round_over": "라운드 {n} 종료:",
+        "round_hdr": "라운드 {n}:",
+        "won": "{side} 승리",
+        "round_total": "라운드 합계",
+        "game_total": "게임 합계",
+        "tie": "무승부: 점수 추가 없음",
+        "game_time_over": "게임 시간 종료",
+        "game_over": "게임 오버",
+        "high_scores": "최고 점수",
+        "new_game_in": "{s}초 후 새 게임",
+    },
+    "mn": {
+        "locking": "...Дэлгэц түгжиж байна...",
+        "round_over": "{n}-Р ҮЕ ДУУСЛАА:",
+        "round_hdr": "{n}-Р ҮЕ:",
+        "won": "{side} ХОЖЛОО",
+        "round_total": "ҮЕИЙН НИЙТ ОНОО",
+        "game_total": "ТОГЛООМЫН НИЙТ",
+        "tie": "ТЭНЦЛЭЭ: ОНОО НЭМЭГДЭХГҮЙ",
+        "game_time_over": "ТОГЛООМЫН ЦАГ ДУУСЛАА",
+        "game_over": "ТОГЛООМ ДУУСЛАА",
+        "high_scores": "ШИЛДЭГ ОНООНУУД",
+        "new_game_in": "ШИНЭ ТОГЛООМ {s} СЕК",
+    },
+    "ar": {
+        "locking": "...جارٍ قفل الشاشة الآن...",
+        "round_over": "انتهت الجولة {n}:",
+        "round_hdr": "الجولة {n}:",
+        "won": "فاز {side}",
+        "round_total": "مجموع الجولة",
+        "game_total": "مجموع اللعبة",
+        "tie": "تعادل: لا تُضاف نقاط لأي طرف",
+        "game_time_over": "انتهى وقت اللعبة",
+        "game_over": "انتهت اللعبة",
+        "high_scores": "أعلى النتائج",
+        "new_game_in": "لعبة جديدة خلال {s}",
+    },
+    "he": {
+        "locking": "...נועל את המסך כעת...",
+        "round_over": "סיבוב {n} הסתיים:",
+        "round_hdr": "סיבוב {n}:",
+        "won": "{side} ניצח",
+        "round_total": "סיכום סיבוב",
+        "game_total": "סיכום משחק",
+        "tie": "תיקו: לא נוספו נקודות",
+        "game_time_over": "זמן המשחק תם",
+        "game_over": "המשחק הסתיים",
+        "high_scores": "שיאים",
+        "new_game_in": "משחק חדש בעוד {s}",
+    },
+    "hi": {
+        "locking": "...स्क्रीन लॉक हो रही है...",
+        "round_over": "राउंड {n} समाप्त:",
+        "round_hdr": "राउंड {n}:",
+        "won": "{side} जीता",
+        "round_total": "राउंड कुल",
+        "game_total": "गेम कुल",
+        "tie": "टाई: कोई अंक नहीं जोड़ा गया",
+        "game_time_over": "खेल का समय समाप्त",
+        "game_over": "खेल समाप्त",
+        "high_scores": "उच्च स्कोर",
+        "new_game_in": "नया खेल {s} में",
+    },
+    "vi": {
+        "locking": "...Đang khóa màn hình...",
+        "round_over": "HẾT VÒNG {n}:",
+        "round_hdr": "VÒNG {n}:",
+        "won": "{side} THẮNG",
+        "round_total": "TỔNG VÒNG",
+        "game_total": "TỔNG TRẬN",
+        "tie": "HÒA: KHÔNG CỘNG ĐIỂM",
+        "game_time_over": "HẾT GIỜ CHƠI",
+        "game_over": "KẾT THÚC",
+        "high_scores": "ĐIỂM CAO",
+        "new_game_in": "VÁN MỚI SAU {s}",
+    },
+    "id": {
+        "locking": "...Mengunci layar sekarang...",
+        "round_over": "RONDE {n} SELESAI:",
+        "round_hdr": "RONDE {n}:",
+        "won": "{side} MENANG",
+        "round_total": "TOTAL RONDE",
+        "game_total": "TOTAL PERMAINAN",
+        "tie": "SERI: TIDAK ADA POIN DITAMBAHKAN",
+        "game_time_over": "WAKTU HABIS",
+        "game_over": "PERMAINAN SELESAI",
+        "high_scores": "SKOR TERTINGGI",
+        "new_game_in": "GAME BARU DALAM {s}",
+    },
+    "iu": {
+        "locking": "...ᖃᕆᑕᐅᔭᖅ ᒪᑐᔭᐅᓕᖅᑐᖅ...",
+        "round_over": "ᐱᙳᐊᕐᓂᖅ {n} ᐃᓱᓕᑦᑐᖅ:",
+        "round_hdr": "ᐱᙳᐊᕐᓂᖅ {n}:",
+        "won": "{side} ᓵᓚᒃᓴᖅᑐᖅ",
+        "round_total": "ᑲᑎᖦᖢᒋᑦ",
+        "game_total": "ᐱᙳᐊᕐᓂᐅᑉ ᑲᑎᖦᖢᒋᑦ",
+        "tie": "ᐊᔾᔨᒌᒃᑑᒃ",
+        "game_time_over": "ᐱᕕᒃᓴᖅ ᐃᓱᓕᑦᑐᖅ",
+        "game_over": "ᐱᙳᐊᕐᓂᖅ ᐃᓱᓕᑦᑐᖅ",
+        "high_scores": "ᖁᑦᑎᖕᓂᖅᐹᑦ",
+        "new_game_in": "ᓄᑖᖅ ᐱᙳᐊᕐᓂᖅ {s}",
+    },
+    "kl": {
+        "locking": "...Skærmi matuneqarpoq...",
+        "round_over": "UNAMMINEQ {n} NAAMMASSIVOQ:",
+        "round_hdr": "UNAMMINEQ {n}:",
+        "won": "{side} AJUGAASOQ",
+        "round_total": "KATILLUGIT",
+        "game_total": "PINNGUARNEQ KATILLUGIT",
+        "tie": "NALIGIIGUT",
+        "game_time_over": "PIFFISSAQ NAAMMASSIVOQ",
+        "game_over": "PINNGUARNEQ NAAMMASSIVOQ",
+        "high_scores": "QUTSINNERPAAT",
+        "new_game_in": "PINNGUARNEQ NUTAAQ {s}",
+    },
+}
+UI_TEXT["nb"] = UI_TEXT["no"]
+UI_TEXT["nn"] = UI_TEXT["no"]
+
+
+def is_rtl_lang(lang=None):
+    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
+    return code in RTL_LANGS
+
+
+def ui_text(key, lang=None, **kwargs):
+    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
+    table = UI_TEXT.get(code, UI_TEXT["en"])
+    tpl = table.get(key, UI_TEXT["en"].get(key, key))
+    out = tpl.format(**kwargs) if kwargs else tpl
+    return f"‫{out}‬" if is_rtl_lang(code) else out
 _HUD_LANG_CACHE = None
 
 
@@ -2487,7 +2917,7 @@ size = max(24, sh // 18)
 w, h = sw, size * 3
 r.geometry("%dx%d+0+%d" % (w, h, (sh - h) // 2))
 c = tk.Canvas(r, width=w, height=h, bg=key, highlightthickness=0); c.pack()
-f = ("Segoe UI", size, "bold"); t = "...Locking Screen Now..."
+import os; f = ("Segoe UI", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "...Locking Screen Now..."
 items = []
 for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
     items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
@@ -2538,9 +2968,11 @@ def start_lock_flash(black=False, bounds=None):
         extra = []
         if black:
             extra = ["black"] + [str(int(v)) for v in (bounds or ())]
+        env = os.environ.copy()
+        env["ASTEROID_LOCK_TEXT"] = ui_text("locking")
         return subprocess.Popen([exe, "-c", LOCK_FLASH_CODE] + extra, stdin=subprocess.PIPE,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                creationflags=flags)
+                                creationflags=flags, env=env)
     except Exception:
         return None
 
@@ -4547,14 +4979,16 @@ class DesktopInvaders:
             return
         dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
-        line1, line2 = f"ROUND {self.round_no()} OVER:", f"UFO WON"
+        hw = hud_words()
+        line1 = ui_text("round_over", n=self.round_no())
+        line2 = ui_text("won", side=hw["ufo"])
         big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
         self.banner_items.extend(vtext(self.canvas, line1, px + pw / 2, py + ph * 0.38,
                                        big, width=3, tags=("banner",)))
         self.banner_items.extend(vtext(self.canvas, line2, px + pw / 2, py + ph * 0.38 + big * 1.4,
                                        big, width=3, tags=("banner",)))
         # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_ufo)
-        self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_ufo:06d}",
+        self.banner_items.extend(vtext(self.canvas, f"{ui_text('round_total')} {format_score(self.score_ufo)}",
                                        px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
         # Cindy 04:59 UTC Dec 17: no GAME TOTAL on short-round banners; game totals
@@ -4603,14 +5037,15 @@ class DesktopInvaders:
         if self.board_after_short_round():
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
-        line1, line2 = f"ROUND {self.round_no()} OVER:", f"{dname} WON"
+        line1 = ui_text("round_over", n=self.round_no())
+        line2 = ui_text("won", side=dname)
         big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
         self.banner_items.extend(vtext(self.canvas, line1, px + pw / 2, py + ph * 0.38,
                                        big, width=3, tags=("banner",)))
         self.banner_items.extend(vtext(self.canvas, line2, px + pw / 2, py + ph * 0.38 + big * 1.4,
                                        big, width=3, tags=("banner",)))
         # Cindy 17:39 UTC Dec 16: show SCORE = round score + bonus (already in score_def)
-        self.banner_items.extend(vtext(self.canvas, f"ROUND TOTAL {self.score_def:06d}",
+        self.banner_items.extend(vtext(self.canvas, f"{ui_text('round_total')} {format_score(self.score_def)}",
                                        px + pw / 2, py + ph * 0.38 + big * 3.0, mid,
                                        tags=("banner",)))
         # Cindy 04:59 UTC Dec 17: no GAME TOTAL on short-round banners; game totals
@@ -4643,16 +5078,18 @@ class DesktopInvaders:
     def bank_lines(self, dname):
         u, d = self.banked_scores()
         w = getattr(self, "round_winner", None)
+        hw = hud_words()
+        gt = ui_text("game_total")
         if w == "tie":
-            return ["TIE: NEITHER SIDE ADDS TO ITS TOTAL"]
+            return [ui_text("tie")]
         # Cindy 18:48/18:49 UTC Dec 16: only the winner, shown as its GAME TOTAL (the running
         # total on the high-score board, including this round)
         if w == "ufo":
-            return [f"GAME TOTAL  UFO {self.game_total('UFO', u):06d}"]
+            return [f"{gt}  {hw['ufo']} {format_score(self.game_total('UFO', u))}"]
         if w == "def":
-            return [f"GAME TOTAL  {dname} {self.game_total(dname, d):06d}"]
-        return [f"GAME TOTAL  UFO {self.game_total('UFO', 0):06d}   "
-                f"{dname} {self.game_total(dname, 0):06d}"]
+            return [f"{gt}  {dname} {format_score(self.game_total(dname, d))}"]
+        return [f"{gt}  {hw['ufo']} {format_score(self.game_total('UFO', 0))}   "
+                f"{dname} {format_score(self.game_total(dname, 0))}"]
 
     def game_total(self, name, added):
         """Running total for one side over the high-score window, plus this
@@ -4740,29 +5177,36 @@ class DesktopInvaders:
         n = self.round_no()
         # Cindy 05:43, 06:14 UTC Dec 17: the board is headed "ROUND 7:" over
         # "GAME TIME OVER" (14-minute round) or "GAME OVER" (fifth short round)
-        line1, line2 = f"ROUND {n}:", getattr(self, "board_heading", "GAME TIME OVER")
+        hw = hud_words()
+        rtl = is_rtl_lang()
+        raw_head = getattr(self, "board_heading", "GAME TIME OVER")
+        head_key = "game_over" if raw_head == "GAME OVER" else "game_time_over"
+        line1, line2 = ui_text("round_hdr", n=n), ui_text(head_key)
         tsz = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
         add(vtext(self.canvas, line1, cx, y, tsz, width=3, tags=("board",)))
         y += tsz * 1.4
         add(vtext(self.canvas, line2, cx, y, tsz, width=3, tags=("board",)))
         y += big * 1.7
-        add(vtext(self.canvas, f"ROUND TOTAL   UFO {self.score_ufo:06d}     {dname} {self.score_def:06d}",
-                  cx, y, mid, tags=("board",)))
+        rt_line = f"{ui_text('round_total')}   {hw['ufo']} {format_score(self.score_ufo)}     {dname} {format_score(self.score_def)}"
+        add(vtext(self.canvas, rt_line, cx, y, mid, tags=("board",)))
         y += mid * 1.6
         for line in self.bank_lines(dname):
             add(vtext(self.canvas, line, cx, y, mid * 0.85, tags=("board",)))
             y += mid * 1.5
         y += mid * 1.1
-        add(vtext(self.canvas, "HIGH SCORES", cx, y, mid, tags=("board",)))
+        add(vtext(self.canvas, ui_text("high_scores"), cx, y, mid, tags=("board",)))
         y += mid * 2.0
         rows = list(table[:BOARD_SIZE])
         # always exactly 10 rows: pad with blank "---" placeholders scoring 0
         while len(rows) < BOARD_SIZE:
             rows.append({"name": "---", "score": 0, "date": ""})
         for i, e in enumerate(rows):
-            mark = ">" if i in ranks else " "
+            mark = "<" if (rtl and i in ranks) else (">" if i in ranks else " ")
             sc_txt = format_score(int(e.get('score', 0)))
-            line = f"{mark}{i + 1:2d}. {e.get('name', '???'):4s}  {sc_txt:>9s}  {e.get('date', '')}"
+            if rtl:
+                line = f"‫{e.get('date', '')}  {sc_txt:>9s}  {e.get('name', '???'):4s}  .{i + 1:2d}{mark}‬"
+            else:
+                line = f"{mark}{i + 1:2d}. {e.get('name', '???'):4s}  {sc_txt:>9s}  {e.get('date', '')}"
             add(vtext(self.canvas, line, cx, y, mid * 0.85, tags=("board",)))
             y += mid * 1.55
         self.countdown_y = y + mid
@@ -4771,7 +5215,7 @@ class DesktopInvaders:
 
     def step_timeover(self, now, dt):
         left = max(0, int(math.ceil(self.timeover_end - now)))
-        text = f"NEW GAME IN {left:02d}"
+        text = ui_text("new_game_in", s=f"{left:02d}")
         if text != self.countdown_text:
             self._clear_items(self.countdown_items)
             px, py, pw, ph = self.prim
@@ -4794,10 +5238,11 @@ class DesktopInvaders:
             clock = f"{int(left // 60):02d}:{int(left % 60):02d}"
         else:
             clock = "00:00"
+        rtl = is_rtl_lang()
         want = {
-            "ufo": (f"{hw['ufo']} {self.score_ufo:06d}", px + pw * 0.30, "c"),
+            "ufo": (f"{hw['ufo']} {self.score_ufo:06d}", px + pw * (0.70 if rtl else 0.30), "c"),
             "clock": (clock, px + pw * 0.5, "c"),
-            "def": (f"{dname} {self.score_def:06d}", px + pw * 0.70, "c"),
+            "def": (f"{dname} {self.score_def:06d}", px + pw * (0.30 if rtl else 0.70), "c"),
         }
         # live counts for both sides (Cindy, Dec 16): kills in red, alive in green.
         # UFO side: saucers killed / saucers left in the round's finite force.
@@ -4813,10 +5258,11 @@ class DesktopInvaders:
             "win": ((f"{hw['dead']} {ikilled:02d}", HUD_RED), (f"{hw['icons']} {ialive:02d}", HUD_GREEN)),
         }
         half = lambda t, sz: vtext_width(t, sz) / 2.0
-        gap_u = (want["ufo"][1] + half(want["ufo"][0], size),
+        left_k, right_k = ("def", "ufo") if rtl else ("ufo", "def")
+        gap_u = (want[left_k][1] + half(want[left_k][0], size),
                  want["clock"][1] - half(clock, size))
         gap_w = (want["clock"][1] + half(clock, size),
-                 want["def"][1] - half(want["def"][0], size))
+                 want[right_k][1] - half(want[right_k][0], size))
         texts = [t for pr in pairs.values() for t, _ in pr]
         csize = size
         # stacked in each gap: KILLS (red) over ALIVE (green)
@@ -4840,17 +5286,18 @@ class DesktopInvaders:
         # the label word is white, the number keeps its red/green colour.
         inset = pw * 140.0 / 1440.0
         gap_px = 8.0
-        ufo_left_limit = want["ufo"][1] - vtext_width(want["ufo"][0], size) / 2.0
-        win_right_limit = want["def"][1] + vtext_width(want["def"][0], size) / 2.0
-        ufo_w = max(vtext_width(t, csize) for t, _ in pairs["ufo"])
-        win_w = max(vtext_width(t, csize) for t, _ in pairs["win"])
+        left_side, right_side = ("win", "ufo") if rtl else ("ufo", "win")
+        left_limit = want[left_k][1] - vtext_width(want[left_k][0], size) / 2.0
+        right_limit = want[right_k][1] + vtext_width(want[right_k][0], size) / 2.0
+        left_w = max(vtext_width(t, csize) for t, _ in pairs[left_side])
+        right_w = max(vtext_width(t, csize) for t, _ in pairs[right_side])
         left_x = px + inset
-        if left_x + ufo_w > ufo_left_limit - gap_px:      # would reach the UFO score
-            left_x = max(px + 4, ufo_left_limit - gap_px - ufo_w)
+        if left_x + left_w > left_limit - gap_px:
+            left_x = max(px + 4, left_limit - gap_px - left_w)
         right_x = px + pw - inset
-        if right_x - win_w < win_right_limit + gap_px:    # would reach the WIN score
-            right_x = min(px + pw - 4, win_right_limit + gap_px + win_w)
-        for side, ex, anchor in (("ufo", left_x, "w"), ("win", right_x, "e")):
+        if right_x - right_w < right_limit + gap_px:
+            right_x = min(px + pw - 4, right_limit + gap_px + right_w)
+        for side, ex, anchor in ((left_side, left_x, "w"), (right_side, right_x, "e")):
             for row, (text, fill) in enumerate(pairs[side]):
                 key = f"{side}{row}"
                 if force or self.hud_text.get(key) != text or self.hud_csize.get(key) != csize:
@@ -6262,7 +6709,7 @@ class DesktopInvaders:
                             tot[0] += r; tot[1] += g; tot[2] += b_; n += 1
                 if n:
                     bg = tuple(t // n for t in tot)
-            it = self.canvas.create_text(cx, cy, text="...Locking Screen Now...",
+            it = self.canvas.create_text(cx, cy, text=ui_text("locking"),
                                          fill=self.fg, font=(fam, size, "bold"),
                                          tags=("locknote",))
         except Exception as exc:
@@ -6599,6 +7046,15 @@ def self_test():
           and format_score(12340, " ") == "12 340"
           and format_score(0, ",") == "0"
           and "," in VFONT)
+    check("full localization (Locking Screen, Russian, Arabic RTL, Hebrew RTL, Mongolian, Inuktitut, Kalaallisut)",
+          ui_text("locking", "fr") == "...Verrouillage de l'écran..."
+          and ui_text("locking", "de") == "...Bildschirm wird gesperrt..."
+          and ui_text("locking", "ru") == "...Блокировка экрана..."
+          and is_rtl_lang("ar") and is_rtl_lang("he") and not is_rtl_lang("ru")
+          and "قفل الشاشة" in ui_text("locking", "ar")
+          and "נועל את המסך" in ui_text("locking", "he")
+          and "mn" in HUD_WORDS and "iu" in HUD_WORDS and "kl" in HUD_WORDS
+          and "ja" in UI_TEXT and "zh" in UI_TEXT and "ko" in UI_TEXT)
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
