@@ -76,6 +76,13 @@ Modification log
 2026-12-17 03:57 UTC
  13. "...Locking Screen Now..." now stays up for 1.5 seconds at most, then
      disappears (sooner if the game is ready first).
+2026-12-17 04:05 UTC
+ 14. Shorter pause before the game.  Timed on DESKTOP-3AAD5BN, getting ready
+     took about 7 seconds, 5.8 of them reading the desktop icons and 1 drawing
+     the wallpaper.  Now the icon reader starts first, the moment the program
+     launches, and runs alongside the minimizing, the screen read and the
+     wallpaper drawing.  Its C# part is compiled once into a DLL kept in
+     %LOCALAPPDATA%\\DesktopInvaders and reused on later starts.
 
 What you see
 ------------
@@ -1499,24 +1506,29 @@ def parse_icon_dump(text):
     return meta
 
 
-def windows_desktop_icons(timeout=30.0):   # Cindy 03:50 UTC Dec 17: was 10 s
-    """Run the read-only PowerShell helper; returns parsed dump or None."""
-    if not IS_WINDOWS:
-        return None
-    import subprocess
+def _desktop_icons_args():
+    """Command line for the read-only icon helper.  Cindy 03:50 UTC Dec 17: run
+    from a script file instead of a long -EncodedCommand (timed on
+    DESKTOP-3AAD5BN: encoded 8-34 s, script file about 4-5 s).  Cindy 04:05 UTC
+    Dec 17: the helper's C# part is compiled once into a DLL kept next to the
+    script and reused, instead of being compiled again on every start."""
     import base64 as b64
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
                        "WindowsPowerShell", "v1.0", "powershell.exe")
-    # Cindy 03:50 UTC Dec 17: run the helper from a script file instead of a
-    # long -EncodedCommand.  Timed on DESKTOP-3AAD5BN: encoded 8-34 s (past the
-    # old 10 s limit, so real icons were lost), script file about 4-5 s.
-    args = None
     try:
         folder = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(),
                               "DesktopInvaders")
         os.makedirs(folder, exist_ok=True)
+        tag = hashlib.sha256(DESKTOP_ICONS_PS.encode("utf-8")).hexdigest()[:10]
+        dll = f"DesktopIconDump-{tag}.dll"
+        cached = (
+            "$dll = Join-Path $PSScriptRoot '" + dll + "'\n"
+            "if (-not (Test-Path -LiteralPath $dll)) { try { Add-Type -TypeDefinition $src -OutputAssembly $dll -OutputType Library } catch {} }\n"
+            "if (-not ('DesktopIconDump' -as [type])) { try { Add-Type -Path $dll } catch { Add-Type -TypeDefinition $src } }"
+        )
+        script = DESKTOP_ICONS_PS.replace("Add-Type -TypeDefinition $src", cached, 1)
         ps1 = os.path.join(folder, "desktop_icons.ps1")
-        want = DESKTOP_ICONS_PS.encode("utf-8-sig")
+        want = script.encode("utf-8-sig")
         try:
             have = open(ps1, "rb").read()
         except OSError:
@@ -1524,40 +1536,47 @@ def windows_desktop_icons(timeout=30.0):   # Cindy 03:50 UTC Dec 17: was 10 s
         if have != want:
             with open(ps1, "wb") as fh:
                 fh.write(want)
-        args = [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps1]
+        return [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps1]
     except Exception:
-        args = None
-    if args is None:
         enc = b64.b64encode(DESKTOP_ICONS_PS.encode("utf-16-le")).decode("ascii")
-        args = [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc]
+        return [exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc]
+
+
+def desktop_icons_start():
+    """Cindy 04:05 UTC Dec 17: start the icon helper right away so it runs
+    while the windows are minimized, the screen is read and the wallpaper is
+    drawn; desktop_icons_finish() collects its answer."""
+    if not IS_WINDOWS:
+        return None
     try:
-        p = subprocess.run(args,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return parse_icon_dump(p.stdout.decode("utf-8", "replace"))
+        import subprocess
+        return subprocess.Popen(_desktop_icons_args(), stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception:
         return None
 
 
-# --------------------------------------------------------------------------
-# Windows: show the bare desktop while the game runs, and keep Windows' own
-# screensaver (e.g. Transparent Screen Lock.SCR) from starting over the game.
-# --------------------------------------------------------------------------
-def _windows_shell_call(method, timeout=8.0):
-    """Run Shell.Application.<method>() (MinimizeAll / UndoMinimizeALL)."""
-    import subprocess
-    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
-                       "WindowsPowerShell", "v1.0", "powershell.exe")
-    if not os.path.exists(exe):
-        exe = "powershell.exe"
+def desktop_icons_finish(proc, timeout=30.0):
+    """Wait for a helper started by desktop_icons_start(); parsed dump or None."""
+    if proc is None:
+        return None
     try:
-        subprocess.run([exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command",
-                        f"(New-Object -ComObject Shell.Application).{method}()"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return True
+        out, _ = proc.communicate(timeout=timeout)
+        return parse_icon_dump(out.decode("utf-8", "replace"))
     except Exception:
-        return False
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        return None
+
+
+def windows_desktop_icons(timeout=30.0):   # Cindy 03:50 UTC Dec 17: was 10 s
+    """Run the read-only PowerShell helper; returns parsed dump or None."""
+    if not IS_WINDOWS:
+        return None
+    return desktop_icons_finish(desktop_icons_start(), timeout)
 
 
 def _windows_tray_command(cmd):
@@ -2472,7 +2491,11 @@ class DesktopInvaders:
         self._minimized_all = False
         self._lock_flash = None
         self._icon_prefetch = None     # Cindy 03:43 UTC Dec 17: background icon read removed
+        self._icon_proc = None
         if IS_WINDOWS and not self.demo:
+            # Cindy 04:05 UTC Dec 17: start reading the icons first, in its own
+            # process, so it runs alongside the minimize, screenshot and wallpaper.
+            self._icon_proc = desktop_icons_start()
             # Cindy 03:04 UTC Dec 17: show just the desktop while the game runs
             self._minimized_all = windows_minimize_all()
             windows_keep_awake(True)   # Cindy 03:04 UTC Dec 17: no Transparent Screen Lock over the game
@@ -2965,13 +2988,15 @@ class DesktopInvaders:
             shot = None
         # Cindy 03:15 UTC Dec 17: flash the locking words during the wait that follows
         self._lock_flash = start_lock_flash()
-        dump = None
-        if self._icon_prefetch is not None:
-            th, box = self._icon_prefetch
-            th.join(12.0)
-            dump = box.get("d")
-        else:
-            dump = windows_desktop_icons()
+        # Cindy 04:05 UTC Dec 17: draw the wallpaper while the icon reader
+        # (started at launch) is still working, then collect the icons.
+        wall = None
+        try:
+            wall = wallpaper_canvas(bounds, windows_monitors())
+        except Exception as exc:
+            self.log(f"wallpaper render failed: {exc!r}")
+        proc, self._icon_proc = self._icon_proc, None
+        dump = desktop_icons_finish(proc) if proc is not None else windows_desktop_icons()
         # The first read can fail or come back empty (helper hiccup); retry a
         # couple of times before falling back to drawn placeholder icons.
         tries = 1
@@ -3019,11 +3044,6 @@ class DesktopInvaders:
                     continue
                 rects.append(rect)
                 icons.append((name, rect, src_it))
-        wall = None
-        try:
-            wall = wallpaper_canvas(bounds, windows_monitors())
-        except Exception as exc:
-            self.log(f"wallpaper render failed: {exc!r}")
         # Background = the real wallpaper rendered to the screen (Cindy approved
         # covering taskbars, side panels and open windows with wallpaper).  The
         # screenshot is only a fallback when the wallpaper cannot be rendered.
