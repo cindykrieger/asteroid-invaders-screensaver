@@ -244,14 +244,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 53. Localized the HUD words (`DEAD`, `ALIENS`, `UFO`, `WIN`, `ICONS`) to follow the computer's Windows/OS language locale with native accents and scripts preserved (such as French `ICÔNES`, Spanish `ÍCONOS`/`OVNI`, Swedish `DÖDA`, and Japanese `撃破`). On Windows, the bottom clock's month abbreviation also queries `GetLocaleInfoEx` (UTF-16) first so language accents always render cleanly.
 
+**2026-12-17, 19:55 UTC**
+
+54. Leaderboard scores now display with the computer's locale-appropriate thousands separator (comma `12,340` in US/UK, period `12.340` where period groups thousands and comma is the decimal point, or space where the OS locale uses spaces), queried from Windows `GetLocaleInfoEx` (`LOCALE_STHOUSAND`) or `LC_NUMERIC` `localeconv()`. Added `,` to the Asteroids vector font (`VFONT`).
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `51901769ec10c00567546d413a7d5ccdd7856138be4b420628b060de2c28358f` |
-| `Asteroid_Invaders_in_Space_B.py` | `51901769ec10c00567546d413a7d5ccdd7856138be4b420628b060de2c28358f` |
+| `Asteroid_Invaders_on_Earth_A.py` | `e7419db8f525d2fd5f4de7eef7266e597f5db8c6c64ee8d116ce6a556a9bc855` |
+| `Asteroid_Invaders_in_Space_B.py` | `e7419db8f525d2fd5f4de7eef7266e597f5db8c6c64ee8d116ce6a556a9bc855` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

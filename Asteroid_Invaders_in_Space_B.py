@@ -311,6 +311,14 @@ Modification log
      GetLocaleInfoEx (UTF-16) first so native language accents are always
      preserved, and vtext falls back to the system font when a localized word
      contains accented or non-Latin characters outside the ASCII vector font.
+2026-12-17 19:55 UTC
+ 54. Leaderboard scores now format with the computer's locale thousands
+     separator (e.g. comma "12,340" in US/UK, period "12.340" in locales
+     where period groups thousands and comma is the decimal point, or space
+     where the OS locale uses spaces), queried via Windows GetLocaleInfoEx
+     (LOCALE_STHOUSAND) or LC_NUMERIC localeconv().  Added comma (",") to
+     the Asteroids vector font VFONT so comma-separated scores stay crisp
+     in vector strokes.
 
 What you see
 ------------
@@ -506,6 +514,49 @@ def _locale_month_abbrev(dt):
     except Exception:
         pass
     return SIDE_CLOCK_MONTHS[dt.month - 1]
+
+
+_THOUSANDS_SEP_CACHE = None
+
+
+def _locale_thousands_sep():
+    """Cindy 19:55 UTC Dec 17: return the computer's locale thousands separator
+    (',' in US/UK, '.' where period groups thousands, or ' ' where space does)."""
+    global _THOUSANDS_SEP_CACHE
+    if _THOUSANDS_SEP_CACHE is not None:
+        return _THOUSANDS_SEP_CACHE
+    sep = ""
+    if IS_WINDOWS:
+        try:
+            import ctypes
+            # LOCALE_STHOUSAND = 0x0000000F
+            buf = ctypes.create_unicode_buffer(16)
+            n = ctypes.windll.kernel32.GetLocaleInfoEx(None, 0x0000000F, buf, len(buf))
+            if n > 0 and buf.value:
+                sep = buf.value
+        except Exception:
+            sep = ""
+    if not sep:
+        try:
+            locale.setlocale(locale.LC_NUMERIC, "")
+        except locale.Error:
+            pass
+        try:
+            sep = locale.localeconv().get("thousands_sep") or ""
+        except Exception:
+            sep = ""
+    if sep in (" ", " ", " "):
+        sep = " "
+    if not sep:
+        sep = ","
+    _THOUSANDS_SEP_CACHE = sep
+    return _THOUSANDS_SEP_CACHE
+
+
+def format_score(n, sep=None):
+    """Format an integer score with the locale-appropriate thousands separator."""
+    s = _locale_thousands_sep() if sep is None else sep
+    return f"{int(n):,}".replace(",", s)
 
 
 def side_clock_texts(now=None):
@@ -990,6 +1041,7 @@ VFONT = {
     "-": [[(1, 3), (3, 3)]],
     ":": [[(2, 1), (2, 2)], [(2, 4), (2, 5)]],
     ".": [[(2, 5), (2, 6)]],
+    ",": [[(2.2, 5.2), (1.6, 6.4)]],
     "!": [[(2, 0), (2, 4)], [(2, 5), (2, 6)]],
     "?": [[(0, 1), (0, 0), (4, 0), (4, 3), (2, 3), (2, 4)], [(2, 5), (2, 6)]],
     "/": [[(0, 6), (4, 0)]],
@@ -4694,7 +4746,8 @@ class DesktopInvaders:
             rows.append({"name": "---", "score": 0, "date": ""})
         for i, e in enumerate(rows):
             mark = ">" if i in ranks else " "
-            line = f"{mark}{i + 1:2d}. {e.get('name', '???'):4s}  {int(e.get('score', 0)):06d}  {e.get('date', '')}"
+            sc_txt = format_score(int(e.get('score', 0)))
+            line = f"{mark}{i + 1:2d}. {e.get('name', '???'):4s}  {sc_txt:>9s}  {e.get('date', '')}"
             add(vtext(self.canvas, line, cx, y, mid * 0.85, tags=("board",)))
             y += mid * 1.55
         self.countdown_y = y + mid
@@ -6525,6 +6578,12 @@ def self_test():
           and hud_words("es")["ufo"] == "OVNI"
           and hud_words("sv")["dead"] == "DÖDA"
           and hud_words("ja")["dead"] == "撃破")
+    check("leaderboard scores format with locale thousands separator",
+          format_score(12340, ",") == "12,340"
+          and format_score(12340, ".") == "12.340"
+          and format_score(12340, " ") == "12 340"
+          and format_score(0, ",") == "0"
+          and "," in VFONT)
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
