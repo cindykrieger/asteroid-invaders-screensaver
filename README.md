@@ -58,6 +58,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 9. Faster start, aiming for about 5 seconds. Windows are now minimized by asking the taskbar directly instead of starting PowerShell, which alone took about 3 seconds on the test PC. The pause after minimizing is 0.6 seconds instead of 0.9, and the desktop icon list is read in the background at the same time instead of afterward.
 
+**2026-12-17, 03:45 UTC**
+
+10. Fix for entry 9. Reading the desktop icons in the background while the windows were being minimized made the icon read fail, so the game showed stand-in shapes instead of the real icons, and its retries stretched the wait to about 20 seconds. The icons are read after the windows are minimized again, as before entry 9. The faster taskbar minimize stays, and it no longer waits on Explorer.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.

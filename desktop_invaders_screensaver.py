@@ -57,6 +57,13 @@ Modification log
      took about 3 seconds on this PC), the pause after minimizing is 0.6 s
      instead of 0.9 s, and the desktop icon list is read in the background at
      the same time instead of afterward.
+2026-12-17 03:45 UTC
+ 11. Fix for entry 10: reading the desktop icons in the background at the
+     same moment the windows were being minimized made the icon read fail,
+     so the game showed stand-in shapes instead of your real icons, and its
+     retries stretched the wait to about 20 seconds.  The icons are read
+     after the windows are minimized again, as before entry 10.  The faster
+     taskbar minimize stays, and it no longer waits on Explorer.
 
 What you see
 ------------
@@ -1530,7 +1537,9 @@ def _windows_tray_command(cmd):
         tray = user32.FindWindowW("Shell_TrayWnd", None)
         if not tray:
             return False
-        user32.SendMessageW(tray, 0x0111, cmd, 0)      # WM_COMMAND
+        # PostMessage (not SendMessage) so we never hold up Explorer, which the
+        # icon reader needs right afterward (Cindy 03:43 UTC Dec 17)
+        user32.PostMessageW(tray, 0x0111, cmd, 0)      # WM_COMMAND
         return True
     except Exception:
         return False
@@ -2429,19 +2438,8 @@ class DesktopInvaders:
         self.fg = WHITE                # contrast colour for lines, ships, bullets
         self._minimized_all = False
         self._lock_flash = None
-        self._icon_prefetch = None
+        self._icon_prefetch = None     # Cindy 03:43 UTC Dec 17: background icon read removed
         if IS_WINDOWS and not self.demo:
-            # Cindy 03:27 UTC Dec 17 (faster start): read the desktop icon list in
-            # the background while the windows are being minimized.
-            try:
-                import threading
-                box = {}
-                th = threading.Thread(target=lambda: box.setdefault("d", windows_desktop_icons()),
-                                      daemon=True)
-                th.start()
-                self._icon_prefetch = (th, box)
-            except Exception:
-                self._icon_prefetch = None
             # Cindy 03:04 UTC Dec 17: show just the desktop while the game runs
             self._minimized_all = windows_minimize_all()
             windows_keep_awake(True)   # Cindy 03:04 UTC Dec 17: no Transparent Screen Lock over the game
