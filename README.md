@@ -300,14 +300,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 67. Set Version A HUD and banner font colour (`TEXT_COLOR`) to black (`#000000`) across all scores, timer, corner stat labels, and banners (keeping red/green stat numbers, Version A's 3-colour contrast bottom date/time clock, and Version B's white text unchanged). *(Some language translations are still being tested.)*
 
+**2026-12-17, 23:37 UTC**
+
+68. Set Version A's bottom/side date and time clock to black (`#000000`, matching `TEXT_COLOR`) so all written text in Version A shares one colour, while Version B keeps its muted gray clock (`#808080`). *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `faab4662201a44375825c6388290afff58d496472aa49a9fdc9f46ddd978b436` |
-| `Asteroid_Invaders_in_Space_B.py` | `faab4662201a44375825c6388290afff58d496472aa49a9fdc9f46ddd978b436` |
+| `Asteroid_Invaders_on_Earth_A.py` | `b73e2728d43f5db4bca3e23ffa48f40eff534036394eb05e6de6008eefbc62fc` |
+| `Asteroid_Invaders_in_Space_B.py` | `b73e2728d43f5db4bca3e23ffa48f40eff534036394eb05e6de6008eefbc62fc` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

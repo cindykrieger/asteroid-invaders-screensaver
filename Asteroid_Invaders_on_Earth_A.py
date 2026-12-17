@@ -438,6 +438,11 @@ Modification log
      (keeping red/green stat numbers, Version A's 3-colour contrast bottom
      date/time clock, and Version B's white text unchanged).
      (Some language translations are still being tested.)
+2026-12-17 23:37 UTC
+ 68. Set Version A's bottom/side date and time clock to black (`#000000`,
+     matching `TEXT_COLOR`) so all written text in Version A shares one
+     colour, while Version B keeps its muted gray clock (`#808080`).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -5644,19 +5649,7 @@ class DesktopInvaders:
             if self.args.background == "black":
                 fill_l = fill_r = SIDE_CLOCK_COLOR_B
             else:
-                cols = getattr(self, "side_clock_color_a_vert", None)
-                if cols is None or force:
-                    est_l = min(ph * 0.90, len(dtext) * font_px * 0.62)
-                    est_r = min(ph * 0.90, len(ttext) * font_px * 0.62)
-                    fill_l = clock_contrast_colour(
-                        getattr(self, "win_clean", None),
-                        (lx - font_px * 0.65, cy - est_l * 0.5, lx + font_px * 0.65, cy + est_l * 0.5))
-                    fill_r = clock_contrast_colour(
-                        getattr(self, "win_clean", None),
-                        (rx - font_px * 0.65, cy - est_r * 0.5, rx + font_px * 0.65, cy + est_r * 0.5))
-                    self.side_clock_color_a_vert = (fill_l, fill_r)
-                else:
-                    fill_l, fill_r = cols
+                fill_l = fill_r = TEXT_COLOR
             if not self.side_clock_items or "date" not in self.side_clock_items or force:
                 for it in self.side_clock_items.values():
                     self.canvas.delete(it)
@@ -5684,13 +5677,7 @@ class DesktopInvaders:
             if self.args.background == "black":
                 fill_col = SIDE_CLOCK_COLOR_B
             else:
-                fill_col = getattr(self, "side_clock_color_a", None)
-                if fill_col is None or force:
-                    est_w = min(pw * 0.92, len(line) * font_px * 0.62)
-                    rect = (cx - est_w * 0.5, by - font_px * 0.65,
-                            cx + est_w * 0.5, by + font_px * 0.65)
-                    fill_col = clock_contrast_colour(getattr(self, "win_clean", None), rect)
-                    self.side_clock_color_a = fill_col
+                fill_col = TEXT_COLOR
             if not self.side_clock_items or "clock" not in self.side_clock_items or force:
                 for it in self.side_clock_items.values():
                     self.canvas.delete(it)
