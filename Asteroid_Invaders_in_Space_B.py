@@ -400,6 +400,10 @@ Modification log
 2026-12-17 22:33 UTC
  62. Updated German (`de`) icon/glyph HUD word from `SYMBOLE` to `GLYPHEN`.
      (Some language translations are still being tested.)
+2026-12-17 22:52 UTC
+ 63. Updated Dutch (`nl`) battle/round wording from `WEDSTRIJD` to shorter
+     `STRIJD` (`STRIJD {n} VOORBIJ:`, `STRIJD {n}:`, `STRIJDTOTAAL`).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -581,8 +585,8 @@ _LANG_PACKS = {
            "مجموع نبرد", "مجموع بازی", "مساوی: امتیازی افزوده نشد",
            "وقت بازی تمام شد", "پایان بازی", "بالاترین امتیازها", "بازی جدید در {s}"),
     "nl": ("DOOD", "ALIENS", "UFO", "WIN", "ICONEN",
-           "...Scherm wordt vergrendeld...", "WEDSTRIJD {n} VOORBIJ:", "WEDSTRIJD {n}:", "{side} WINT",
-           "WEDSTRIJDTOTAAL", "SPELTOTAAL", "GELIJKSPEL: GEEN PUNTEN TOEGEVOEGD",
+           "...Scherm wordt vergrendeld...", "STRIJD {n} VOORBIJ:", "STRIJD {n}:", "{side} WINT",
+           "STRIJDTOTAAL", "SPELTOTAAL", "GELIJKSPEL: GEEN PUNTEN TOEGEVOEGD",
            "SPEELTIJD VOORBIJ", "SPEL VOORBIJ", "TOP SCORES", "NIEUW SPEL OVER {s}"),
     "et": ("SURNUD", "TULNUKAD", "UFO", "WIN", "IKOONID",
            "...Ekraani lukustamine...", "LAHING {n} LÄBI:", "LAHING {n}:", "{side} VÕITIS",

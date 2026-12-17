@@ -280,14 +280,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 62. Updated German (`de`) icon/glyph HUD word from `SYMBOLE` to `GLYPHEN`. *(Some language translations are still being tested.)*
 
+**2026-12-17, 22:52 UTC**
+
+63. Updated Dutch (`nl`) battle/round wording from `WEDSTRIJD` to shorter `STRIJD` (`STRIJD {n} VOORBIJ:`, `STRIJD {n}:`, `STRIJDTOTAAL`). *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `58d365d5036bc140a307b82b3b6eaae942c2e5774e5c3d34abe6e3b4039e29a0` |
-| `Asteroid_Invaders_in_Space_B.py` | `58d365d5036bc140a307b82b3b6eaae942c2e5774e5c3d34abe6e3b4039e29a0` |
+| `Asteroid_Invaders_on_Earth_A.py` | `9e8ec0e50c268796c558d883db674d3b26760852ad133aaf9009189a88f88c21` |
+| `Asteroid_Invaders_in_Space_B.py` | `9e8ec0e50c268796c558d883db674d3b26760852ad133aaf9009189a88f88c21` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
