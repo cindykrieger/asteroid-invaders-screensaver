@@ -51,6 +51,12 @@ Modification log
   9. No more flashing or fading: "...Locking Screen Now..." shows steadily,
      once, during the wait after the desktop appears.  As soon as the game is
      ready the words disappear at once and the game starts right away.
+2026-12-17 03:30 UTC
+ 10. Faster start (aiming for about 5 seconds): windows are now minimized by
+     asking the taskbar directly instead of starting PowerShell (that alone
+     took about 3 seconds on this PC), the pause after minimizing is 0.6 s
+     instead of 0.9 s, and the desktop icon list is read in the background at
+     the same time instead of afterward.
 
 What you see
 ------------
@@ -1514,16 +1520,32 @@ def _windows_shell_call(method, timeout=8.0):
         return False
 
 
+def _windows_tray_command(cmd):
+    """Cindy 03:27 UTC Dec 17 (faster start): ask the taskbar directly to
+    minimize all (419) or undo it (416), instead of starting PowerShell,
+    which took about 3 seconds on this PC."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        tray = user32.FindWindowW("Shell_TrayWnd", None)
+        if not tray:
+            return False
+        user32.SendMessageW(tray, 0x0111, cmd, 0)      # WM_COMMAND
+        return True
+    except Exception:
+        return False
+
+
 def windows_minimize_all():
     """Minimize every open window (nothing is closed, nothing is lost)."""
-    ok = _windows_shell_call("MinimizeAll")
-    time.sleep(0.9)          # let the minimize animations finish before the screenshot
+    ok = _windows_tray_command(419) or _windows_shell_call("MinimizeAll")
+    time.sleep(0.6)          # let the minimize animations finish before the screenshot
     return ok
 
 
 def windows_restore_all():
     """Bring back the windows that windows_minimize_all() minimized."""
-    return _windows_shell_call("UndoMinimizeALL")
+    return _windows_tray_command(416) or _windows_shell_call("UndoMinimizeALL")
 
 
 def windows_keep_awake(on):
@@ -2407,7 +2429,19 @@ class DesktopInvaders:
         self.fg = WHITE                # contrast colour for lines, ships, bullets
         self._minimized_all = False
         self._lock_flash = None
+        self._icon_prefetch = None
         if IS_WINDOWS and not self.demo:
+            # Cindy 03:27 UTC Dec 17 (faster start): read the desktop icon list in
+            # the background while the windows are being minimized.
+            try:
+                import threading
+                box = {}
+                th = threading.Thread(target=lambda: box.setdefault("d", windows_desktop_icons()),
+                                      daemon=True)
+                th.start()
+                self._icon_prefetch = (th, box)
+            except Exception:
+                self._icon_prefetch = None
             # Cindy 03:04 UTC Dec 17: show just the desktop while the game runs
             self._minimized_all = windows_minimize_all()
             windows_keep_awake(True)   # Cindy 03:04 UTC Dec 17: no Transparent Screen Lock over the game
@@ -2900,7 +2934,13 @@ class DesktopInvaders:
             shot = None
         # Cindy 03:15 UTC Dec 17: flash the locking words during the wait that follows
         self._lock_flash = start_lock_flash()
-        dump = windows_desktop_icons()
+        dump = None
+        if self._icon_prefetch is not None:
+            th, box = self._icon_prefetch
+            th.join(12.0)
+            dump = box.get("d")
+        else:
+            dump = windows_desktop_icons()
         # The first read can fail or come back empty (helper hiccup); retry a
         # couple of times before falling back to drawn placeholder icons.
         tries = 1
