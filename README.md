@@ -264,14 +264,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 58. Full on-screen localization and right-to-left (RTL) display support: translated `...Locking Screen Now...` (both startup flash and in-game overlay) plus all round-over and leaderboard headings (`ROUND OVER`, `WON`, `ROUND TOTAL`, `GAME TOTAL`, `TIE`, `GAME TIME OVER`, `GAME OVER`, `HIGH SCORES`, `NEW GAME IN`); added Mongolian (`mn`), Inuktitut (`iu`), and Kalaallisut/Greenlandic (`kl`) alongside Modern Standard Arabic (`ar`), Hebrew (`he`), Russian (`ru`), Japanese (`ja`), Simplified Chinese (`zh`), Korean (`ko`), French (`fr`), German (`de`), and all other supported locales; added RTL HUD/leaderboard mirroring and Unicode BiDi framing for Arabic, Hebrew, Persian, and Urdu; and formatted round/game score totals with the locale thousands separator. *Note: some of the language translations are still being tested.*
 
+**2026-12-17, 22:03 UTC**
+
+59. Regional locale wording overrides: added `_system_locale_tag()` and `UI_TEXT_REGIONAL` so `en-GB` / `en-UK` uses `MATCH` (`MATCH {n} OVER:`, `MATCH {n}:`, `MATCH TOTAL`) and `fr-CA` uses `CONTEST` (`CONTEST {n} TERMINÉ :`, `CONTEST {n} :`, `TOTAL CONTEST`) while inheriting all other strings from `en` / `fr`. *(Language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `33ac689bccc898491a9f311b4075b0366f1f471a9b24dcd85a8568b8513618c5` |
-| `Asteroid_Invaders_in_Space_B.py` | `33ac689bccc898491a9f311b4075b0366f1f471a9b24dcd85a8568b8513618c5` |
+| `Asteroid_Invaders_on_Earth_A.py` | `63a55bcdc987763e7d14b1f9359895d2072a97bbb14460885d3d4c65a704e543` |
+| `Asteroid_Invaders_in_Space_B.py` | `63a55bcdc987763e7d14b1f9359895d2072a97bbb14460885d3d4c65a704e543` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

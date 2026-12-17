@@ -347,6 +347,13 @@ Modification log
        for Arabic (ar), Hebrew (he), Persian (fa), and Urdu (ur) in the top
        HUD, stat counters, and leaderboard rows.
      - Note: some of the language translations are still being tested.
+2026-12-17 22:03 UTC
+ 59. Regional locale wording overrides: added `_system_locale_tag()` and
+     `UI_TEXT_REGIONAL` so `en-GB` / `en-UK` uses `MATCH` (`MATCH {n} OVER:`,
+     `MATCH {n}:`, `MATCH TOTAL`) and `fr-CA` uses `CONTEST`
+     (`CONTEST {n} TERMINÉ :`, `CONTEST {n} :`, `TOTAL CONTEST`) while
+     inheriting all other strings from `en` / `fr`. (Language translations
+     are still being tested.)
 
 What you see
 ------------
@@ -873,26 +880,53 @@ UI_TEXT["nb"] = UI_TEXT["no"]
 UI_TEXT["nn"] = UI_TEXT["no"]
 
 
+UI_TEXT_REGIONAL = {
+    "en_gb": {
+        "round_over": "MATCH {n} OVER:",
+        "round_hdr": "MATCH {n}:",
+        "round_total": "MATCH TOTAL",
+    },
+    "en_uk": {
+        "round_over": "MATCH {n} OVER:",
+        "round_hdr": "MATCH {n}:",
+        "round_total": "MATCH TOTAL",
+    },
+    "fr_ca": {
+        "round_over": "CONTEST {n} TERMINÉ :",
+        "round_hdr": "CONTEST {n} :",
+        "round_total": "TOTAL CONTEST",
+    },
+}
+
+
 def is_rtl_lang(lang=None):
     code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
     return code in RTL_LANGS
 
 
 def ui_text(key, lang=None, **kwargs):
-    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
-    table = UI_TEXT.get(code, UI_TEXT["en"])
-    tpl = table.get(key, UI_TEXT["en"].get(key, key))
+    raw = (lang or _system_locale_tag()).split(".")[0].replace("-", "_").lower()
+    parts = [p for p in raw.split("_") if p]
+    code = parts[0] if parts else "en"
+    reg = f"{parts[0]}_{parts[1]}" if len(parts) >= 2 else ""
+    reg_table = UI_TEXT_REGIONAL.get(reg)
+    if reg_table and key in reg_table:
+        tpl = reg_table[key]
+    else:
+        table = UI_TEXT.get(code, UI_TEXT["en"])
+        tpl = table.get(key, UI_TEXT["en"].get(key, key))
     out = tpl.format(**kwargs) if kwargs else tpl
-    return f"‫{out}‬" if is_rtl_lang(code) else out
+    return f"\u202b{out}\u202c" if is_rtl_lang(code) else out
 _HUD_LANG_CACHE = None
+_LOCALE_TAG_CACHE = None
 
 
-def _system_lang_code():
-    """Cindy 19:53 UTC Dec 17: detect the primary 2-letter language code from
-    Windows UI language (GetUserDefaultUILanguage) or OS locale."""
-    global _HUD_LANG_CACHE
-    if _HUD_LANG_CACHE is not None:
-        return _HUD_LANG_CACHE
+def _system_locale_tag():
+    """Detect the full normalized locale tag (e.g. 'en_gb', 'fr_ca', 'fr_fr')
+    from Windows Regional Format (GetUserDefaultLocaleName) or OS locale."""
+    global _LOCALE_TAG_CACHE
+    if _LOCALE_TAG_CACHE is not None:
+        return _LOCALE_TAG_CACHE
     tag = ""
     if IS_WINDOWS:
         try:
@@ -918,7 +952,18 @@ def _system_lang_code():
             if val:
                 tag = val
                 break
-    code = tag.split(".")[0].replace("-", "_").split("_")[0].lower()
+    norm = tag.split(".")[0].replace("-", "_").lower()
+    _LOCALE_TAG_CACHE = norm or "en"
+    return _LOCALE_TAG_CACHE
+
+
+def _system_lang_code():
+    """Cindy 19:53 UTC Dec 17: detect the primary 2-letter language code from
+    Windows Regional Format / UI language or OS locale."""
+    global _HUD_LANG_CACHE
+    if _HUD_LANG_CACHE is not None:
+        return _HUD_LANG_CACHE
+    code = _system_locale_tag().split("_")[0].lower()
     _HUD_LANG_CACHE = code if code in HUD_WORDS else "en"
     return _HUD_LANG_CACHE
 
@@ -7055,6 +7100,12 @@ def self_test():
           and "נועל את המסך" in ui_text("locking", "he")
           and "mn" in HUD_WORDS and "iu" in HUD_WORDS and "kl" in HUD_WORDS
           and "ja" in UI_TEXT and "zh" in UI_TEXT and "ko" in UI_TEXT)
+    check("regional locale wording overrides (en-GB/en-UK MATCH, fr-CA CONTEST)",
+          ui_text("round_over", "en-GB", n=1) == "MATCH 1 OVER:"
+          and ui_text("round_total", "en-UK") == "MATCH TOTAL"
+          and ui_text("round_over", "fr-CA", n=2) == "CONTEST 2 TERMINÉ :"
+          and ui_text("round_total", "fr-CA") == "TOTAL CONTEST"
+          and ui_text("round_total", "fr-FR") == "TOTAL MANCHE")
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
