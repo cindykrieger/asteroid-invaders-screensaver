@@ -443,6 +443,12 @@ Modification log
      matching `TEXT_COLOR`) so all written text in Version A shares one
      colour, while Version B keeps its muted gray clock (`#808080`).
      (Some language translations are still being tested.)
+2026-12-17 23:39 UTC
+ 69. Changed Version A's unified text colour (`TEXT_COLOR` — top HUD,
+     corner stat labels, banners, and bottom/side date and time clock)
+     to bright yellow (`#ffff00`) for testing, keeping red/green stat
+     numbers and Version B unchanged.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -4846,7 +4852,7 @@ class DesktopInvaders:
         if not is_black:                 # B keeps white lines on black throughout
             self.fg = contrast_colour(clean)
             DRAW_COLOR = self.fg
-            TEXT_COLOR = "#000000"       # Cindy Dec 17: black HUD/banner lettering in Version A
+            TEXT_COLOR = "#ffff00"       # Cindy Dec 17: bright yellow unified text colour in Version A
         sprites = []
         isz_ = windows_icon_size()
         for name, rect, it in icons:
