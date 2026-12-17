@@ -94,6 +94,12 @@ Modification log
      wallpaper; without it, some icons in B came with boxes of background
      around them.  It is drawn while the icons are being read, so it adds
      little or no time.  B's black screen after the words stays.
+2026-12-17 04:20 UTC
+ 17. Version B starts the game right after the words, with no black screen
+     in between (replaces the black screen of entry 15).  The ship and the
+     saucers start on black at once, and the real icons drop in a moment
+     later, as soon as they are read and cut out in the background.  Version
+     A is unchanged.
 
 What you see
 ------------
@@ -2528,6 +2534,10 @@ class DesktopInvaders:
         self._lock_flash = None
         self._icon_prefetch = None     # Cindy 03:43 UTC Dec 17: background icon read removed
         self._icon_proc = None
+        self._icons_pending = False    # Cindy 04:20 UTC Dec 17: B adds its icons after the start
+        self._icons_ready = False
+        self._icon_thread = None
+        self._lock_flash_shown = False
         if IS_WINDOWS and not self.demo:
             # Cindy 04:05 UTC Dec 17: start reading the icons first, in its own
             # process, so it runs alongside the minimize, screenshot and wallpaper.
@@ -2536,6 +2546,15 @@ class DesktopInvaders:
             self._minimized_all = windows_minimize_all()
             windows_keep_awake(True)   # Cindy 03:04 UTC Dec 17: no Transparent Screen Lock over the game
             self._prepare_windows_scene()
+            if self._icons_pending and self._lock_flash is not None:
+                # Cindy 04:20 UTC Dec 17: B is ready at once, so let the words
+                # finish their 1.5 s (icons are read meanwhile), then the game.
+                try:
+                    self._lock_flash.wait(2.5)
+                except Exception:
+                    stop_lock_flash(self._lock_flash, wait=True)
+                self._lock_flash = None
+                self._lock_flash_shown = True
         self._build_windows()
         self._build_box()
         self._bind_keys()
@@ -2563,7 +2582,10 @@ class DesktopInvaders:
         self.walls = []
         self.ship = None
         self.builder = None
-        self.desktop_items = None if self.real_icons else self._find_icons()
+        if self._icons_pending:
+            self.desktop_items = []    # icons arrive shortly; no stand-ins meanwhile
+        else:
+            self.desktop_items = None if self.real_icons else self._find_icons()
         self.stats = {"frames": 0, "kills": 0, "saucers_shot": 0, "rounds": 0}
 
     # ---- logging --------------------------------------------------------
@@ -3024,7 +3046,36 @@ class DesktopInvaders:
             shot = None
         # Cindy 03:15 UTC Dec 17: flash the locking words during the wait that follows
         is_black = self.args.background == "black"
-        self._lock_flash = start_lock_flash(is_black, bounds)
+        # Cindy 04:20 UTC Dec 17: B no longer puts up a black screen after the
+        # words; the game itself starts on black and the icons drop in later.
+        self._lock_flash = start_lock_flash()
+        if is_black:
+            global DRAW_COLOR
+            self.win_shot = ScreenImage(vw, vh)
+            DRAW_COLOR = "#ffffff"
+            self.fg = DRAW_COLOR
+            self.label_top = windows_icon_size() + 6
+            self._icons_pending = True
+            import threading
+            self._icon_thread = threading.Thread(
+                target=self._finish_windows_scene_bg, args=(shot,), daemon=True)
+            self._icon_thread.start()
+            return
+        self._finish_windows_scene(shot)
+
+    def _finish_windows_scene_bg(self, shot):
+        """Version B: read and cut out the icons while the game already runs."""
+        try:
+            self._finish_windows_scene(shot)
+        except Exception as exc:
+            self.log(f"background icon prep failed: {exc!r}")
+        self._icons_ready = True
+
+    def _finish_windows_scene(self, shot):
+        """Wallpaper, icon list and icon sprites (after the screenshot)."""
+        bounds = self.bounds
+        vx, vy, vw, vh = bounds
+        is_black = self.args.background == "black"
         # Cindy 04:05 UTC Dec 17: draw the wallpaper while the icon reader
         # (started at launch) is still working, then collect the icons.
         # Cindy 04:13 UTC Dec 17: version B draws it again too (undoes part of
@@ -3101,8 +3152,9 @@ class DesktopInvaders:
             clean = erase_icons(shot, rects, wall) if rects else shot
         self.win_clean = clean
         global DRAW_COLOR
-        self.fg = contrast_colour(clean)
-        DRAW_COLOR = self.fg
+        if not is_black:                 # B keeps white lines on black throughout
+            self.fg = contrast_colour(clean)
+            DRAW_COLOR = self.fg
         sprites = []
         isz_ = windows_icon_size()
         for name, rect, it in icons:
@@ -3149,12 +3201,8 @@ class DesktopInvaders:
                             shortcut_targets_game(str(it.get("path", "")))))
         if sprites:
             self.real_icons = sprites
-        self.win_shot = clean
-        if self.args.background == "black":
-            black = ScreenImage(vw, vh)
-            self.win_shot = black
-            DRAW_COLOR = "#ffffff"
-            self.fg = DRAW_COLOR
+        if not is_black:
+            self.win_shot = clean
         self.log(f"windows scene: {len(sprites)} real icons, fg {self.fg}, "
                  f"background {self.args.background}")
 
@@ -3282,6 +3330,21 @@ class DesktopInvaders:
         self.panic = False
         self.kills_this_set = 0
         self.restore_at = None
+
+    def _drop_in_icons(self):
+        """Cindy 04:20 UTC Dec 17: version B started on black; put the real
+        icons in now that they are read (stand-ins only if that failed)."""
+        self._icons_pending = False
+        if not self.real_icons:
+            self.desktop_items = self._find_icons()
+        try:
+            self.build_icons()
+            # new icons go underneath everything already flying
+            self.canvas.tag_lower("icon")
+            self.canvas.tag_lower("bg")
+        except Exception as exc:
+            self.log(f"icon drop-in failed: {exc!r}")
+        self.log(f"icons dropped in: {len(self.icons)}")
 
     def _move_icon(self, ic, nx, ny):
         self.canvas.move(ic.tag, nx - ic.x, ny - ic.y)
@@ -4879,6 +4942,8 @@ class DesktopInvaders:
             except self.tk.TclError:
                 pass
             return
+        if self._icons_pending and self._icons_ready:
+            self._drop_in_icons()
         now = time.monotonic()
         dt = min(0.1, now - self.last)
         self.last = now
@@ -4972,7 +5037,7 @@ class DesktopInvaders:
         self.frame_no = 0
         self.last = time.monotonic()
         self.phase = "play"
-        flash_was_up = self._lock_flash is not None
+        flash_was_up = self._lock_flash is not None or self._lock_flash_shown
         if flash_was_up:
             # Cindy 03:26 UTC Dec 17: the words go away, then the game starts at once
             stop_lock_flash(self._lock_flash, wait=True)

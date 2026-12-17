@@ -82,6 +82,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 15. Fix for entry 14. B draws the wallpaper again, out of sight. The icons are cut out of the screen picture by comparing it with the wallpaper; without it, some icons in B came with boxes of background around them. It is drawn while the icons are being read, so it adds little or no time. B's black screen after the words stays.
 
+**2026-12-17, 04:20 UTC**
+
+16. Version B starts the game right after the words, with no black screen in between (replaces the black screen of entry 14). The ship and saucers start on black at once, and the real icons drop in a moment later, as soon as they are read and cut out in the background. Version A is unchanged.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.
