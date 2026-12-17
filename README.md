@@ -240,14 +240,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 52. On light Version A (Earth) backgrounds, all screensaver lettering (HUD, banners, scores, and the bottom clock on light strips) now uses bright yellow (`#ffd800`), while desktop icon labels before panic remain unchanged (original non-coloured contrast instead of yellow/orange). Vessels remain magenta (`#ff00ff`).
 
+**2026-12-17, 19:53 UTC**
+
+53. Localized the HUD words (`DEAD`, `ALIENS`, `UFO`, `WIN`, `ICONS`) to follow the computer's Windows/OS language locale with native accents and scripts preserved (such as French `ICÔNES`, Spanish `ÍCONOS`/`OVNI`, Swedish `DÖDA`, and Japanese `撃破`). On Windows, the bottom clock's month abbreviation also queries `GetLocaleInfoEx` (UTF-16) first so language accents always render cleanly.
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `e4d52767cdc9d181393226df6694d9d029e659ab3ee025e0d1e8af670b93536b` |
-| `Asteroid_Invaders_in_Space_B.py` | `e4d52767cdc9d181393226df6694d9d029e659ab3ee025e0d1e8af670b93536b` |
+| `Asteroid_Invaders_on_Earth_A.py` | `51901769ec10c00567546d413a7d5ccdd7856138be4b420628b060de2c28358f` |
+| `Asteroid_Invaders_in_Space_B.py` | `51901769ec10c00567546d413a7d5ccdd7856138be4b420628b060de2c28358f` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

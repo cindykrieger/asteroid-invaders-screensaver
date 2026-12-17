@@ -303,6 +303,14 @@ Modification log
      contrast rather than tinted yellow/orange).  Vessels stay magenta
      (#ff00ff) on light Earth backgrounds; dark Earth backgrounds and
      Version B (Space) keep white.
+2026-12-17 19:53 UTC
+ 53. Localized the HUD words (DEAD, ALIENS, UFO, WIN, ICONS) to follow the
+     Windows/OS UI language locale with native accents and scripts preserved
+     (e.g. French ICÔNES, Spanish ÍCONOS/OVNI, Swedish DÖDA, Japanese 撃破).
+     On Windows, the bottom clock's month abbreviation also queries
+     GetLocaleInfoEx (UTF-16) first so native language accents are always
+     preserved, and vtext falls back to the system font when a localized word
+     contains accented or non-Latin characters outside the ASCII vector font.
 
 What you see
 ------------
@@ -395,9 +403,95 @@ SIDE_CLOCK_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
 _LC_TIME_INIT = False
 
 
+HUD_WORDS = {
+    "en": {"dead": "DEAD", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "ICONS"},
+    "es": {"dead": "MUERTOS", "aliens": "ALIENS", "ufo": "OVNI", "win": "WIN", "icons": "ÍCONOS"},
+    "fr": {"dead": "MORTS", "aliens": "ALIENS", "ufo": "OVNI", "win": "WIN", "icons": "ICÔNES"},
+    "de": {"dead": "TOT", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "SYMBOLE"},
+    "it": {"dead": "MORTI", "aliens": "ALIENI", "ufo": "UFO", "win": "WIN", "icons": "ICONE"},
+    "pt": {"dead": "MORTOS", "aliens": "ALIENS", "ufo": "OVNI", "win": "WIN", "icons": "ÍCONES"},
+    "nl": {"dead": "DOOD", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "ICONEN"},
+    "sv": {"dead": "DÖDA", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
+    "no": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
+    "nb": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
+    "nn": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
+    "da": {"dead": "DØDE", "aliens": "ALIENS", "ufo": "UFO", "win": "WIN", "icons": "IKONER"},
+    "fi": {"dead": "KUOLLEET", "aliens": "ALIENIT", "ufo": "UFO", "win": "WIN", "icons": "KUVAKKEET"},
+    "pl": {"dead": "MARTWE", "aliens": "OBCY", "ufo": "UFO", "win": "WIN", "icons": "IKONY"},
+    "cs": {"dead": "MRTVÍ", "aliens": "CIZINCI", "ufo": "UFO", "win": "WIN", "icons": "IKONY"},
+    "tr": {"dead": "ÖLÜ", "aliens": "UZAYLI", "ufo": "UFO", "win": "WIN", "icons": "SİMGELER"},
+    "ro": {"dead": "MORȚI", "aliens": "EXTRAT.", "ufo": "OZN", "win": "WIN", "icons": "ICOANE"},
+    "hu": {"dead": "HALOTT", "aliens": "IDEGENEK", "ufo": "UFO", "win": "WIN", "icons": "IKONOK"},
+    "ru": {"dead": "УБИТО", "aliens": "ЧУЖИЕ", "ufo": "НЛО", "win": "WIN", "icons": "ЗНАЧКИ"},
+    "uk": {"dead": "ЗНИЩЕНО", "aliens": "ЧУЖІ", "ufo": "НЛО", "win": "WIN", "icons": "ЗНАЧКИ"},
+    "el": {"dead": "ΝΕΚΡΟΙ", "aliens": "ΕΞΩΓΗΙΝΟΙ", "ufo": "ΑΤΙΑ", "win": "WIN", "icons": "ΕΙΚΟΝΙΔΙΑ"},
+    "ja": {"dead": "撃破", "aliens": "宇宙人", "ufo": "UFO", "win": "WIN", "icons": "アイコン"},
+    "zh": {"dead": "击毁", "aliens": "外星人", "ufo": "UFO", "win": "WIN", "icons": "图标"},
+    "ko": {"dead": "격파", "aliens": "외계인", "ufo": "UFO", "win": "WIN", "icons": "아이콘"},
+    "ar": {"dead": "قتلى", "aliens": "فضائيون", "ufo": "صحن", "win": "WIN", "icons": "أيقونات"},
+    "he": {"dead": "הרוגים", "aliens": "חייזרים", "ufo": "עב״ם", "win": "WIN", "icons": "סמלים"},
+    "hi": {"dead": "मृत", "aliens": "एलियन", "ufo": "यूएफओ", "win": "WIN", "icons": "आइकन"},
+    "vi": {"dead": "CHẾT", "aliens": "NGOÀI HT", "ufo": "UFO", "win": "WIN", "icons": "BIỂU TƯỢNG"},
+    "id": {"dead": "MATI", "aliens": "ALIEN", "ufo": "UFO", "win": "WIN", "icons": "IKON"},
+}
+_HUD_LANG_CACHE = None
+
+
+def _system_lang_code():
+    """Cindy 19:53 UTC Dec 17: detect the primary 2-letter language code from
+    Windows UI language (GetUserDefaultUILanguage) or OS locale."""
+    global _HUD_LANG_CACHE
+    if _HUD_LANG_CACHE is not None:
+        return _HUD_LANG_CACHE
+    tag = ""
+    if IS_WINDOWS:
+        try:
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            lcid = int(k32.GetUserDefaultUILanguage())
+            buf = ctypes.create_unicode_buffer(85)
+            if k32.LCIDToLocaleName(lcid, buf, len(buf), 0) > 0:
+                tag = buf.value
+        except Exception:
+            tag = ""
+    if not tag:
+        try:
+            tag = (locale.getlocale()[0] or "")
+        except Exception:
+            tag = ""
+    if not tag:
+        for env_key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+            val = os.environ.get(env_key, "")
+            if val:
+                tag = val
+                break
+    code = tag.split(".")[0].replace("-", "_").split("_")[0].lower()
+    _HUD_LANG_CACHE = code if code in HUD_WORDS else "en"
+    return _HUD_LANG_CACHE
+
+
+def hud_words(lang=None):
+    """Return localized HUD words (dead, aliens, ufo, win, icons) with native
+    accents/scripts preserved for the active Windows/OS language locale."""
+    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
+    return HUD_WORDS.get(code, HUD_WORDS["en"])
+
+
 def _locale_month_abbrev(dt):
-    """Cindy 19:08 UTC Dec 17: month abbreviation matching the OS/Windows
-    LC_TIME locale (falls back to English 3-letter names if unavailable)."""
+    """Cindy 19:53 UTC Dec 17: month abbreviation matching the OS/Windows
+    locale with native accents preserved (uses UTF-16 GetLocaleInfoEx on
+    Windows before falling back to strftime('%b') and English names)."""
+    if IS_WINDOWS:
+        try:
+            import ctypes
+            # LOCALE_SABBREVMONTHNAME1..12 = 0x00000044 .. 0x0000004F
+            lctype = 0x00000044 + (dt.month - 1)
+            buf = ctypes.create_unicode_buffer(64)
+            n = ctypes.windll.kernel32.GetLocaleInfoEx(None, lctype, buf, len(buf))
+            if n > 0 and buf.value.strip():
+                return buf.value.strip()
+        except Exception:
+            pass
     global _LC_TIME_INIT
     if not _LC_TIME_INIT:
         _LC_TIME_INIT = True
@@ -914,9 +1008,17 @@ def vtext(canvas, text, x, y, size, anchor="c", fill=None, width=2, tags=("hud",
     if fill is None:
         fill = TEXT_COLOR
     """Draw text with line segments; returns the list of canvas items.
-    anchor: 'c' centred on x, 'w' starts at x, 'e' ends at x; y is the top."""
-    u = size / 6.0
+    anchor: 'c' centred on x, 'w' starts at x, 'e' ends at x; y is the top.
+    Falls back to a crisp system font when a localized string contains
+    accented or non-Latin characters outside VFONT."""
     text = text.upper()
+    if any(ch not in VFONT for ch in text):
+        tk_anchor = {"c": "n", "w": "nw", "e": "ne"}.get(anchor, "n")
+        fam = "Consolas" if IS_WINDOWS else "DejaVu Sans Mono"
+        fsize = max(8, int(round(size * 0.92)))
+        return [canvas.create_text(x, y, text=text, fill=fill, anchor=tk_anchor,
+                                   font=(fam, fsize, "bold"), tags=tags)]
+    u = size / 6.0
     w = vtext_width(text, size)
     x0 = x - w / 2 if anchor == "c" else (x - w if anchor == "e" else x)
     items = []
@@ -4617,14 +4719,15 @@ class DesktopInvaders:
     def update_hud(self, force=False):
         px, py, pw, ph = self.prim
         size = max(14, int(ph / 45))
-        dname = {"windows": "WIN", "linux": "TUX"}.get(self.theme, "CAR")
+        hw = hud_words()
+        dname = {"windows": hw["win"], "linux": "TUX"}.get(self.theme, "CAR")
         if self.phase == "play":
             left = max(0, self.round_end - time.monotonic())
             clock = f"{int(left // 60):02d}:{int(left % 60):02d}"
         else:
             clock = "00:00"
         want = {
-            "ufo": (f"UFO {self.score_ufo:06d}", px + pw * 0.30, "c"),
+            "ufo": (f"{hw['ufo']} {self.score_ufo:06d}", px + pw * 0.30, "c"),
             "clock": (clock, px + pw * 0.5, "c"),
             "def": (f"{dname} {self.score_def:06d}", px + pw * 0.70, "c"),
         }
@@ -4638,8 +4741,8 @@ class DesktopInvaders:
         ukilled = getattr(self, "saucers_killed", 0)
         ualive = self.ufos_left()
         pairs = {
-            "ufo": ((f"DEAD {ukilled:02d}", HUD_RED), (f"ALIENS {ualive:02d}", HUD_GREEN)),
-            "win": ((f"DEAD {ikilled:02d}", HUD_RED), (f"ICONS {ialive:02d}", HUD_GREEN)),
+            "ufo": ((f"{hw['dead']} {ukilled:02d}", HUD_RED), (f"{hw['aliens']} {ualive:02d}", HUD_GREEN)),
+            "win": ((f"{hw['dead']} {ikilled:02d}", HUD_RED), (f"{hw['icons']} {ialive:02d}", HUD_GREEN)),
         }
         half = lambda t, sz: vtext_width(t, sz) / 2.0
         gap_u = (want["ufo"][1] + half(want["ufo"][0], size),
@@ -6415,6 +6518,13 @@ def self_test():
           and clock_contrast_colour(dark_bg, (0, 0, 40, 20)) == "#ffffff"
           and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#ffd800"
           and clock_contrast_colour(mixed_bg, (0, 0, 40, 20)) == "#808080")
+    check("HUD words localize with native accents/scripts",
+          hud_words("en")["icons"] == "ICONS"
+          and hud_words("fr")["icons"] == "ICÔNES"
+          and hud_words("es")["icons"] == "ÍCONOS"
+          and hud_words("es")["ufo"] == "OVNI"
+          and hud_words("sv")["dead"] == "DÖDA"
+          and hud_words("ja")["dead"] == "撃破")
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
