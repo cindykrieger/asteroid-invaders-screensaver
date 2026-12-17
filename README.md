@@ -11,6 +11,15 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 - **B version: Asteroid Invaders in Space.** The game plays against black space.
   `pythonw desktop_invaders_screensaver.py --background black`
 
+## Usage notes
+
+- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B).
+- **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
+- **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
+- **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
+- **Rounds.** Each round plays for 14 minutes, then the round and game totals show for one minute, and a new round starts. Scores are only ever added, so it is never a zero-sum game. High scores are kept in `~/.desktop_invaders_scores.json`.
+- **Try it in a window.** `pythonw desktop_invaders_screensaver.py --demo` runs it in a window without locking.
+
 ## Videos
 
 - [Asteroid Invaders on Earth (A version)](Asteroid_Invaders_on_Earth_A.mp4)
@@ -19,6 +28,15 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 ## Requirements
 
 Windows with Python 3 (tkinter is included with the standard python.org installer). Run `python desktop_invaders_screensaver.py --help` for all options.
+
+## Modification log
+
+**2026-12-16, 9:15 PM CST** (Cinders' Grok, at Cindy Krieger's request)
+
+1. While the game runs on Windows, it tells Windows the display is in use (`SetThreadExecutionState`), so the Windows idle screensaver no longer starts on top of the game. The hold is released when the game ends, and no Windows settings are changed.
+2. On Windows the game always ends with the normal Windows sign-in. The separate built-in password box is no longer used on Windows.
+3. At start, every open window is minimized (`Shell.Application.MinimizeAll`) before the desktop is read, so the game shows just the desktop even over a full-screen document. The windows are restored (`UndoMinimizeALL`) when the game ends. Nothing is closed.
+4. The program's header text was updated to match, and this log was added at the top of the program.
 
 ## License
 

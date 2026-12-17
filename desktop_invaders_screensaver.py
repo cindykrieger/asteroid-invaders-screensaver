@@ -12,11 +12,28 @@ Pure Python standard library (tkinter + ctypes).  No pip installs.
 Built on transparent_screen_lock.py (same password file, same unlock box,
 same keyboard hook and all-monitor overlay).
 
+Modification log
+----------------
+2026-12-16 21:15 CST (Cinders' Grok, at Cindy's request)
+  1. Windows: while the game runs it tells Windows the display is in use
+     (SetThreadExecutionState), so the Windows idle screensaver - set on this
+     PC to Transparent Screen Lock.SCR after 60 minutes - no longer starts on
+     top of the game.  Cleared again when the game ends.
+  2. Windows: the game always ends with the normal Windows sign-in; the
+     --custom-password (Transparent Screen Lock style) box is no longer used
+     on Windows.
+  3. Windows: at start every open window is minimized (Shell MinimizeAll)
+     before the desktop is read, so the game shows just the desktop even if a
+     full-screen document was open; the windows are restored (UndoMinimizeALL)
+     when the game ends.  Nothing is closed.
+  4. Header text updated to match.
+
 What you see
 ------------
-* Your real desktop, exactly as you left it.  The game never touches,
-  moves, minimizes or rearranges anything real.  The "icons" the aliens
-  shoot are game copies drawn on a see-through overlay.
+* Your desktop.  On Windows every open window is minimized when the game
+  starts (nothing is closed) so only the desktop shows, and the windows are
+  restored when the game ends.  The "icons" the aliens shoot are game copies;
+  the real icons are never touched or moved.
     - Windows: a colour-keyed transparent overlay, so the live desktop
       (wallpaper, windows, camera feeds) shows through underneath.
     - Linux/X11: a snapshot of the desktop taken just before the game
@@ -1452,6 +1469,51 @@ def windows_desktop_icons(timeout=10.0):
         return None
 
 
+# --------------------------------------------------------------------------
+# Windows: show the bare desktop while the game runs, and keep Windows' own
+# screensaver (e.g. Transparent Screen Lock.SCR) from starting over the game.
+# --------------------------------------------------------------------------
+def _windows_shell_call(method, timeout=8.0):
+    """Run Shell.Application.<method>() (MinimizeAll / UndoMinimizeALL)."""
+    import subprocess
+    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
+                       "WindowsPowerShell", "v1.0", "powershell.exe")
+    if not os.path.exists(exe):
+        exe = "powershell.exe"
+    try:
+        subprocess.run([exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command",
+                        f"(New-Object -ComObject Shell.Application).{method}()"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return True
+    except Exception:
+        return False
+
+
+def windows_minimize_all():
+    """Minimize every open window (nothing is closed, nothing is lost)."""
+    ok = _windows_shell_call("MinimizeAll")
+    time.sleep(0.9)          # let the minimize animations finish before the screenshot
+    return ok
+
+
+def windows_restore_all():
+    """Bring back the windows that windows_minimize_all() minimized."""
+    return _windows_shell_call("UndoMinimizeALL")
+
+
+def windows_keep_awake(on):
+    """While on, tell Windows the display is in use (like a video player), so
+    its idle screensaver and display sleep do not start over the game."""
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
+        flags = ES_CONTINUOUS | (ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED if on else 0)
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(flags)))
+    except Exception:
+        return False
+
+
 class ScreenImage:
     """An RGB image held as a bytearray (3 bytes per pixel)."""
 
@@ -2242,7 +2304,11 @@ class DesktopInvaders:
         self.asteroids_spots = []      # Asteroids shortcut spots that become saucers
         self.win_shot = None
         self.fg = WHITE                # contrast colour for lines, ships, bullets
+        self._minimized_all = False
         if IS_WINDOWS and not self.demo:
+            # Cindy 21:04 Dec 16: show just the desktop while the game runs
+            self._minimized_all = windows_minimize_all()
+            windows_keep_awake(True)   # Cindy 21:04: no Transparent Screen Lock over the game
             self._prepare_windows_scene()
         self._build_windows()
         self._build_box()
@@ -4716,6 +4782,11 @@ class DesktopInvaders:
             self.root.destroy()
         except Exception:
             pass
+        if IS_WINDOWS and not self.demo:
+            windows_keep_awake(False)
+            if getattr(self, "_minimized_all", False):
+                self._minimized_all = False
+                windows_restore_all()
 
 
 def rss_kb():
@@ -4981,7 +5052,9 @@ def main(argv=None):
     if args.set_password:
         return 0 if set_password_interactive(tk) is not None else 1
 
-    if args.windows_lock:
+    if args.windows_lock or IS_WINDOWS:
+        # Cindy 21:04 Dec 16: on Windows nothing from the Transparent Screen Lock
+        # app is used; exit always hands over to the normal Windows sign-in.
         windows_mode = True
     elif args.custom_password:
         windows_mode = False
