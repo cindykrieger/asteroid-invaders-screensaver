@@ -458,6 +458,17 @@ Modification log
      and input game-over banner) so text stays readable over any desktop
      wallpaper or Bing photo. Version B is unchanged.
      (Some language translations are still being tested.)
+2026-12-17 23:48 UTC
+ 71. Hebrew and RTL layout fixes:
+     - Translated `WIN` to Hebrew (`חלונות`) in `HUD_WORDS["he"]`.
+     - Flipped RTL HUD scores and corner stat pairs so numbers sit to the
+       left of their RTL labels (`000900 עב״ם`, `000000 חלונות`, `09 מתים`).
+     - Removed `he`/`iw` from `UTC_LABELS` so Hebrew uses standard `UTC-6`
+       (matching Windows Hebrew) without bidi scrambling.
+     - On RTL locales, rendered the bottom date and time as separate canvas
+       items with the date on the right and time on the left so punctuation
+       never leaks across them.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -682,7 +693,7 @@ _LANG_PACKS = {
            "...Ana kulle allo yanzu...", "YAKI {n} YA ƘARE:", "YAKI {n}:", "{side} YA CI",
            "JIMILLAR YAKI", "JIMILLAR WASA", "CANJARAS: BABU MAKI",
            "LOKACIN WASA YA ƘARE", "WASA YA ƘARE", "MAFI GIRMAN MAKI", "SABON WASA A {s}"),
-    "he": ("מתים", "חייזרים", "עב״ם", "WIN", "סמלים",
+    "he": ("מתים", "חייזרים", "עב״ם", "חלונות", "סמלים",
            "...נועל את המסך כעת...", "קרב {n} הסתיים:", "קרב {n}:", "{side} ניצח",
            "סיכום קרב", "סיכום משחק", "תיקו: לא נוספו נקודות",
            "זמן המשחק תם", "המשחק הסתיים", "שיאים", "משחק חדש בעוד {s}"),
@@ -1255,8 +1266,6 @@ UTC_LABELS = {
     "gl": "TUC",    # Tempo universal coordinado
     "el": "ΣΠΧ",    # Συντονισμένος Παγκόσμιος Χρόνος
     "ar": "ت ع م",  # التوقيت العالمي المنسق
-    "he": 'זע"מ',   # זמן עולמי מתואם
-    "iw": 'זע"מ',
 }
 
 
@@ -5571,10 +5580,12 @@ class DesktopInvaders:
         else:
             clock = "00:00"
         rtl = is_rtl_lang()
+        ufo_txt = f"{self.score_ufo:06d} {hw['ufo']}" if rtl else f"{hw['ufo']} {self.score_ufo:06d}"
+        def_txt = f"{self.score_def:06d} {dname}" if rtl else f"{dname} {self.score_def:06d}"
         want = {
-            "ufo": (f"{hw['ufo']} {self.score_ufo:06d}", px + pw * (0.70 if rtl else 0.30), "c"),
+            "ufo": (ufo_txt, px + pw * (0.70 if rtl else 0.30), "c"),
             "clock": (clock, px + pw * 0.5, "c"),
-            "def": (f"{dname} {self.score_def:06d}", px + pw * (0.30 if rtl else 0.70), "c"),
+            "def": (def_txt, px + pw * (0.30 if rtl else 0.70), "c"),
         }
         # live counts for both sides (Cindy, Dec 16): kills in red, alive in green.
         # UFO side: saucers killed / saucers left in the round's finite force.
@@ -5649,17 +5660,31 @@ class DesktopInvaders:
                     word_col = TEXT_COLOR
                     yy = py + 3 + row * line
                     if anchor == "w":
-                        items = vtext(self.canvas, word, ex, yy, csize, anchor="w",
-                                      fill=word_col, tags=("hud",))
-                        nx = ex + vtext_width(word + " ", csize)
-                        items += vtext(self.canvas, num, nx, yy, csize, anchor="w",
-                                       fill=fill, tags=("hud",))
+                        if rtl:
+                            items = vtext(self.canvas, num, ex, yy, csize, anchor="w",
+                                          fill=fill, tags=("hud",))
+                            wx = ex + vtext_width(num + " ", csize)
+                            items += vtext(self.canvas, word, wx, yy, csize, anchor="w",
+                                           fill=word_col, tags=("hud",))
+                        else:
+                            items = vtext(self.canvas, word, ex, yy, csize, anchor="w",
+                                          fill=word_col, tags=("hud",))
+                            nx = ex + vtext_width(word + " ", csize)
+                            items += vtext(self.canvas, num, nx, yy, csize, anchor="w",
+                                           fill=fill, tags=("hud",))
                     else:
-                        items = vtext(self.canvas, num, ex, yy, csize, anchor="e",
-                                      fill=fill, tags=("hud",))
-                        wx = ex - vtext_width(num + " ", csize)
-                        items += vtext(self.canvas, word, wx, yy, csize, anchor="e",
-                                       fill=word_col, tags=("hud",))
+                        if rtl:
+                            items = vtext(self.canvas, word, ex, yy, csize, anchor="e",
+                                          fill=word_col, tags=("hud",))
+                            nx = ex - vtext_width(word + " ", csize)
+                            items += vtext(self.canvas, num, nx, yy, csize, anchor="e",
+                                           fill=fill, tags=("hud",))
+                        else:
+                            items = vtext(self.canvas, num, ex, yy, csize, anchor="e",
+                                          fill=fill, tags=("hud",))
+                            wx = ex - vtext_width(num + " ", csize)
+                            items += vtext(self.canvas, word, wx, yy, csize, anchor="e",
+                                           fill=word_col, tags=("hud",))
                     self.hud_items[key] = items
                     self.hud_text[key] = text
                     self.hud_csize[key] = csize
@@ -5729,7 +5754,9 @@ class DesktopInvaders:
                 self.canvas.itemconfigure(self.side_clock_items["date"], text=dtext)
                 self.canvas.itemconfigure(self.side_clock_items["time"], text=ttext)
         else:
-            line = f"{dtext}    {ttext}"
+            rtl = is_rtl_lang()
+            d_disp = dtext.replace(". ", " ").rstrip(".") if rtl else dtext
+            line = f"{d_disp}    {ttext}"
             max_w_px = max(24, int(round(pw * 0.88 / (max(1, len(line)) * 0.62))))
             font_px = min(target_px, max_w_px)
             font = (fam, -font_px)
@@ -5740,24 +5767,58 @@ class DesktopInvaders:
                 fill_col = SIDE_CLOCK_COLOR_B
             else:
                 fill_col = TEXT_COLOR
-            if not self.side_clock_items or "clock" not in self.side_clock_items or force:
-                for it in self.side_clock_items.values():
-                    self.canvas.delete(it)
-                items = {}
-                if self.args.background != "black":
-                    items["rib_b"] = self.canvas.create_rectangle(
-                        px, by - font_px * 0.68, px + pw, py + ph,
-                        fill="#000000", outline="", tags=("side_clock_bg",))
-                items["clock"] = self.canvas.create_text(
-                    cx, by, text=line, fill=fill_col,
-                    font=font, angle=0, anchor="c", tags=("side_clock",))
-                self.side_clock_items = items
-                self.canvas.tag_lower("side_clock")
-                if self.args.background != "black":
-                    self.canvas.tag_lower("side_clock_bg")
-                self.canvas.tag_lower("bg")
+            if rtl:
+                if not self.side_clock_items or "clock_date" not in self.side_clock_items or force:
+                    for it in self.side_clock_items.values():
+                        self.canvas.delete(it)
+                    items = {}
+                    if self.args.background != "black":
+                        items["rib_b"] = self.canvas.create_rectangle(
+                            px, by - font_px * 0.68, px + pw, py + ph,
+                            fill="#000000", outline="", tags=("side_clock_bg",))
+                    try:
+                        fnt = tkfont.Font(root=self.root, family=fam, size=-font_px)
+                        tw = fnt.measure(ttext)
+                        dw = fnt.measure(d_disp)
+                        gw = fnt.measure("    ")
+                    except Exception:
+                        tw = len(ttext) * font_px * 0.56
+                        dw = len(d_disp) * font_px * 0.56
+                        gw = 4 * font_px * 0.56
+                    x0 = cx - (tw + gw + dw) * 0.5
+                    items["clock_time"] = self.canvas.create_text(
+                        x0, by, text=ttext, fill=fill_col,
+                        font=font, angle=0, anchor="w", tags=("side_clock",))
+                    items["clock_date"] = self.canvas.create_text(
+                        x0 + tw + gw, by, text=d_disp, fill=fill_col,
+                        font=font, angle=0, anchor="w", tags=("side_clock",))
+                    self.side_clock_items = items
+                    self.canvas.tag_lower("side_clock")
+                    if self.args.background != "black":
+                        self.canvas.tag_lower("side_clock_bg")
+                    self.canvas.tag_lower("bg")
+                else:
+                    self.canvas.itemconfigure(self.side_clock_items["clock_time"], text=ttext)
+                    self.canvas.itemconfigure(self.side_clock_items["clock_date"], text=d_disp)
             else:
-                self.canvas.itemconfigure(self.side_clock_items["clock"], text=line)
+                if not self.side_clock_items or "clock" not in self.side_clock_items or force:
+                    for it in self.side_clock_items.values():
+                        self.canvas.delete(it)
+                    items = {}
+                    if self.args.background != "black":
+                        items["rib_b"] = self.canvas.create_rectangle(
+                            px, by - font_px * 0.68, px + pw, py + ph,
+                            fill="#000000", outline="", tags=("side_clock_bg",))
+                    items["clock"] = self.canvas.create_text(
+                        cx, by, text=line, fill=fill_col,
+                        font=font, angle=0, anchor="c", tags=("side_clock",))
+                    self.side_clock_items = items
+                    self.canvas.tag_lower("side_clock")
+                    if self.args.background != "black":
+                        self.canvas.tag_lower("side_clock_bg")
+                    self.canvas.tag_lower("bg")
+                else:
+                    self.canvas.itemconfigure(self.side_clock_items["clock"], text=line)
         self.side_clock_state = state
 
     # ---- spawning ----------------------------------------------------------
