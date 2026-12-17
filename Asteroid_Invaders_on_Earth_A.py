@@ -295,6 +295,14 @@ Modification log
      (DEAD, ALIENS, ICONS) now render in bright yellow (#ffd800) so they
      stand apart from the orange main lettering and red/green numbers.
      Dark backgrounds and Version B (Space) keep white label words.
+2026-12-17 19:51 UTC
+ 52. Version A (Earth) light-background screensaver lettering (HUD, banners,
+     scores, and the bottom clock on light strips) now uses bright yellow
+     (#ffd800) instead of orange (#ff9900), while desktop icon labels before
+     panic are left unchanged (restored to their original non-coloured
+     contrast rather than tinted yellow/orange).  Vessels stay magenta
+     (#ff00ff) on light Earth backgrounds; dark Earth backgrounds and
+     Version B (Space) keep white.
 
 What you see
 ------------
@@ -3098,8 +3106,8 @@ def contrast_colour(img):
 
 
 def text_contrast_colour(vessel_col):
-    """Cindy 19:44 UTC Dec 17: white lettering on dark backgrounds, vivid orange on light ones."""
-    return "#ffffff" if vessel_col == "#ffffff" else "#ff9900"
+    """Cindy 19:51 UTC Dec 17: white lettering on dark backgrounds, bright yellow on light ones."""
+    return "#ffffff" if vessel_col == "#ffffff" else "#ffd800"
 
 
 def _srgb_rel_lum(r, g, b):
@@ -3150,7 +3158,7 @@ def clock_contrast_colour(img, rect=None):
         if score > best_score:
             best_score = score
             best_col = col
-    return "#ff9900" if best_col == "#000000" else best_col
+    return "#ffd800" if best_col == "#000000" else best_col
 
 
 class Pool:
@@ -4048,7 +4056,8 @@ class DesktopInvaders:
         for stroke in ICON_SHAPES.get(ic.kind, ICON_SHAPES["doc"]):
             _poly(c, stroke, ic.x, ic.y, width=2, tags=("icon", tag))
         label = ic.label if len(ic.label) <= 22 else ic.label[:20] + "\u2026"
-        ic.label_item = c.create_text(ic.x, ic.y + 19, text=label, fill=TEXT_COLOR, width=74,
+        label_col = "#ffffff" if DRAW_COLOR == "#ffffff" else "#101010"
+        ic.label_item = c.create_text(ic.x, ic.y + 19, text=label, fill=label_col, width=74,
                                       anchor="n", justify="center", font=self.label_font,
                                       tags=("icon", tag))
 
@@ -4113,8 +4122,9 @@ class DesktopInvaders:
                     if shell_sprite:
                         # names are drawn as text under the picture and hidden once moving
                         lab = label if len(label) <= 40 else label[:38] + "\u2026"
+                        label_col = "#ffffff" if DRAW_COLOR == "#ffffff" else "#101010"
                         ic.label_item = self.canvas.create_text(
-                            ic.x, y0 + 2 + windows_icon_size() + 4, text=lab, fill=TEXT_COLOR,
+                            ic.x, y0 + 2 + windows_icon_size() + 4, text=lab, fill=label_col,
                             width=max(40, x1 - x0 - 2), anchor="n", justify="center",
                             font=self.label_font, tags=("icon", ic.tag))
                 else:
@@ -6398,12 +6408,12 @@ def self_test():
     light_bg = ScreenImage(40, 20); light_bg.px[:] = b"\xf0\xf0\xf0" * (40 * 20)
     mixed_bg = ScreenImage(40, 20)
     mixed_bg.px[:] = (b"\x00\x00\x00" * 20 + b"\xff\xff\xff" * 20) * 20
-    check("Version A light-background colours: magenta vessels, orange lettering and clock",
+    check("Version A light-background colours: magenta vessels, yellow lettering and clock",
           contrast_colour(dark_bg) == "#ffffff"
           and contrast_colour(light_bg) == "#ff00ff"
-          and text_contrast_colour(contrast_colour(light_bg)) == "#ff9900"
+          and text_contrast_colour(contrast_colour(light_bg)) == "#ffd800"
           and clock_contrast_colour(dark_bg, (0, 0, 40, 20)) == "#ffffff"
-          and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#ff9900"
+          and clock_contrast_colour(light_bg, (0, 0, 40, 20)) == "#ffd800"
           and clock_contrast_colour(mixed_bg, (0, 0, 40, 20)) == "#808080")
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
