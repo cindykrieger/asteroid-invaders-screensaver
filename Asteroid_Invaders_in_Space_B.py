@@ -427,6 +427,11 @@ Modification log
        14-minute timer), while keeping white on dark areas and leaving Version B
        unchanged.
      (Some language translations are still being tested.)
+2026-12-17 23:11 UTC
+ 66. Fixed Version A top-row HUD contrast check (`--background` defaults to
+     `"desktop"`, not `None`) so bright wallpaper spots behind the center timer
+     or scores actually flip to black (`#000000`) on Version A.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -5549,14 +5554,15 @@ class DesktopInvaders:
         # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
         csize = max(6, int(round(csize * 0.75)))
         line = csize * 1.3
-        is_ver_a = getattr(self.args, "background", None) is None and getattr(self, "win_clean", None) is not None
+        is_ver_a = getattr(self.args, "background", "desktop") != "black" and getattr(self, "win_clean", None) is not None
         spot_cols = getattr(self, "_hud_spot_cols", None)
         if spot_cols is None:
             spot_cols = {}
             self._hud_spot_cols = spot_cols
         for key, spec in want.items():
             text, x, anchor = spec[:3]
-            if force or self.hud_text.get(key) != text:
+            need_spot = is_ver_a and (force or key not in spot_cols)
+            if force or need_spot or self.hud_text.get(key) != text:
                 for it in self.hud_items.get(key, []):
                     self.canvas.delete(it)
                 fill_col = None
