@@ -296,14 +296,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 66. Fixed Version A top-row HUD contrast check (`--background` defaults to `"desktop"`, not `None`) so bright wallpaper spots behind the center timer or scores flip to black (`#000000`) on Version A. *(Some language translations are still being tested.)*
 
+**2026-12-17, 23:35 UTC**
+
+67. Set Version A HUD and banner font colour (`TEXT_COLOR`) to black (`#000000`) across all scores, timer, corner stat labels, and banners (keeping red/green stat numbers, Version A's 3-colour contrast bottom date/time clock, and Version B's white text unchanged). *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `89ac2309982131958b501f5e12126284e7c4681f724408b93fb8efac83c1b1ff` |
-| `Asteroid_Invaders_in_Space_B.py` | `89ac2309982131958b501f5e12126284e7c4681f724408b93fb8efac83c1b1ff` |
+| `Asteroid_Invaders_on_Earth_A.py` | `faab4662201a44375825c6388290afff58d496472aa49a9fdc9f46ddd978b436` |
+| `Asteroid_Invaders_in_Space_B.py` | `faab4662201a44375825c6388290afff58d496472aa49a9fdc9f46ddd978b436` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

@@ -432,6 +432,12 @@ Modification log
      `"desktop"`, not `None`) so bright wallpaper spots behind the center timer
      or scores actually flip to black (`#000000`) on Version A.
      (Some language translations are still being tested.)
+2026-12-17 23:35 UTC
+ 67. Set Version A HUD and banner font colour (`TEXT_COLOR`) to black
+     (`#000000`) across all scores, timer, corner stat labels, and banners
+     (keeping red/green stat numbers, Version A's 3-colour contrast bottom
+     date/time clock, and Version B's white text unchanged).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -4835,7 +4841,7 @@ class DesktopInvaders:
         if not is_black:                 # B keeps white lines on black throughout
             self.fg = contrast_colour(clean)
             DRAW_COLOR = self.fg
-            TEXT_COLOR = text_contrast_colour(self.fg)
+            TEXT_COLOR = "#000000"       # Cindy Dec 17: black HUD/banner lettering in Version A
         sprites = []
         isz_ = windows_icon_size()
         for name, rect, it in icons:
@@ -5554,26 +5560,13 @@ class DesktopInvaders:
         # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
         csize = max(6, int(round(csize * 0.75)))
         line = csize * 1.3
-        is_ver_a = getattr(self.args, "background", "desktop") != "black" and getattr(self, "win_clean", None) is not None
-        spot_cols = getattr(self, "_hud_spot_cols", None)
-        if spot_cols is None:
-            spot_cols = {}
-            self._hud_spot_cols = spot_cols
         for key, spec in want.items():
             text, x, anchor = spec[:3]
-            need_spot = is_ver_a and (force or key not in spot_cols)
-            if force or need_spot or self.hud_text.get(key) != text:
+            if force or self.hud_text.get(key) != text:
                 for it in self.hud_items.get(key, []):
                     self.canvas.delete(it)
-                fill_col = None
-                if is_ver_a:
-                    if force or key not in spot_cols:
-                        tw = max(size * 4, vtext_width(text, size))
-                        rect = (x - tw * 0.55 - px, 4, x + tw * 0.55 - px, 14 + size * 1.4)
-                        spot_cols[key] = hud_contrast_colour(self.win_clean, rect)
-                    fill_col = spot_cols[key]
                 self.hud_items[key] = vtext(self.canvas, text, x, py + 10, size,
-                                            anchor=anchor, fill=fill_col, tags=("hud",))
+                                            anchor=anchor, tags=("hud",))
                 self.hud_text[key] = text
         # Cindy, Dec 16: UFO pair at the far left, WIN pair at the far right
         # Cindy, Dec 16: about 1.5 inches (140 px at 1440 wide) in from the edges;
@@ -5598,7 +5591,7 @@ class DesktopInvaders:
                     for it in self.hud_items.get(key, []):
                         self.canvas.delete(it)
                     word, _, num = text.partition(" ")
-                    word_col = "#ffd800" if TEXT_COLOR != "#ffffff" else TEXT_COLOR
+                    word_col = TEXT_COLOR
                     yy = py + 3 + row * line
                     if anchor == "w":
                         items = vtext(self.canvas, word, ex, yy, csize, anchor="w",
