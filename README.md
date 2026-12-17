@@ -288,14 +288,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 64. Uniform top-row HUD font and native UTC clock abbreviations: whenever the active language's HUD contains non-ASCII characters (Russian, Hebrew, Farsi, Arabic, French, Spanish, CJK, etc.), `vtext()` now renders every label—including `WIN`—in the same `Consolas` / `DejaVu Sans Mono` bold font and size (with slashed zeros); added `UTC_LABELS` so languages with an established native UTC abbreviation use it on the side clock (`ВСВ` for Russian, `ВКЧ` for Ukrainian, `TUC` for French/Spanish/Portuguese/Italian/Romanian/Catalan, `ΣΠΧ` for Greek, `ت ع م` for Arabic, `זע"מ` for Hebrew). *(Some language translations are still being tested.)*
 
+**2026-12-17, 23:09 UTC**
+
+65. Version A per-label top-row HUD contrast: added `hud_contrast_colour(img, rect)` so each top-row HUD label (`ufo`, center countdown `clock`, `def`) on Version A samples the clean wallpaper directly behind it and automatically switches to black (`#000000`) over bright areas (such as bright sky behind the 14-minute timer), while staying white on dark areas and leaving Version B unchanged. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `fcc2760d94c7ac5334338544b3dd0c923ea417784a7a6e70c725571bdfc2253f` |
-| `Asteroid_Invaders_in_Space_B.py` | `fcc2760d94c7ac5334338544b3dd0c923ea417784a7a6e70c725571bdfc2253f` |
+| `Asteroid_Invaders_on_Earth_A.py` | `26c9a391152b5a2e0a40541d7bdcf805ca43679ded6a96539e8de1132c886541` |
+| `Asteroid_Invaders_in_Space_B.py` | `26c9a391152b5a2e0a40541d7bdcf805ca43679ded6a96539e8de1132c886541` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

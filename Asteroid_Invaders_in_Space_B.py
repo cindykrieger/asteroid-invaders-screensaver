@@ -418,6 +418,15 @@ Modification log
        `ΣΠΧ` for Greek, `ت ع م` for Arabic, `זע"מ` for Hebrew), while other
        non-English locales keep `UTC±h`.
      (Some language translations are still being tested.)
+2026-12-17 23:09 UTC
+ 65. Version A per-label top-row HUD contrast:
+     - Added `hud_contrast_colour(img, rect)` to sample the clean wallpaper
+       directly behind each top-row HUD label (`ufo`, countdown `clock`, `def`)
+       on Version A and automatically flip that label to black (`#000000`) when
+       the wallpaper behind it is bright (e.g. bright sky behind the center
+       14-minute timer), while keeping white on dark areas and leaving Version B
+       unchanged.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -3999,6 +4008,36 @@ def clock_contrast_colour(img, rect=None):
     return "#ffd800" if best_col == "#000000" else best_col
 
 
+
+def hud_contrast_colour(img, rect):
+    """Cindy 23:09 UTC Dec 17: on Version A, pick black (#000000) or white
+    (#ffffff) with the higher WCAG contrast against the clean wallpaper right
+    behind a specific top-row HUD label (e.g. bright sky behind the center
+    countdown timer)."""
+    if img is None or img.w <= 0 or img.h <= 0:
+        return TEXT_COLOR
+    x0 = max(0, min(img.w - 1, int(rect[0])))
+    y0 = max(0, min(img.h - 1, int(rect[1])))
+    x1 = max(x0 + 1, min(img.w, int(rect[2])))
+    y1 = max(y0 + 1, min(img.h, int(rect[3])))
+    rw, rh = x1 - x0, y1 - y0
+    stride = max(1, int(math.sqrt(max(1, (rw * rh) / 2000.0))))
+    px = img.px
+    w = img.w
+    lums = []
+    for y in range(y0, y1, stride):
+        row = y * w
+        for x in range(x0, x1, stride):
+            idx = (row + x) * 3
+            lums.append(_srgb_rel_lum(px[idx], px[idx + 1], px[idx + 2]))
+    if not lums:
+        return TEXT_COLOR
+    lums.sort()
+    med_lum = lums[len(lums) // 2]
+    c_black = (med_lum + 0.05) / 0.05
+    c_white = 1.05 / (med_lum + 0.05)
+    return "#000000" if c_black >= c_white else "#ffffff"
+
 class Pool:
     """Reusable canvas items (bullets / debris) - no per-frame create/delete."""
 
@@ -5510,13 +5549,25 @@ class DesktopInvaders:
         # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
         csize = max(6, int(round(csize * 0.75)))
         line = csize * 1.3
+        is_ver_a = getattr(self.args, "background", None) is None and getattr(self, "win_clean", None) is not None
+        spot_cols = getattr(self, "_hud_spot_cols", None)
+        if spot_cols is None:
+            spot_cols = {}
+            self._hud_spot_cols = spot_cols
         for key, spec in want.items():
             text, x, anchor = spec[:3]
             if force or self.hud_text.get(key) != text:
                 for it in self.hud_items.get(key, []):
                     self.canvas.delete(it)
+                fill_col = None
+                if is_ver_a:
+                    if force or key not in spot_cols:
+                        tw = max(size * 4, vtext_width(text, size))
+                        rect = (x - tw * 0.55 - px, 4, x + tw * 0.55 - px, 14 + size * 1.4)
+                        spot_cols[key] = hud_contrast_colour(self.win_clean, rect)
+                    fill_col = spot_cols[key]
                 self.hud_items[key] = vtext(self.canvas, text, x, py + 10, size,
-                                            anchor=anchor, tags=("hud",))
+                                            anchor=anchor, fill=fill_col, tags=("hud",))
                 self.hud_text[key] = text
         # Cindy, Dec 16: UFO pair at the far left, WIN pair at the far right
         # Cindy, Dec 16: about 1.5 inches (140 px at 1440 wide) in from the edges;
