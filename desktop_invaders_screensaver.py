@@ -88,6 +88,12 @@ Modification log
      away, the screen turns black at once and stays black until the game
      appears, instead of showing the plain desktop.  B also no longer draws
      the wallpaper, which it never shows.  Version A is unchanged.
+2026-12-17 04:13 UTC
+ 16. Fix for entry 15.  B draws the wallpaper again, out of sight.  The
+     icons are cut out of the screen picture by comparing it with the
+     wallpaper; without it, some icons in B came with boxes of background
+     around them.  It is drawn while the icons are being read, so it adds
+     little or no time.  B's black screen after the words stays.
 
 What you see
 ------------
@@ -3021,14 +3027,14 @@ class DesktopInvaders:
         self._lock_flash = start_lock_flash(is_black, bounds)
         # Cindy 04:05 UTC Dec 17: draw the wallpaper while the icon reader
         # (started at launch) is still working, then collect the icons.
-        # Cindy 04:10 UTC Dec 17: version B never shows the wallpaper, so it
-        # is not drawn there at all.
+        # Cindy 04:13 UTC Dec 17: version B draws it again too (undoes part of
+        # entry 15): the icons are cut out by comparing the screen with the
+        # wallpaper, and without it pieces of the background came along.
         wall = None
-        if not is_black:
-            try:
-                wall = wallpaper_canvas(bounds, windows_monitors())
-            except Exception as exc:
-                self.log(f"wallpaper render failed: {exc!r}")
+        try:
+            wall = wallpaper_canvas(bounds, windows_monitors())
+        except Exception as exc:
+            self.log(f"wallpaper render failed: {exc!r}")
         proc, self._icon_proc = self._icon_proc, None
         dump = desktop_icons_finish(proc) if proc is not None else windows_desktop_icons()
         # The first read can fail or come back empty (helper hiccup); retry a

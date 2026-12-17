@@ -78,6 +78,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 14. Version B (black background): when "...Locking Screen Now..." goes away, the screen turns black at once and stays black until the game appears, instead of showing the plain desktop. B also no longer draws the wallpaper, which it never shows. Version A is unchanged.
 
+**2026-12-17, 04:13 UTC**
+
+15. Fix for entry 14. B draws the wallpaper again, out of sight. The icons are cut out of the screen picture by comparing it with the wallpaper; without it, some icons in B came with boxes of background around them. It is drawn while the icons are being read, so it adds little or no time. B's black screen after the words stays.
+
 ## License
 
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.
