@@ -325,6 +325,12 @@ Modification log
      (#000000) instead of magenta (#ff00ff), while lettering (HUD, banners,
      scores, and the clock on light strips) stays bright yellow (#ffd800).
      Dark Earth backgrounds and Version B (Space) remain white (#ffffff).
+2026-12-17 21:29 UTC
+ 57. On Windows, _system_lang_code() now checks the active Windows Regional
+     Format (GetUserDefaultLocaleName) before GetUserDefaultUILanguage(),
+     so HUD words, month abbreviations, and leaderboard thousands
+     separators all stay in sync with the user's Windows Regional Format
+     even when Windows itself is running an English UI or US keyboard.
 
 What you see
 ------------
@@ -462,10 +468,13 @@ def _system_lang_code():
         try:
             import ctypes
             k32 = ctypes.windll.kernel32
-            lcid = int(k32.GetUserDefaultUILanguage())
             buf = ctypes.create_unicode_buffer(85)
-            if k32.LCIDToLocaleName(lcid, buf, len(buf), 0) > 0:
+            if k32.GetUserDefaultLocaleName(buf, len(buf)) > 0 and buf.value:
                 tag = buf.value
+            else:
+                lcid = int(k32.GetUserDefaultUILanguage())
+                if k32.LCIDToLocaleName(lcid, buf, len(buf), 0) > 0:
+                    tag = buf.value
         except Exception:
             tag = ""
     if not tag:
