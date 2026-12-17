@@ -13,7 +13,7 @@ Alien saucers attack game copies of your desktop icons. The game plays in rounds
 
 ## Usage notes
 
-- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." shows once, steadily, while the game gets ready; the moment it disappears the game starts, so you can walk away right away knowing it is working.
+- **Starting it.** Double-click the A or B shortcut, or press its hotkey if you gave the shortcut one (for example Ctrl+Alt+A for A and Ctrl+Alt+B for B). As soon as the desktop appears, "...Locking Screen Now..." shows once, steadily, for up to 1.5 seconds while the game gets ready, so you can walk away right away knowing it is working.
 - **Your open windows.** When the game starts, every open window is minimized (nothing is closed) so only the desktop shows, even if a full-screen document was open. The windows come back when the game ends.
 - **Ending it.** Any key press, click, or real mouse movement shows GAME OVER, then the game closes and hands over to the normal Windows sign-in screen.
 - **Windows' own screensaver or lock.** Your Windows screensaver settings are never changed. While the game runs it tells Windows the screen is in use, so the Windows idle screensaver (or a lock program set as the screensaver) does not start on top of it. When the game is not running, your normal idle timer works as before.
@@ -65,6 +65,10 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 **2026-12-17, 03:53 UTC**
 
 11. The real cause of the stand-in icons and the long wait: on the test PC the icon reader, handed to PowerShell as one long encoded command, took 8 to 34 seconds, past the game's 10-second limit, and was then retried. It now runs from a small script file kept at `%LOCALAPPDATA%\DesktopInvaders\desktop_icons.ps1` (rewritten only when the program changes), which reads all the icons in about 4 seconds. Its limit is now 30 seconds, and it is tried again at most once, only if it answered with no icons.
+
+**2026-12-17, 03:57 UTC**
+
+12. "...Locking Screen Now..." now stays up for 1.5 seconds at most, then disappears (sooner if the game is ready first).
 
 ## License
 

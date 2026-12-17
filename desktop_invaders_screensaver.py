@@ -73,6 +73,9 @@ Modification log
      the program changes), which timed at about 4-5 seconds.  Its limit is
      30 seconds, and it is tried again at most once, only if it answered
      with no icons.
+2026-12-17 03:57 UTC
+ 13. "...Locking Screen Now..." now stays up for 1.5 seconds at most, then
+     disappears (sooner if the game is ready first).
 
 What you see
 ------------
@@ -1632,7 +1635,7 @@ for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
 items.append(c.create_text(w//2, h//2, text=t, font=f, fill="#ffffff"))
 t0 = time.monotonic()
 def check():
-    if done.is_set() or time.monotonic() - t0 > 90:
+    if done.is_set() or time.monotonic() - t0 > 1.5:   # Cindy 03:56 UTC Dec 17: 1-2 s max
         r.destroy(); return
     r.after(40, check)
 r.after(40, check)
