@@ -15,6 +15,7 @@ on:
       - "Asteroids A.ico"
       - "Asteroids B.ico"
       - "installer/AsteroidInvaders.nsi"
+      - "installer/verify_sha256.py"
       - ".github/workflows/build-windows-installer.yml"
 
 permissions:
@@ -32,7 +33,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Stage private Python + Tkinter runtime
+      - name: Stage private Python + Tkinter runtime and build-time SHA-256 manifest
         shell: pwsh
         run: |
           $pyDir = Split-Path -Parent (Get-Command python).Source
@@ -48,6 +49,21 @@ jobs:
           robocopy "$pyDir\DLLs" "build\python\DLLs" /E /XF *.pdb *.lib /NFL /NDL /NJH /NJS | Out-Null
           robocopy "$pyDir\Lib" "build\python\Lib" /E /XD test tests idlelib ensurepip venv pip site-packages __pycache__ turtledemo tkinter\test /XF *.pyc *.pyo *.pdb /NFL /NDL /NJH /NJS | Out-Null
           robocopy "$pyDir\tcl" "build\python\tcl" /E /XD demos doc __pycache__ /XF *.pdb *.lib /NFL /NDL /NJH /NJS | Out-Null
+
+          # Generate build-time SHA-256 manifest for the installer's built-in verification
+          $files = @(
+            "Asteroid_Invaders_on_Earth_A.py",
+            "Asteroid_Invaders_in_Space_B.py",
+            "Asteroids A.ico",
+            "Asteroids B.ico",
+            "LICENSE"
+          )
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower()
+            "$h  $f"
+          }
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "build\SHA256SUMS_INSTALL.txt"), ($lines -join "`n") + "`n")
+          Get-Content "build\SHA256SUMS_INSTALL.txt"
 
           # Verify standalone runtime has Tkinter and passes all self-tests
           $env:PYTHONHOME = ""
@@ -68,7 +84,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           Get-Item "dist\AsteroidInvaders_Setup.exe" | Format-List Name, Length
 
-      - name: Smoke-test silent install and Desktop shortcuts
+      - name: Smoke-test silent install, built-in SHA-256 verification, and Desktop shortcuts
         shell: pwsh
         run: |
           Start-Process -FilePath "dist\AsteroidInvaders_Setup.exe" -ArgumentList "/S" -Wait
@@ -79,6 +95,9 @@ jobs:
             (Join-Path $inst "Asteroid_Invaders_in_Space_B.py"),
             (Join-Path $inst "Asteroids A.ico"),
             (Join-Path $inst "Asteroids B.ico"),
+            (Join-Path $inst "SHA256SUMS_INSTALL.txt"),
+            (Join-Path $inst "verify_sha256.py"),
+            (Join-Path $inst "sha256_verify.log"),
             (Join-Path $inst "python\pythonw.exe"),
             (Join-Path $inst "Uninstall.exe"),
             (Join-Path $desktop "Asteroids A.lnk"),
@@ -88,6 +107,9 @@ jobs:
             if (-not (Test-Path $f)) { throw "Missing installed file: $f" }
             Write-Host "OK: $f"
           }
+          $verifyLog = Get-Content (Join-Path $inst "sha256_verify.log") -Raw
+          Write-Host $verifyLog
+          if ($verifyLog -notmatch "STATUS: PASSED") { throw "Built-in SHA-256 check did not report STATUS: PASSED" }
           & (Join-Path $inst "python\python.exe") -I (Join-Path $inst "Asteroid_Invaders_on_Earth_A.py") --self-test
           if ($LASTEXITCODE -ne 0) { throw "Installed self-test failed" }
 
@@ -109,7 +131,8 @@ jobs:
           Self-contained Windows installer for **Asteroid Invaders** (Earth Version A and Space Version B).
 
           ### What the installer does
-          - Installs the screensaver, icons, and a private Python + Tkinter runtime into `%LOCALAPPDATA%\AsteroidInvaders` (no Python installation or admin rights required).
+          - Verifies its own integrity before unpacking (`CRCCheck force`), installs the screensaver, icons, and a private Python + Tkinter runtime into `%LOCALAPPDATA%\AsteroidInvaders` (no Python installation or admin rights required).
+          - Runs a built-in **SHA-256 integrity check** on all installed game and icon files, notifies you whether it **PASSED** or **FAILED**, and asks whether you want to continue creating shortcuts or stop and open `sha256_verify.log` to verify the hashes yourself.
           - Creates **Asteroids A** (`Ctrl+Alt+A`) and **Asteroids B** (`Ctrl+Alt+B`) shortcuts on your Desktop and Start Menu, plus an Uninstaller in Windows Installed Apps.
 
           ### SmartScreen note

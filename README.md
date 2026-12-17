@@ -248,6 +248,10 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 54. Leaderboard scores now display with the computer's locale-appropriate thousands separator (comma `12,340` in US/UK, period `12.340` where period groups thousands and comma is the decimal point, or space where the OS locale uses spaces), queried from Windows `GetLocaleInfoEx` (`LOCALE_STHOUSAND`) or `LC_NUMERIC` `localeconv()`. Added `,` to the Asteroids vector font (`VFONT`).
 
+**2026-12-17, 19:58 UTC**
+
+55. Added built-in SHA-256 integrity verification inside `AsteroidInvaders_Setup.exe` (`installer/AsteroidInvaders.nsi` + `installer/verify_sha256.py`, with `CRCCheck force`): after unpacking the program and icon files, the installer checks every installed file against its build-time SHA-256 digest, saves the full report to `sha256_verify.log`, notifies the user whether the check **PASSED** or **FAILED**, and asks whether they wish to continue installing shortcuts or stop and open `sha256_verify.log` to verify the hashes themselves.
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
@@ -260,8 +264,9 @@ The A and B files are the same program, so they have the same hash. A file whose
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
 | `Asteroid_Invaders_in_Space_B.mp4` | `f98ff80bf3557dd0548b993dab30742522df5f37a92c93fb72fd2bf7ab6d8e47` |
-| `installer/AsteroidInvaders.nsi` | `c6062b9e1c71f1c6b7136975a88e7004db1f472ac5c543cd710dec23a4466243` |
-| `.github/workflows/build-windows-installer.yml` | `73bba12d206049430b5382843f37406b7d077c5064ba5b0fd01a5c90049ee439` |
+| `installer/AsteroidInvaders.nsi` | `51d61b5b5904a38176a7bfea98acef8379e71e78ba2865c50f98a270bb0f303c` |
+| `installer/verify_sha256.py` | `f684da428e175a71299028cffb5fb2564b117098909471747b0d40c24ae88d6a` |
+| `.github/workflows/build-windows-installer.yml` | `7c8b21040cfc42dd1a20493abbe24b06e2cab5b901e631cf357d7904a6d4c60e` |
 | `LICENSE` | `9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b` |
 | `.gitattributes` | `705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da` |
 
