@@ -31,6 +31,7 @@ Section "Asteroid Invaders" SecMain
 
   File "..\Asteroid_Invaders_on_Earth_A.py"
   File "..\Asteroid_Invaders_in_Space_B.py"
+  File "..\Asteroid_Invaders_Settings.py"
   File "..\Asteroids A.ico"
   File "..\Asteroids B.ico"
   File "..\LICENSE"
@@ -96,6 +97,11 @@ sha_continue:
     '"$INSTDIR\Asteroid_Invaders_in_Space_B.py" --background black' \
     "$INSTDIR\Asteroids B.ico" 0 SW_SHOWNORMAL "" \
     "Asteroid Invaders B: plays on black space."
+  CreateShortcut "$SMPROGRAMS\Asteroid Invaders\Asteroids Settings.lnk" \
+    "$INSTDIR\python\pythonw.exe" \
+    '"$INSTDIR\Asteroid_Invaders_Settings.py"' \
+    "$INSTDIR\Asteroids A.ico" 0 SW_SHOWNORMAL "" \
+    "Choose language, calendar, and Earth vs. Outer Space background."
   CreateShortcut "$SMPROGRAMS\Asteroid Invaders\Uninstall Asteroid Invaders.lnk" \
     "$INSTDIR\Uninstall.exe" "" "$INSTDIR\Asteroids A.ico" 0
 
@@ -117,6 +123,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\python"
   Delete "$INSTDIR\Asteroid_Invaders_on_Earth_A.py"
   Delete "$INSTDIR\Asteroid_Invaders_in_Space_B.py"
+  Delete "$INSTDIR\Asteroid_Invaders_Settings.py"
   Delete "$INSTDIR\Asteroids A.ico"
   Delete "$INSTDIR\Asteroids B.ico"
   Delete "$INSTDIR\LICENSE"

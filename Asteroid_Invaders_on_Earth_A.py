@@ -510,6 +510,14 @@ Modification log
        `iCalendarType = 8` (Hebrew Lunar Calendar), displaying dates such as
        `ז׳ טבת תשפ״ז` right-to-left on the bottom clock.
      (Some language translations are still being tested.)
+2026-12-18 00:20 UTC
+ 77. Added user settings integration (`%APPDATA%\\AsteroidInvaders\\settings.json`)
+     for the new `Asteroid_Invaders_Settings.py` / `.exe` utility:
+     - Honors saved `language` override (or `"auto"` for Windows locale),
+     - Honors saved `calendar` override (`"auto"`, `"gregorian"`, or `"hebrew"`),
+     - Honors saved `background` override (`"shortcut"`, `"desktop"` for Earth /
+       Version A, or `"black"` for Outer Space / Version B to save LED wear).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1162,6 +1170,38 @@ def ui_text(key, lang=None, **kwargs):
     return f"\u202b{out}\u202c" if is_rtl_lang(code) else out
 _HUD_LANG_CACHE = None
 _LOCALE_TAG_CACHE = None
+_USER_SETTINGS_CACHE = None
+
+
+def _user_settings_path():
+    if IS_WINDOWS:
+        base = os.environ.get("APPDATA") or os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "AsteroidInvaders", "settings.json")
+    return os.path.join(os.path.expanduser("~"), ".config", "asteroid-invaders", "settings.json")
+
+
+def _load_user_settings(force=False):
+    global _USER_SETTINGS_CACHE
+    if _USER_SETTINGS_CACHE is not None and not force:
+        return _USER_SETTINGS_CACHE
+    out = {"language": "auto", "calendar": "auto", "background": "shortcut"}
+    try:
+        with open(_user_settings_path(), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict):
+            lang = str(data.get("language", "auto")).strip().replace("-", "_").lower()
+            cal = str(data.get("calendar", "auto")).strip().lower()
+            bg = str(data.get("background", "shortcut")).strip().lower()
+            if lang:
+                out["language"] = lang
+            if cal in ("auto", "gregorian", "hebrew"):
+                out["calendar"] = cal
+            if bg in ("shortcut", "desktop", "black"):
+                out["background"] = bg
+    except Exception:
+        pass
+    _USER_SETTINGS_CACHE = out
+    return out
 
 
 def _system_locale_tag():
@@ -1169,6 +1209,10 @@ def _system_locale_tag():
     from Windows Regional Format (GetUserDefaultLocaleName) or OS locale."""
     global _LOCALE_TAG_CACHE
     if _LOCALE_TAG_CACHE is not None:
+        return _LOCALE_TAG_CACHE
+    pref_lang = _load_user_settings().get("language", "auto")
+    if pref_lang and pref_lang != "auto":
+        _LOCALE_TAG_CACHE = pref_lang
         return _LOCALE_TAG_CACHE
     tag = ""
     if IS_WINDOWS:
@@ -1403,16 +1447,20 @@ def _windows_locale_date(dt):
     """Format dt using Windows GetDateFormatEx so the user's configured Windows
     calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.) and language
     month names are honored automatically."""
+    pref_cal = _load_user_settings().get("calendar", "auto")
+    if pref_cal == "hebrew":
+        return _hebrew_lunar_date(dt)
     if not IS_WINDOWS:
         return None
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:
-            cal_type = str(winreg.QueryValueEx(k, "iCalendarType")[0]).strip()
-        if cal_type == "8":
-            return _hebrew_lunar_date(dt)
-    except Exception:
-        pass
+    if pref_cal == "auto":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:
+                cal_type = str(winreg.QueryValueEx(k, "iCalendarType")[0]).strip()
+            if cal_type == "8":
+                return _hebrew_lunar_date(dt)
+        except Exception:
+            pass
     try:
         import ctypes
         class _SYSTEMTIME(ctypes.Structure):
@@ -7867,6 +7915,9 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.self_test:
         return self_test()
+    pref_bg = _load_user_settings().get("background", "shortcut")
+    if pref_bg in ("desktop", "black"):
+        args.background = pref_bg
     if args.dump_icons:
         return dump_icons()
     if args.install_shortcuts:

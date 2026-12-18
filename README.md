@@ -336,21 +336,26 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 76. Two Hebrew/RTL fixes: anchored leading punctuation (such as `:`) in `_rtl_tk_visual()` with a Left-to-Right Mark (`\u200e`) so short-round banners (`קרב 1 הסתיים:`) keep the colon at the far left end rather than Windows Tk's bidi pulling it between the words; and added pure-Python Hebrew Lunar Calendar date formatting (`_hebrew_lunar_date()`) in `_windows_locale_date()` whenever Windows Regional Settings has `iCalendarType = 8` (Hebrew Lunar Calendar), displaying dates like `ז׳ טבת תשפ״ז` right-to-left on the bottom clock. *(Some language translations are still being tested.)*
 
+**2026-12-18, 00:20 UTC**
+
+77. Added `Asteroid_Invaders_Settings.py` (compiled to standalone `Asteroid_Invaders_Settings.exe` via GitHub Actions and bundled into `AsteroidInvaders_Setup.exe` with a Start Menu shortcut) and wired `%APPDATA%\AsteroidInvaders\settings.json` into both Version A and Version B: users can pick any of 100+ languages from a scrollable dropdown menu or leave it on Windows locale settings (Automatic), pick Automatic / Gregorian / Hebrew Lunar calendar, and choose between shortcut default, Land on Earth (Version A — desktop background), or Outer Space (Version B — solid black background, saves wear and tear on LEDs). *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `06bc138eb09399a647f4a1bd5af1ac614044ec65cb35937f2907ffc7f8d024c3` |
-| `Asteroid_Invaders_in_Space_B.py` | `06bc138eb09399a647f4a1bd5af1ac614044ec65cb35937f2907ffc7f8d024c3` |
+| `Asteroid_Invaders_on_Earth_A.py` | `cbd61972499259bb1a64677e590ac3fef40f62d2d7360e47ca115ef9218cfea8` |
+| `Asteroid_Invaders_in_Space_B.py` | `cbd61972499259bb1a64677e590ac3fef40f62d2d7360e47ca115ef9218cfea8` |
+| `Asteroid_Invaders_Settings.py` | `bc37c4fdaeae2e350199d5edced30df3e7c7ded24974aa0698772b149d6d9693` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |
 | `Asteroid_Invaders_in_Space_B.mp4` | `f98ff80bf3557dd0548b993dab30742522df5f37a92c93fb72fd2bf7ab6d8e47` |
-| `installer/AsteroidInvaders.nsi` | `51d61b5b5904a38176a7bfea98acef8379e71e78ba2865c50f98a270bb0f303c` |
+| `installer/AsteroidInvaders.nsi` | `dfac01567620c1882e8dd77b3966be1538d3bb70e677850877201289f1b23471` |
 | `installer/verify_sha256.py` | `f684da428e175a71299028cffb5fb2564b117098909471747b0d40c24ae88d6a` |
-| `.github/workflows/build-windows-installer.yml` | `7c8b21040cfc42dd1a20493abbe24b06e2cab5b901e631cf357d7904a6d4c60e` |
+| `.github/workflows/build-windows-installer.yml` | `7d68bd2ce1bf819095045c1bb38eb5360e963c3bbca1bd731685b17dd98cebdb` |
 | `LICENSE` | `9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b` |
 | `.gitattributes` | `705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da` |
 
