@@ -619,6 +619,19 @@ Modification log
      applied a uniform two-space gap between labels and red/green counts on
      both the left and right sides. (Some language translations are still
      being tested.)
+2026-12-18 01:21 UTC
+ 93. Updated the Japanese HUD icons label from Katakana `アイコン` to Kanji
+     `字形` (*jikei*, "glyph(s)") per Cindy's preference, keeping the entire
+     Japanese HUD in consistent Kanji. (Some language translations are still
+     being tested.)
+2026-12-18 01:25 UTC
+ 94. Fixed an undefined `_hud_lang()` call (replaced all three occurrences
+     with `_system_lang_code()`) that had caused a silent `NameError` in
+     `start_side_win()` — restoring the round-summary banner whenever the
+     icons/defenders win in every language (and activating Korean
+     `하나 이끌어` plus native CJK `年/月/日` regional dates in
+     `_windows_locale_date()`). (Some language translations are still being
+     tested.)
 
 What you see
 ------------
@@ -887,7 +900,7 @@ _LANG_PACKS = {
            "...Blocco schermo in corso...", "INCONTRO {n} TERMINATO:", "INCONTRO {n}:", "{side} VINCE",
            "TOTALE INCONTRO", "TOTALE PARTITA", "PAREGGIO: NESSUN PUNTO AGGIUNTO",
            "TEMPO SCADUTO", "FINE PARTITA", "CLASSIFICA", "NUOVA PARTITA TRA {s}"),
-    "ja": ("撃破", "宇宙人", "円盤", "WIN", "アイコン",
+    "ja": ("撃破", "宇宙人", "円盤", "WIN", "字形",
            "...画面をロック中...", "第{n}戦 終了:", "第{n}戦:", "{side} の勝利",
            "対戦合計", "ゲーム合計", "引き分け: 得点加算なし",
            "タイムアップ", "ゲームオーバー", "ハイスコア", "次のゲームまで {s}"),
@@ -1634,7 +1647,7 @@ def _windows_locale_date(dt):
     if pref_cal == "gregorian":
         return _gregorian_locale_date(dt)
     if pref_cal in ("regional", "hebrew"):
-        if pref_cal == "hebrew" or _hud_lang() == "he":
+        if pref_cal == "hebrew" or _system_lang_code() == "he":
             return _hebrew_lunar_date(dt)
     if not IS_WINDOWS:
         return None
@@ -1646,7 +1659,7 @@ def _windows_locale_date(dt):
             if cal_type == "8":
                 return _hebrew_lunar_date(dt)
             if cal_type == "1":
-                _hl = _hud_lang()
+                _hl = _system_lang_code()
                 if _hl == "ko":
                     return f"{dt.year:04d}년 {dt.month}월 {dt.day}일"
                 if _hl in ("ja", "zh"):
@@ -5790,7 +5803,7 @@ class DesktopInvaders:
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
-        _dw_ov = {"ko": "하나 이끌어"}.get(_hud_lang()) if self.theme == "windows" else None
+        _dw_ov = {"ko": "하나 이끌어"}.get(_system_lang_code()) if self.theme == "windows" else None
         line2 = _rtl_tk_visual(_dw_ov if _dw_ov else ui_text("won", side=dname))
         rt_txt = (f"{format_score(self.score_def)} {_rtl_tk_visual(ui_text('round_total'))}"
                   if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_def)}")
