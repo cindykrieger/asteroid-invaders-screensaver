@@ -29,6 +29,12 @@ Modification log (UTC)
        Save Settings and Reset to Windows Defaults actions.
      - Pure Python standard library (tkinter + stdlib) with `--self-test`.
      (Some language translations are still being tested.)
+2026-12-18 01:28 UTC
+  2. Added Singapore Chinese (`zh-SG`, 简体中文 新加坡) and Malaysian Chinese
+     (`zh-MY`, 简体中文 马来西亚) to the language selector alongside Mainland
+     Simplified (`zh`), Taiwan (`zh-TW`), Hong Kong (`zh-HK`), Macao (`zh-MO`),
+     and Malay (`ms`, Bahasa Melayu). (Some language translations are still
+     being tested.)
 """
 
 import json
@@ -56,6 +62,8 @@ LANGUAGES = [
     ("ca", "Catalan — Català (ca)"),
     ("chr", "Cherokee — ᏣᎳᎩ (chr)"),
     ("zh", "Chinese (Simplified) — 简体中文 (zh)"),
+    ("zh_sg", "Chinese (Simplified, Singapore) — 简体中文 (新加坡, zh-SG)"),
+    ("zh_my", "Chinese (Simplified, Malaysia) — 简体中文 (马来西亚, zh-MY)"),
     ("zh_tw", "Chinese (Traditional, Taiwan) — 繁體中文 (zh-TW)"),
     ("zh_hk", "Chinese (Traditional, Hong Kong) — 繁體中文 (zh-HK)"),
     ("zh_mo", "Chinese (Traditional, Macao) — 繁體中文 (zh-MO)"),
