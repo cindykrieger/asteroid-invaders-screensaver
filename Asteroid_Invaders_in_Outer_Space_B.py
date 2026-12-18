@@ -702,6 +702,17 @@ Modification log
      and added `"en_gb": "GMT"` and `"en_uk": "GMT"` to `UTC_LABELS` with
      full-tag lookup in `side_clock_texts` so the bottom clock shows `GMT±h`.
      (Some language translations are still being tested.)
+2026-12-18 14:56 UTC
+107. Right-to-left clock and UTC offset ordering:
+     - Updated `_format_gmt_offset()` so any RTL-script `UTC_LABELS` entry
+       (including Arabic `"تعم"`) places the hours and sign to the left of
+       the abbreviation in RTL reading order (`{h}{sign}{label}`, e.g.
+       `6-تعم`, reading right-to-left as `تعم`, `-`, `6`).
+     - Updated `side_clock_texts()` so all RTL locales (`RTL_LANGS`, including
+       Arabic, Farsi, and Hebrew) place the time zone to the left of the
+       24-hour time (e.g. `6-تعم 08:56:00` in Arabic, `UTC-6 08:56:00` in
+       Farsi and Hebrew), matching right-to-left reading order.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1796,7 +1807,10 @@ def _format_gmt_offset(dt, lang="en"):
     sign = "+" if mins >= 0 else "-"
     h, m = divmod(abs(mins), 60)
     label = UTC_LABELS.get(lang, "UTC")
-    return f"{label}{sign}{h}" + (f":{m:02d}" if m else "")
+    num_str = f"{h}" + (f":{m:02d}" if m else "")
+    if any("\u0590" <= ch <= "\u08ff" for ch in label):
+        return f"{num_str}{sign}{label}"
+    return f"{label}{sign}{num_str}"
 
 
 def side_clock_texts(now=None, lang=None):
@@ -1820,7 +1834,8 @@ def side_clock_texts(now=None, lang=None):
             tz = "".join(w[0].upper() for w in tz.split() if w)
         if not tz or len(tz) > 6:
             tz = _format_gmt_offset(dt)
-    time_str = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d} {tz}"
+    hm = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
+    time_str = f"{tz} {hm}" if is_rtl_lang(code) else f"{hm} {tz}"
     return date_str, time_str
 DIM = "#6a6a6a"
 HUD_RED = "#ff3030"       # icons killed (HUD)
