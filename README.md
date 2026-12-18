@@ -383,13 +383,16 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 01:04 UTC (Entry 89)
 - **89.** Uniform bottom clock & CJK date/UFO fixes: kept date and time uniformly along the bottom edge across all languages (cleared `VERTICAL_CLOCK_LANGS`), formatted Korean (`2026년 12월 17일`) and Japanese/Chinese (`2026年 12月 17日`) dates with native year/month/day words (and Windows `GetDateFormatEx` `yyyy MMMM dd`), and translated `UFO` in Korean (`비행접시`) and Japanese (`円盤`). *(Some language translations are still being tested.)*
 
+### 2026-12-18 01:06 UTC (Entry 90)
+- **90.** Korean HUD defender label: updated `_WINNER_LABELS["ko"]` from `승자` to `선두` (*seondu*, "leader") so the winner banner reads `선두 승리` ("Leader won"), and stripped the leading `...` from `zh_hk`/`zh_mo` regional locking banners. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `f7c255794668a4e98a2c82d254ee9b9fb93c600c9347e555cd821ef053c0d610` |
+| `Asteroid_Invaders_on_Earth_A.py` | `10a8523ed4fc57ccab6e754ff530b5d46ebb4c0c2fbdfb76c3bac090e3de86d0` |
 | `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
 | `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |

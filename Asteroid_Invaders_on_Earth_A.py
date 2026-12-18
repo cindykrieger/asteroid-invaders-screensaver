@@ -600,6 +600,12 @@ Modification log
        default from `yyyy MMM dd` to `yyyy MMMM dd`.
      - Translated `UFO` in Korean (`비행접시`) and Japanese (`円盤`).
      (Some language translations are still being tested.)
+2026-12-18 01:06 UTC
+ 90. Korean HUD defender label: updated `_WINNER_LABELS["ko"]` from
+     `승자` to `선두` (*seondu*, "leader") per Cindy's request so the
+     winner banner reads `선두 승리` ("Leader won"); also stripped the
+     leading `...` from `zh_hk`/`zh_mo` regional locking banners. (Some
+     language translations are still being tested.)
 
 What you see
 ------------
@@ -1129,7 +1135,7 @@ _WINNER_LABELS = {
     "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
     "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
     "iw": "מנצח", "ja": "勝者", "ka": "გამარჯ", "kk": "ЖЕҢ", "kl": "AJUG",
-    "km": "អ្នកឈ្នះ", "kn": "ವಿಜೇತ", "ko": "승자", "kok": "जैक", "ku": "براوە",
+    "km": "អ្នកឈ្នះ", "kn": "ವಿಜೇತ", "ko": "선두", "kok": "जैक", "ku": "براوە",
     "ky": "ЖЕҢ", "lb": "GEW", "lo": "ຜູ້ຊະນະ", "lt": "LAIM", "lv": "UZV",
     "mi": "TOA", "mk": "ПОБ", "ml": "വിജയി", "mn": "ЯЛАГЧ", "mr": "विजेता",
     "ms": "MENANG", "mt": "REBB", "my": "အနိုင်", "nb": "VINN", "ne": "विजेता",
@@ -1186,7 +1192,7 @@ UI_TEXT_REGIONAL = {
         "round_total": "TOTAL CONCOURS",
     },
     "zh_tw": {
-        "locking": "...正在鎖定螢幕...",
+        "locking": "正在鎖定螢幕...",
         "round_over": "第 {n} 戰結束:",
         "round_hdr": "第 {n} 戰:",
         "won": "{side} 獲勝",
@@ -1199,7 +1205,7 @@ UI_TEXT_REGIONAL = {
         "new_game_in": "{s} 秒後開始新遊戲",
     },
     "zh_hk": {
-        "locking": "...正在鎖定螢幕...",
+        "locking": "正在鎖定螢幕...",
         "round_over": "第 {n} 戰結束:",
         "round_hdr": "第 {n} 戰:",
         "won": "{side} 獲勝",
@@ -1212,7 +1218,7 @@ UI_TEXT_REGIONAL = {
         "new_game_in": "{s} 秒後開始新遊戲",
     },
     "zh_mo": {
-        "locking": "...正在鎖定螢幕...",
+        "locking": "正在鎖定螢幕...",
         "round_over": "第 {n} 戰結束:",
         "round_hdr": "第 {n} 戰:",
         "won": "{side} 獲勝",
