@@ -348,14 +348,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 79. Aligned the stacked red (dead) and green (alive) HUD counts vertically on both the left and right sides in every language (LTR and RTL) by using a shared word-column width and number-column width per side (and splitting multi-word labels from counts with `rpartition(" ")`), so counts line up regardless of word lengths. *(Some language translations are still being tested.)*
 
+**2026-12-18, 00:34 UTC**
+
+80. Wrapped both `"locking"` banner paths (`ASTEROID_LOCK_TEXT` and the main canvas `locknote`) in `_rtl_tk_visual(...)` so RTL languages (Farsi, Hebrew, Arabic, Urdu, etc.) render the locking-screen message in true right-to-left word order. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `d204c65a69e8225f4a2b8f938e414a288059dfb5c34ad9e87bfa84f3eef756cb` |
-| `Asteroid_Invaders_in_Space_B.py` | `d204c65a69e8225f4a2b8f938e414a288059dfb5c34ad9e87bfa84f3eef756cb` |
+| `Asteroid_Invaders_on_Earth_A.py` | `7d1722f45d45bac0766ebc92f2f36600b8d7b8cf3ed61aa31d22d1d7b7682f09` |
+| `Asteroid_Invaders_in_Space_B.py` | `7d1722f45d45bac0766ebc92f2f36600b8d7b8cf3ed61aa31d22d1d7b7682f09` |
 | `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |

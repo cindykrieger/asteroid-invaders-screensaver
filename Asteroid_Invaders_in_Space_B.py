@@ -532,6 +532,12 @@ Modification log
      from counts with `rpartition(" ")` for multi-word translations) so the
      counts line up vertically regardless of word lengths. (Some language
      translations are still being tested.)
+2026-12-18 00:34 UTC
+ 80. Wrapped both `"locking"` banner render paths (`ASTEROID_LOCK_TEXT` for the
+     lock-flash window and the main canvas `locknote` text) in
+     `_rtl_tk_visual(...)` so RTL languages (Farsi, Hebrew, Arabic, Urdu, etc.)
+     display the locking-screen message in true right-to-left word order.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -3506,7 +3512,7 @@ def start_lock_flash(black=False, bounds=None):
         if black:
             extra = ["black"] + [str(int(v)) for v in (bounds or ())]
         env = os.environ.copy()
-        env["ASTEROID_LOCK_TEXT"] = ui_text("locking")
+        env["ASTEROID_LOCK_TEXT"] = _rtl_tk_visual(ui_text("locking"))
         return subprocess.Popen([exe, "-c", LOCK_FLASH_CODE] + extra, stdin=subprocess.PIPE,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 creationflags=flags, env=env)
@@ -7447,7 +7453,7 @@ class DesktopInvaders:
                             tot[0] += r; tot[1] += g; tot[2] += b_; n += 1
                 if n:
                     bg = tuple(t // n for t in tot)
-            it = self.canvas.create_text(cx, cy, text=ui_text("locking"),
+            it = self.canvas.create_text(cx, cy, text=_rtl_tk_visual(ui_text("locking")),
                                          fill=self.fg, font=(fam, size, "bold"),
                                          tags=("locknote",))
         except Exception as exc:
