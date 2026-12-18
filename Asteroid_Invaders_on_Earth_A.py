@@ -649,6 +649,11 @@ Modification log
  97. Translated Tamil (`ta`) HUD `UFO` label into native Tamil
      `பறக்கும் தட்டு` (*paṟakkum taṭṭu*, "flying saucer"). (Some language
      translations are still being tested.)
+2026-12-18 01:39 UTC
+ 98. Updated Tamil (`ta`) defender label `_WINNER_LABELS["ta"]` from `வெற்றி`
+     ("victory") to the noun `வெற்றியாளர்` (*veṟṟiyāḷar*, "Winner") for both
+     the top HUD ribbon and round/game summaries. (Some language translations
+     are still being tested.)
 
 What you see
 ------------
@@ -1186,7 +1191,7 @@ _WINNER_LABELS = {
     "pa": "ਜੇਤੂ", "pl": "ZWYC", "prs": "برنده", "ps": "ګټونکی", "pt": "VENC",
     "qu": "ATIPAQ", "quc": "CH'AK", "quz": "ATIPAQ", "ro": "CÂȘT", "ru": "ПОБ",
     "rw": "UTSINZE", "sd": "فاتح", "si": "ජය", "sk": "VÍŤAZ", "sl": "ZMAG",
-    "sq": "FIT", "sr": "ПОБ", "sv": "VINN", "sw": "MSH", "ta": "வெற்றி",
+    "sq": "FIT", "sr": "ПОБ", "sv": "VINN", "sw": "MSH", "ta": "வெற்றியாளர்",
     "te": "విజేత", "th": "ผู้ชนะ", "ti": "ተዓዋቲ", "tk": "ÝEŇ", "tl": "PANALO",
     "tn": "MOFEN", "tr": "KAZAN", "tt": "ҖИҢҮ", "ug": "غالىب", "uk": "ПЕРЕМ",
     "ur": "فاتح", "uz": "G'OLIB", "vi": "THẮNG", "wo": "GÀÑE", "xh": "UPHUM",
