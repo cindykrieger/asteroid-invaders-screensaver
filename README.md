@@ -356,14 +356,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 81. Removed extra spaces next to ellipses (`...`) in `_rtl_tk_visual()` so RTL locking banners attach ellipses directly to words, and added `_gregorian_locale_date()` so the Gregorian calendar override uses each locale's real day/month/year order (`17/12/2026` for Iran `fa-IR`, `17.12.2026` for German/Russian, `2026/12/17` for CJK, and Windows `sShortDate` when Language is Automatic). *(Some language translations are still being tested.)*
 
+**2026-12-18, 00:40 UTC**
+
+82. Updated `_gregorian_locale_date()` to format Gregorian dates in unambiguous `YYYY Month DD` order using each language's own native script (full month name written out in every language — e.g., `2026 December 17`, `2026 دسامبر 17` in Farsi, `2026 ديسمبر 17` in Arabic) via Windows `GetCalendarInfoEx(..., CAL_GREGORIAN, ...)` with a native-script fallback table. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `ca1319e68c7e6355e415f40f5beeb3a0629a1f1089f90cb00753f2d190c0f87f` |
-| `Asteroid_Invaders_in_Space_B.py` | `ca1319e68c7e6355e415f40f5beeb3a0629a1f1089f90cb00753f2d190c0f87f` |
+| `Asteroid_Invaders_on_Earth_A.py` | `42b7edfacf19da72eb662eefbcaacefcf0ece3ad9b786517c1a815313a00772f` |
+| `Asteroid_Invaders_in_Space_B.py` | `42b7edfacf19da72eb662eefbcaacefcf0ece3ad9b786517c1a815313a00772f` |
 | `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |

@@ -546,6 +546,14 @@ Modification log
      `17.12.2026` for German/Russian, `2026/12/17` for CJK, and Windows
      `sShortDate` when Language is Automatic). (Some language translations are
      still being tested.)
+2026-12-18 00:40 UTC
+ 82. Updated `_gregorian_locale_date()` to format Gregorian dates in Cindy's
+     unambiguous `YYYY Month DD` order using each language's own native script
+     (full month name written out in every language — e.g.,
+     `2026 December 17` in English, `2026 دسامبر 17` in Farsi, `2026 ديسمبر 17` in
+     Arabic) via Windows `GetCalendarInfoEx(..., CAL_GREGORIAN, ...)` with a
+     built-in native-script fallback table. (Some language translations are
+     still being tested.)
 
 What you see
 ------------
@@ -1471,36 +1479,44 @@ def _hebrew_lunar_date(dt):
     return f"{_hebrew_numeral(hy)} {mnames[hm - 1]} {_hebrew_numeral(day_of_year)}"
 
 
+_GREGORIAN_MONTHS = {
+    "en": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
+    "fa": ("ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"),
+    "ar": ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"),
+    "he": ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"),
+    "de": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
+    "nl": ("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"),
+    "ru": ("январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"),
+    "fr": ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"),
+    "es": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
+    "ko": ("1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
+    "ja": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+    "zh": ("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+}
+
+
 def _gregorian_locale_date(dt):
-    """Format a Gregorian date using the user's locale day/month/year order."""
-    pref_lang = _load_user_settings().get("language", "auto")
-    if IS_WINDOWS and pref_lang == "auto":
+    """Format a Gregorian date as YYYY Month DD in the active language's script
+    (3-letter abbreviation when available, otherwise full month name)."""
+    tag = _system_locale_tag().split(".")[0].replace("_", "-")
+    base = tag.split("-")[0].lower() if tag else "en"
+    month_name = ""
+    if IS_WINDOWS:
         try:
-            import winreg
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:
-                fmt = str(winreg.QueryValueEx(k, "sShortDate")[0]).strip()
-            if fmt and any(ch in fmt for ch in ("d", "M", "y")):
-                import re as _re
-                toks = {
-                    "yyyy": f"{dt.year:04d}",
-                    "yy": f"{dt.year % 100:02d}",
-                    "MM": f"{dt.month:02d}",
-                    "M": str(dt.month),
-                    "dd": f"{dt.day:02d}",
-                    "d": str(dt.day),
-                }
-                return _re.sub(r"yyyy|yy|MM|M|dd|d", lambda m: toks[m.group(0)], fmt)
+            k32 = ctypes.windll.kernel32
+            # CAL_GREGORIAN = 1, CAL_SABBREVMONTHNAME1 = 0x22, CAL_SMONTHNAME1 = 0x15
+            buf = ctypes.create_unicode_buffer(64)
+            loc = tag if tag else None
+            if k32.GetCalendarInfoEx(loc, 1, None, 0x15 + (dt.month - 1), buf, len(buf), None) > 0:
+                cand = buf.value.strip()
+                if cand and not cand.isdigit():
+                    month_name = cand
         except Exception:
             pass
-    tag = _system_locale_tag().split(".")[0].replace("-", "_").lower()
-    base = tag.split("_")[0] if tag else "en"
-    if tag in ("en_us", "en") or (base == "en" and tag not in ("en_gb", "en_uk", "en_au", "en_nz", "en_ie", "en_za", "en_in")):
-        return f"{dt.month:02d}/{dt.day:02d}/{dt.year:04d}"
-    if base in ("zh", "ja", "ko", "hu", "lt", "sv", "eu", "mn"):
-        return f"{dt.year:04d}/{dt.month:02d}/{dt.day:02d}"
-    if base in ("de", "ru", "uk", "cs", "sk", "pl", "fi", "no", "nb", "nn", "et", "lv", "hr", "sr", "bs", "sl", "tr", "bg", "ro", "is"):
-        return f"{dt.day:02d}.{dt.month:02d}.{dt.year:04d}"
-    return f"{dt.day:02d}/{dt.month:02d}/{dt.year:04d}"
+    if not month_name:
+        months = _GREGORIAN_MONTHS.get(base, _GREGORIAN_MONTHS["en"])
+        month_name = months[dt.month - 1]
+    return f"{dt.year:04d} {month_name} {dt.day:02d}"
 
 
 def _windows_locale_date(dt):
