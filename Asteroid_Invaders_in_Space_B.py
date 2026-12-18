@@ -518,6 +518,13 @@ Modification log
      - Honors saved `background` override (`"shortcut"`, `"desktop"` for Earth /
        Version A, or `"black"` for Outer Space / Version B to save LED wear).
      (Some language translations are still being tested.)
+2026-12-18 00:25 UTC
+ 78. Updated user settings calendar handling for `"regional"` (Regional /
+     Language-specific Calendar, using Hebrew Lunar for Hebrew or Windows'
+     native regional calendar for Farsi/Arabic/Thai/etc.) and `"gregorian"`
+     (always Gregorian), and aligned `Asteroid_Invaders_Settings.py` so Outer
+     Space (Version B) is the clearly labeled default background to save LED
+     wear and tear. (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1194,7 +1201,7 @@ def _load_user_settings(force=False):
             bg = str(data.get("background", "shortcut")).strip().lower()
             if lang:
                 out["language"] = lang
-            if cal in ("auto", "gregorian", "hebrew"):
+            if cal in ("auto", "gregorian", "regional", "hebrew"):
                 out["calendar"] = cal
             if bg in ("shortcut", "desktop", "black"):
                 out["background"] = bg
@@ -1448,11 +1455,14 @@ def _windows_locale_date(dt):
     calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.) and language
     month names are honored automatically."""
     pref_cal = _load_user_settings().get("calendar", "auto")
-    if pref_cal == "hebrew":
-        return _hebrew_lunar_date(dt)
+    if pref_cal == "gregorian":
+        return dt.strftime("%m/%d/%Y")
+    if pref_cal in ("regional", "hebrew"):
+        if pref_cal == "hebrew" or _hud_lang() == "he":
+            return _hebrew_lunar_date(dt)
     if not IS_WINDOWS:
         return None
-    if pref_cal == "auto":
+    if pref_cal in ("auto", "regional"):
         try:
             import winreg
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:

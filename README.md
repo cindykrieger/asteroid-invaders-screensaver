@@ -340,15 +340,19 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 77. Added `Asteroid_Invaders_Settings.py` (compiled to standalone `Asteroid_Invaders_Settings.exe` via GitHub Actions and bundled into `AsteroidInvaders_Setup.exe` with a Start Menu shortcut) and wired `%APPDATA%\AsteroidInvaders\settings.json` into both Version A and Version B: users can pick any of 100+ languages from a scrollable dropdown menu or leave it on Windows locale settings (Automatic), pick Automatic / Gregorian / Hebrew Lunar calendar, and choose between shortcut default, Land on Earth (Version A — desktop background), or Outer Space (Version B — solid black background, saves wear and tear on LEDs). *(Some language translations are still being tested.)*
 
+**2026-12-18, 00:25 UTC**
+
+78. Updated `Asteroid_Invaders_Settings.py` and both screensaver versions so the non-Gregorian calendar option is labeled **Regional / Language-specific Calendar** (supporting Hebrew Lunar, Persian/Solar Hijri, Hijri, and other Windows regional calendars), Gregorian forces Gregorian dates even on non-Gregorian Windows locales, and **Outer Space — Version B (solid black background, saves wear and tear on LEDs)** is the clearly labeled default background. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `cbd61972499259bb1a64677e590ac3fef40f62d2d7360e47ca115ef9218cfea8` |
-| `Asteroid_Invaders_in_Space_B.py` | `cbd61972499259bb1a64677e590ac3fef40f62d2d7360e47ca115ef9218cfea8` |
-| `Asteroid_Invaders_Settings.py` | `bc37c4fdaeae2e350199d5edced30df3e7c7ded24974aa0698772b149d6d9693` |
+| `Asteroid_Invaders_on_Earth_A.py` | `f8d4ae4e60605a3404ef9250f7429338cdf951b5af469dd37d64a9adfa21a35f` |
+| `Asteroid_Invaders_in_Space_B.py` | `f8d4ae4e60605a3404ef9250f7429338cdf951b5af469dd37d64a9adfa21a35f` |
+| `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
 | `Asteroid_Invaders_on_Earth_A.mp4` | `a82c282e5d0a7c0cf97db27bd3bf5485c0cebdd69c172f632b8d12869c10a74f` |

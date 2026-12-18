@@ -151,13 +151,13 @@ LANGUAGES = [
 CALENDARS = [
     ("auto", "Use Windows calendar setting (Automatic)"),
     ("gregorian", "Gregorian Calendar"),
-    ("hebrew", "Hebrew Lunar Calendar (לוח עברי)"),
+    ("regional", "Regional / Language-specific Calendar (Hebrew Lunar, Persian, Hijri, etc.)"),
 ]
 
 BACKGROUNDS = [
-    ("shortcut", "Use shortcut default (Asteroids A = Earth / Asteroids B = Outer Space)"),
+    ("black", "Outer Space — Version B (Default — solid black background, saves wear and tear on LEDs)"),
     ("desktop", "Land on Earth — Version A (your desktop background)"),
-    ("black", "Outer Space — Version B (solid black background — saves wear and tear on LEDs)"),
+    ("shortcut", "Use each shortcut's own setting (Asteroids A = Earth / Asteroids B = Outer Space)"),
 ]
 
 VALID_LANG_TAGS = {tag for tag, _ in LANGUAGES}
@@ -174,16 +174,18 @@ def settings_path():
 
 def load_settings(path=None):
     p = path or settings_path()
-    out = {"language": "auto", "calendar": "auto", "background": "shortcut"}
+    out = {"language": "auto", "calendar": "auto", "background": "black"}
     try:
         with open(p, "r", encoding="utf-8") as fh:
             data = json.load(fh)
         if isinstance(data, dict):
             lang = str(data.get("language", "auto")).strip().replace("-", "_").lower()
             cal = str(data.get("calendar", "auto")).strip().lower()
-            bg = str(data.get("background", "shortcut")).strip().lower()
+            bg = str(data.get("background", "black")).strip().lower()
             if lang == "auto" or lang in VALID_LANG_TAGS:
                 out["language"] = lang
+            if cal == "hebrew":
+                cal = "regional"
             if cal in VALID_CAL_MODES:
                 out["calendar"] = cal
             if bg in VALID_BG_MODES:
@@ -193,17 +195,17 @@ def load_settings(path=None):
     return out
 
 
-def save_settings(language="auto", calendar="auto", background="shortcut", path=None):
+def save_settings(language="auto", calendar="auto", background="black", path=None):
     p = path or settings_path()
     lang = str(language or "auto").strip().replace("-", "_").lower()
     cal = str(calendar or "auto").strip().lower()
-    bg = str(background or "shortcut").strip().lower()
+    bg = str(background or "black").strip().lower()
     if lang != "auto" and lang not in VALID_LANG_TAGS:
         lang = "auto"
     if cal not in VALID_CAL_MODES:
         cal = "auto"
     if bg not in VALID_BG_MODES:
-        bg = "shortcut"
+        bg = "black"
     os.makedirs(os.path.dirname(p), exist_ok=True)
     payload = {"language": lang, "calendar": cal, "background": bg}
     with open(p, "w", encoding="utf-8") as fh:
@@ -354,17 +356,17 @@ def run_gui():
     def on_reset():
         lang_mode.set("auto")
         cal_var.set("auto")
-        bg_var.set("shortcut")
+        bg_var.set("black")
         _sync_combo()
-        save_settings("auto", "auto", "shortcut")
-        status_var.set("Reset to defaults (language=auto, calendar=auto, background=shortcut).")
+        save_settings("auto", "auto", "black")
+        status_var.set("Reset to defaults (language=auto, calendar=auto, background=black / Version B).")
         messagebox.showinfo(
             "Defaults Restored",
-            "Asteroid Invaders will now follow your Windows locale, calendar, and shortcut defaults automatically.",
+            "Defaults restored: Automatic language & calendar, Outer Space (Version B) background.",
         )
 
     ttk.Button(btn_row, text="Save Settings", command=on_save).pack(side="left", padx=(0, 8))
-    ttk.Button(btn_row, text="Reset to Windows Defaults", command=on_reset).pack(side="left", padx=(0, 8))
+    ttk.Button(btn_row, text="Reset to Defaults", command=on_reset).pack(side="left", padx=(0, 8))
     ttk.Button(btn_row, text="Close", command=root.destroy).pack(side="right")
 
     root.update_idletasks()
@@ -380,11 +382,11 @@ def self_test():
     assert "he" in VALID_LANG_TAGS and "fa" in VALID_LANG_TAGS and "en_gb" in VALID_LANG_TAGS
     with tempfile.TemporaryDirectory() as td:
         p = os.path.join(td, "settings.json")
-        assert load_settings(p) == {"language": "auto", "calendar": "auto", "background": "shortcut"}
-        save_settings("he", "hebrew", "black", p)
-        assert load_settings(p) == {"language": "he", "calendar": "hebrew", "background": "black"}
-        save_settings("auto", "auto", "shortcut", p)
-        assert load_settings(p) == {"language": "auto", "calendar": "auto", "background": "shortcut"}
+        assert load_settings(p) == {"language": "auto", "calendar": "auto", "background": "black"}
+        save_settings("he", "regional", "desktop", p)
+        assert load_settings(p) == {"language": "he", "calendar": "regional", "background": "desktop"}
+        save_settings("auto", "auto", "black", p)
+        assert load_settings(p) == {"language": "auto", "calendar": "auto", "background": "black"}
     print("PASS Asteroid_Invaders_Settings self-test")
     return 0
 
