@@ -407,6 +407,9 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-18 01:49 UTC (Entry 99)
+- Updated Irish (`ga`) HUD labels: spelled out `EACHTRANNAIGH` ("aliens", removing the period), `ÚFÓ` (Irish spelling of UFO), `DEILBHÍNÍ` (spelled-out native Irish for icons/glyphs, removing the period), and updated `_WINNER_LABELS["ga"]` from `BUA` ("victory") to `BUAITEOIR` ("Winner"). With accented Irish labels in the HUD, Irish now renders in one uniform bold font across the HUD, banners, leaderboard, and bottom clock. (Some language translations are still being tested.)
+
 ### 2026-12-18 01:39 UTC (Entry 98)
 - **98.** Updated Tamil (`ta`) defender label `_WINNER_LABELS["ta"]` from `வெற்றி` ("victory") to the noun **`வெற்றியாளர்`** (*veṟṟiyāḷar*, "Winner") for both the top HUD ribbon and round/game summaries. *(Some language translations are still being tested.)*
 
@@ -416,7 +419,7 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `894189391f2b40cbfd77db7332c2a383aa7c6372a4821d783a7d30cefac501ac` |
+| `Asteroid_Invaders_on_Earth_A.py` | `71ebdba96e9233450b80f6c5fb7d0ff67e65e310de66dd26a1cc67059fb2c002` |
 | `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |

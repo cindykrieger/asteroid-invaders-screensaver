@@ -654,6 +654,14 @@ Modification log
      ("victory") to the noun `வெற்றியாளர்` (*veṟṟiyāḷar*, "Winner") for both
      the top HUD ribbon and round/game summaries. (Some language translations
      are still being tested.)
+2026-12-18 01:49 UTC
+ 99. Updated Irish (`ga`) HUD labels: spelled out `EACHTRANNAIGH` ("aliens",
+     removing the period), `ÚFÓ` (Irish spelling of UFO), `DEILBHÍNÍ` (spelled-
+     out native Irish for icons/glyphs, removing the period), and updated
+     `_WINNER_LABELS["ga"]` from `BUA` ("victory") to `BUAITEOIR` ("Winner").
+     With accented Irish labels in the HUD, Irish now renders in one uniform
+     bold font across the HUD, banners, leaderboard, and bottom clock. (Some
+     language translations are still being tested.)
 
 What you see
 ------------
@@ -906,7 +914,7 @@ _LANG_PACKS = {
            "...ᖃᕆᑕᐅᔭᖅ ᒪᑐᔭᐅᓕᖅᑐᖅ...", "ᐅᓇᑕᕐᓂᖅ {n} ᐃᓱᓕᑦᑐᖅ:", "ᐅᓇᑕᕐᓂᖅ {n}:", "{side} ᓵᓚᒃᓴᖅᑐᖅ",
            "ᑲᑎᖦᖢᒋᑦ", "ᐱᙳᐊᕐᓂᐅᑉ ᑲᑎᖦᖢᒋᑦ", "ᐊᔾᔨᒌᒃᑑᒃ",
            "ᐱᕕᒃᓴᖅ ᐃᓱᓕᑦᑐᖅ", "ᐱᙳᐊᕐᓂᖅ ᐃᓱᓕᑦᑐᖅ", "ᖁᑦᑎᖕᓂᖅᐹᑦ", "ᓄᑖᖅ ᐱᙳᐊᕐᓂᖅ {s}"),
-    "ga": ("MARBH", "EACHTR.", "UFO", "WIN", "DEILBH.",
+    "ga": ("MARBH", "EACHTRANNAIGH", "ÚFÓ", "WIN", "DEILBHÍNÍ",
            "...Ag glasáil an scáileáin...", "CLUICHE {n} THART:", "CLUICHE {n}:", "BHUAIGH {side}",
            "IOMLÁN AN CHOMÓRTAIS", "IOMLÁN AN CHLUICHE", "COMHSCÓR: GAN PHUINT",
            "AM ISTIGH", "DEIREADH AN CHLUICHE", "SCÓIR IS AIRDE", "CLUICHE NUA I {s}"),
@@ -1178,7 +1186,7 @@ _WINNER_LABELS = {
     "be": "ПЕРАМ", "bg": "ПОБ", "bn": "জয়ী", "bs": "POB", "ca": "GUANY",
     "chr": "ᎤᏓᎵ", "cs": "VÍTĚZ", "cy": "ENN", "da": "VIND", "de": "SIEG",
     "el": "ΝΙΚ", "en": "WIN", "es": "GAN", "et": "VÕIT", "eu": "IRAB",
-    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUA",
+    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUAITEOIR",
     "gd": "BUAIDH", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
     "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
     "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
