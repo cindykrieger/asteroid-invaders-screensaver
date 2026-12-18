@@ -360,14 +360,18 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 
 82. Updated `_gregorian_locale_date()` to format Gregorian dates in unambiguous `YYYY Month DD` order using each language's own native script (full month name written out in every language — e.g., `2026 December 17`, `2026 دسامبر 17` in Farsi, `2026 ديسمبر 17` in Arabic) via Windows `GetCalendarInfoEx(..., CAL_GREGORIAN, ...)` with a native-script fallback table. *(Some language translations are still being tested.)*
 
+**2026-12-18, 00:44 UTC**
+
+83. Updated `_gregorian_locale_date()` to format full-month Gregorian dates in each language's natural reading order (`December 17, 2026` in US English, `17 December 2026` in UK English, `17 دسامبر 2026` in Farsi, `17 ديسمبر 2026` in Arabic, `17. Dezember 2026` in German, `2026 12월 17` / `2026 12月 17` in CJK). *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `42b7edfacf19da72eb662eefbcaacefcf0ece3ad9b786517c1a815313a00772f` |
-| `Asteroid_Invaders_in_Space_B.py` | `42b7edfacf19da72eb662eefbcaacefcf0ece3ad9b786517c1a815313a00772f` |
+| `Asteroid_Invaders_on_Earth_A.py` | `2c8ae5a9da035b62f65ace534dcd03100313e01c14865c99bdc898a57d1c0e9f` |
+| `Asteroid_Invaders_in_Space_B.py` | `2c8ae5a9da035b62f65ace534dcd03100313e01c14865c99bdc898a57d1c0e9f` |
 | `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |

@@ -554,6 +554,12 @@ Modification log
      Arabic) via Windows `GetCalendarInfoEx(..., CAL_GREGORIAN, ...)` with a
      built-in native-script fallback table. (Some language translations are
      still being tested.)
+2026-12-18 00:44 UTC
+ 83. Updated `_gregorian_locale_date()` to format full-month Gregorian dates in
+     each language's natural order (`December 17, 2026` in US English,
+     `17 December 2026` in UK English, `17 دسامبر 2026` in Farsi, `17 ديسمبر 2026`
+     in Arabic, `17. Dezember 2026` in German, `2026 12월 17` / `2026 12月 17` in
+     CJK). (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1516,7 +1522,14 @@ def _gregorian_locale_date(dt):
     if not month_name:
         months = _GREGORIAN_MONTHS.get(base, _GREGORIAN_MONTHS["en"])
         month_name = months[dt.month - 1]
-    return f"{dt.year:04d} {month_name} {dt.day:02d}"
+    norm = tag.replace("-", "_").lower()
+    if norm in ("en_us", "en") or (base == "en" and norm not in ("en_gb", "en_uk", "en_au", "en_nz", "en_ie", "en_za", "en_in")):
+        return f"{month_name} {dt.day}, {dt.year:04d}"
+    if base in ("zh", "ja", "ko", "hu", "lt", "mn"):
+        return f"{dt.year:04d} {month_name} {dt.day}"
+    if base in ("de", "no", "nb", "nn", "da", "fi", "cs", "sk", "hr", "sl", "et", "lv", "is"):
+        return f"{dt.day}. {month_name} {dt.year:04d}"
+    return f"{dt.day} {month_name} {dt.year:04d}"
 
 
 def _windows_locale_date(dt):
