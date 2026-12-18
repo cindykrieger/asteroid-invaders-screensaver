@@ -590,6 +590,16 @@ Modification log
      `"تعم"` (no spaces or periods) per Cindy's preference for natural
      compact Arabic notation. (Some language translations are still being
      tested.)
+2026-12-18 01:04 UTC
+ 89. Uniform bottom clock & CJK date/UFO fixes:
+     - Kept the date and time uniformly along the bottom edge for every
+       language (cleared `VERTICAL_CLOCK_LANGS`).
+     - Formatted Korean (`2026년 12월 17일`) and Japanese/Chinese
+       (`2026年 12月 17日`) dates with their native year/month/day words
+       instead of bare numbers, and switched Windows `GetDateFormatEx`
+       default from `yyyy MMM dd` to `yyyy MMMM dd`.
+     - Translated `UFO` in Korean (`비행접시`) and Japanese (`円盤`).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -858,7 +868,7 @@ _LANG_PACKS = {
            "...Blocco schermo in corso...", "INCONTRO {n} TERMINATO:", "INCONTRO {n}:", "{side} VINCE",
            "TOTALE INCONTRO", "TOTALE PARTITA", "PAREGGIO: NESSUN PUNTO AGGIUNTO",
            "TEMPO SCADUTO", "FINE PARTITA", "CLASSIFICA", "NUOVA PARTITA TRA {s}"),
-    "ja": ("撃破", "宇宙人", "UFO", "WIN", "アイコン",
+    "ja": ("撃破", "宇宙人", "円盤", "WIN", "アイコン",
            "...画面をロック中...", "第{n}戦 終了:", "第{n}戦:", "{side} の勝利",
            "対戦合計", "ゲーム合計", "引き分け: 得点加算なし",
            "タイムアップ", "ゲームオーバー", "ハイスコア", "次のゲームまで {s}"),
@@ -890,7 +900,7 @@ _LANG_PACKS = {
            "...स्क्रीन लॉक जाता...", "लढाय {n} सोंपली:", "लढाय {n}:", "{side} जिकलो",
            "लढायेची बेरीज", "खेळाची बेरीज", "बरोबरी: गुण ना",
            "खेळाचो वेळ सोंपलो", "खेळ सोंपलो", "उच्च गुण", "{s} त नवो खेळ"),
-    "ko": ("격파", "외계인", "UFO", "WIN", "아이콘",
+    "ko": ("격파", "외계인", "비행접시", "WIN", "아이콘",
            "...화면 잠그는 중...", "{n}차전 종료:", "{n}차전:", "{side} 승리",
            "대전 합계", "게임 합계", "무승부: 점수 추가 없음",
            "게임 시간 종료", "게임 오버", "최고 점수", "{s}초 후 새 게임"),
@@ -1157,7 +1167,7 @@ UI_TEXT["ps"] = UI_TEXT["prs"]
 RTL_LANGS = {"ar", "he", "iw", "fa", "ur", "ku", "sd", "ug", "prs", "ps", "dv", "syr"}
 
 # Top-to-bottom languages that use the vertical left/right post-panic date & time layout.
-VERTICAL_CLOCK_LANGS = {"ja", "zh", "ko", "mn", "vi", "km"}
+VERTICAL_CLOCK_LANGS = set()  # uniform bottom clock across all languages
 
 UI_TEXT_REGIONAL = {
     "en_gb": {
@@ -1586,7 +1596,11 @@ def _gregorian_locale_date(dt):
     norm = tag.replace("-", "_").lower()
     if norm in ("en_us", "en") or (base == "en" and norm not in ("en_gb", "en_uk", "en_au", "en_nz", "en_ie", "en_za", "en_in")):
         return f"{month_name} {dt.day}, {dt.year:04d}"
-    if base in ("zh", "ja", "ko", "hu", "lt", "mn"):
+    if base == "ko":
+        return f"{dt.year:04d}년 {dt.month}월 {dt.day}일"
+    if base in ("zh", "ja"):
+        return f"{dt.year:04d}年 {dt.month}月 {dt.day}日"
+    if base in ("hu", "lt", "mn"):
         return f"{dt.year:04d} {month_name} {dt.day}"
     if base in ("de", "no", "nb", "nn", "da", "fi", "cs", "sk", "hr", "sl", "et", "lv", "is"):
         return f"{dt.day}. {month_name} {dt.year:04d}"
@@ -1612,6 +1626,12 @@ def _windows_locale_date(dt):
                 cal_type = str(winreg.QueryValueEx(k, "iCalendarType")[0]).strip()
             if cal_type == "8":
                 return _hebrew_lunar_date(dt)
+            if cal_type == "1":
+                _hl = _hud_lang()
+                if _hl == "ko":
+                    return f"{dt.year:04d}년 {dt.month}월 {dt.day}일"
+                if _hl in ("ja", "zh"):
+                    return f"{dt.year:04d}年 {dt.month}月 {dt.day}日"
         except Exception:
             pass
     try:
@@ -1629,7 +1649,7 @@ def _windows_locale_date(dt):
         )
         buf = ctypes.create_unicode_buffer(128)
         n = ctypes.windll.kernel32.GetDateFormatEx(
-            None, 0, ctypes.byref(st), "yyyy MMM dd", buf, len(buf), None
+            None, 0, ctypes.byref(st), "yyyy MMMM dd", buf, len(buf), None
         )
         if n > 0 and buf.value.strip():
             return buf.value.strip()
@@ -7944,7 +7964,9 @@ def self_test():
           and "קרב" in ui_text("round_over", "he", n=1)
           and "نبرد" in ui_text("round_over", "fa", n=1)
           and is_rtl_lang("fa") and is_rtl_lang("ur") and is_rtl_lang("ku")
-          and all(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
+          and not any(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
+          and HUD_WORDS["ko"]["ufo"] == "비행접시"
+          and HUD_WORDS["ja"]["ufo"] == "円盤"
           and not is_vertical_clock_lang("de")
           and "UTC" in side_clock_texts(lang="de")[1]
           and "تعم" in side_clock_texts(lang="ar")[1])
