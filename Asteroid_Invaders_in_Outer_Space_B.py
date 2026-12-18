@@ -585,6 +585,11 @@ Modification log
      languages (e.g., `Locking Screen Now...`, `Verrouillage de l'écran...`,
      `جارٍ قفل الشاشة الآن...`), keeping only the trailing ellipsis. (Some
      language translations are still being tested.)
+2026-12-18 00:57 UTC
+ 88. Arabic (MSA) time zone abbreviation: squashed `UTC_LABELS["ar"]` to
+     `"تعم"` (no spaces or periods) per Cindy's preference for natural
+     compact Arabic notation. (Some language translations are still being
+     tested.)
 
 What you see
 ------------
@@ -1648,7 +1653,7 @@ UTC_LABELS = {
     "ca": "TUC",    # Temps universal coordinat
     "gl": "TUC",    # Tempo universal coordinado
     "el": "ΣΠΧ",    # Συντονισμένος Παγκόσμιος Χρόνος
-    "ar": "ت.ع.م",  # التوقيت العالمي المنسق
+    "ar": "تعم",  # التوقيت العالمي المنسق
 }
 
 
@@ -7942,7 +7947,7 @@ def self_test():
           and all(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
           and not is_vertical_clock_lang("de")
           and "UTC" in side_clock_texts(lang="de")[1]
-          and "ت.ع.م" in side_clock_texts(lang="ar")[1])
+          and "تعم" in side_clock_texts(lang="ar")[1])
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
