@@ -574,6 +574,11 @@ Modification log
      التوقيت العالمي المنسق) to `UTC_LABELS` so Arabic displays the native
      Arabic time-zone abbreviation instead of Latin `UTC`. (Some language
      translations are still being tested.)
+2026-12-18 00:54 UTC
+ 86. Arabic (MSA) time zone abbreviation: changed `UTC_LABELS["ar"]` from
+     spaced `"ت ع م"` to compact dotted `"ت.ع.م"` so monospace Consolas
+     renders it cleanly without wide gaps and Uniscribe orders the letters
+     right-to-left. (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1637,7 +1642,7 @@ UTC_LABELS = {
     "ca": "TUC",    # Temps universal coordinat
     "gl": "TUC",    # Tempo universal coordinado
     "el": "ΣΠΧ",    # Συντονισμένος Παγκόσμιος Χρόνος
-    "ar": "ت ع م",  # التوقيت العالمي المنسق
+    "ar": "ت.ع.م",  # التوقيت العالمي المنسق
 }
 
 
@@ -7930,7 +7935,7 @@ def self_test():
           and all(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
           and not is_vertical_clock_lang("de")
           and "UTC" in side_clock_texts(lang="de")[1]
-          and "ت ع م" in side_clock_texts(lang="ar")[1])
+          and "ت.ع.م" in side_clock_texts(lang="ar")[1])
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
