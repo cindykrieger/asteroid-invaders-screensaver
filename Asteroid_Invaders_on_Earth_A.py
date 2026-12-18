@@ -645,6 +645,10 @@ Modification log
      - Matched the bottom clock font weight to bold for non-Latin system-font
        locales so the bottom date uses the exact same rounded script as the
        top HUD. (Some language translations are still being tested.)
+2026-12-18 01:36 UTC
+ 97. Translated Tamil (`ta`) HUD `UFO` label into native Tamil
+     `பறக்கும் தட்டு` (*paṟakkum taṭṭu*, "flying saucer"). (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -1085,7 +1089,7 @@ _LANG_PACKS = {
            "...Låser skärmen nu...", "MATCH {n} SLUT:", "MATCH {n}:", "{side} VANN",
            "MATCHTOTAL", "SPELTOTAL", "OAVGJORT: INGA POÄNG TILLAGDA",
            "SPELTIDEN SLUT", "SPELET SLUT", "TOPPRESULTAT", "NYTT SPEL OM {s}"),
-    "ta": ("இறந்த", "வேற்றுகிரக", "UFO", "WIN", "ஐகான்",
+    "ta": ("இறந்த", "வேற்றுகிரக", "பறக்கும் தட்டு", "WIN", "ஐகான்",
            "...திரை பூட்டப்படுகிறது...", "போட்டி {n} முடிந்தது:", "போட்டி {n}:", "{side} வென்றது",
            "போட்டி மொத்தம்", "விளையாட்டு மொத்தம்", "சமம்: புள்ளிகள் இல்லை",
            "நேரம் முடிந்தது", "விளையாட்டு முடிந்தது", "உயர் மதிப்பெண்கள்", "{s} இல் புதிய ஆட்டம்"),
