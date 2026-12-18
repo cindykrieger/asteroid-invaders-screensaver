@@ -499,6 +499,17 @@ Modification log
      individual RTL words as well as digits/punctuation (`זמן המשחק תם`,
      `סיכום קרב`, `סיכום משחק`, `משחק חדש בעוד 55`, `קרב 1:`).
      (Some language translations are still being tested.)
+2026-12-18 00:10 UTC
+ 76. Two Hebrew/RTL fixes:
+     - Anchored leading punctuation (such as `:`) in `_rtl_tk_visual()` with a
+       Left-to-Right Mark (`\u200e`) when it sits next to an RTL word, so the
+       short-round banner (`קרב 1 הסתיים:`) keeps its colon at the far left end
+       instead of Windows Tk's bidi pulling it between the words.
+     - Added pure-Python Hebrew Lunar Calendar date formatting (`_hebrew_lunar_date`)
+       in `_windows_locale_date()` whenever Windows Regional Format has
+       `iCalendarType = 8` (Hebrew Lunar Calendar), displaying dates such as
+       `ז׳ טבת תשפ״ז` right-to-left on the bottom clock.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1128,7 +1139,12 @@ def _rtl_tk_visual(text):
         if i > 0 and ch not in (":", "!", "?") and chunks[i - 1] not in (":", "!", "?"):
             out.append(" ")
         out.append(ch)
-    return "".join(out)
+    res = "".join(out)
+    if res and res[0] in (":", "!", "?"):
+        # Anchor leading punctuation with LRM so Windows Tk keeps ':' at the
+        # far left of an adjacent RTL word instead of pulling it between words.
+        res = "\u200e" + res
+    return res
 
 
 def ui_text(key, lang=None, **kwargs):
@@ -1276,12 +1292,127 @@ def format_score(n, sep=None):
     return f"{int(n):,}".replace(",", s)
 
 
+def _hebrew_is_leap(hy):
+    return ((7 * hy + 1) % 19) < 7
+
+
+def _hebrew_elapsed_days(hy):
+    months = (235 * ((hy - 1) // 19)
+              + 12 * ((hy - 1) % 19)
+              + (7 * ((hy - 1) % 19) + 1) // 19)
+    parts = 204 + 793 * (months % 1080)
+    hours = 5 + 12 * months + 793 * (months // 1080) + parts // 1080
+    day = 1 + 29 * months + hours // 24
+    parts = (hours % 24) * 1080 + (parts % 1080)
+    alt = day
+    if (parts >= 19440
+            or (day % 7 == 2 and parts >= 9924 and not _hebrew_is_leap(hy))
+            or (day % 7 == 1 and parts >= 16789 and _hebrew_is_leap(hy - 1))):
+        alt = day + 1
+    if alt % 7 in (0, 3, 5):
+        alt += 1
+    return alt
+
+
+def _hebrew_year_days(hy):
+    return _hebrew_elapsed_days(hy + 1) - _hebrew_elapsed_days(hy)
+
+
+def _hebrew_month_days(hy, hm):
+    # Months numbered Tishrei=1 .. Elul=12 (or 13 in leap year: Adar I=6, Adar II=7)
+    leap = _hebrew_is_leap(hy)
+    yd = _hebrew_year_days(hy)
+    if hm == 1:
+        return 30
+    if hm == 2:
+        return 30 if yd in (355, 385) else 29
+    if hm == 3:
+        return 29 if yd in (353, 383) else 30
+    if hm == 4:
+        return 29
+    if hm == 5:
+        return 30
+    if leap:
+        if hm == 6:
+            return 30
+        if hm == 7:
+            return 29
+        hm -= 1
+    else:
+        if hm == 6:
+            return 29
+    return (30, 29, 30, 29, 30, 29)[hm - 7]
+
+
+def _hebrew_numeral(n):
+    """Format 1..999 as standard Hebrew numerals with geresh (׳) / gershayim (״)."""
+    n = n % 1000
+    hundreds = ["", "ק", "ר", "ש", "ת", "תק", "תר", "תש", "תת", "תתק"]
+    tens = ["", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ"]
+    ones = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"]
+    s = hundreds[n // 100]
+    rem = n % 100
+    if rem == 15:
+        s += "טו"
+    elif rem == 16:
+        s += "טז"
+    else:
+        s += tens[rem // 10] + ones[rem % 10]
+    if len(s) == 1:
+        return s + "׳"
+    if len(s) >= 2:
+        return s[:-1] + "״" + s[-1]
+    return str(n)
+
+
+def _hebrew_lunar_date(dt):
+    """Convert a Gregorian date/datetime to a Hebrew Lunar Calendar string
+    in visual RTL order for Windows Tk (year left, month middle, day right,
+    so reading right-to-left gives e.g. 'ז׳ טבת תשפ״ז')."""
+    rd = dt.toordinal()
+    epoch = -1373427
+    hy = (rd - epoch) * 100 // 36525 + 1
+    while epoch + _hebrew_elapsed_days(hy + 1) - 1 <= rd:
+        hy += 1
+    while epoch + _hebrew_elapsed_days(hy) - 1 > rd:
+        hy -= 1
+    day_of_year = rd - (epoch + _hebrew_elapsed_days(hy) - 1) + 1
+    leap = _hebrew_is_leap(hy)
+    nmonths = 13 if leap else 12
+    hm = 1
+    while hm <= nmonths:
+        md = _hebrew_month_days(hy, hm)
+        if day_of_year <= md:
+            break
+        day_of_year -= md
+        hm += 1
+    if leap:
+        mnames = (
+            "תשרי", "חשוון", "כסלו", "טבת", "שבט",
+            "אדר א׳", "אדר ב׳", "ניסן", "אייר", "סיוון", "תמוז", "אב", "אלול",
+        )
+    else:
+        mnames = (
+            "תשרי", "חשוון", "כסלו", "טבת", "שבט",
+            "אדר", "ניסן", "אייר", "סיוון", "תמוז", "אב", "אלול",
+        )
+    return f"{_hebrew_numeral(hy)} {mnames[hm - 1]} {_hebrew_numeral(day_of_year)}"
+
+
 def _windows_locale_date(dt):
     """Format dt using Windows GetDateFormatEx so the user's configured Windows
     calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.) and language
     month names are honored automatically."""
     if not IS_WINDOWS:
         return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:
+            cal_type = str(winreg.QueryValueEx(k, "iCalendarType")[0]).strip()
+        if cal_type == "8":
+            return _hebrew_lunar_date(dt)
+    except Exception:
+        pass
     try:
         import ctypes
         class _SYSTEMTIME(ctypes.Structure):
