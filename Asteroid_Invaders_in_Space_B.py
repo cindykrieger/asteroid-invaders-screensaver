@@ -538,6 +538,14 @@ Modification log
      `_rtl_tk_visual(...)` so RTL languages (Farsi, Hebrew, Arabic, Urdu, etc.)
      display the locking-screen message in true right-to-left word order.
      (Some language translations are still being tested.)
+2026-12-18 00:38 UTC
+ 81. Removed extra spaces next to ellipses (`...`) in `_rtl_tk_visual()` so RTL
+     locking banners attach ellipses directly to words, and added
+     `_gregorian_locale_date()` so the Gregorian calendar override uses each
+     locale's real date order (e.g., `17/12/2026` for Iran `fa-IR` / `dd/MM/yyyy`,
+     `17.12.2026` for German/Russian, `2026/12/17` for CJK, and Windows
+     `sShortDate` when Language is Automatic). (Some language translations are
+     still being tested.)
 
 What you see
 ------------
@@ -1164,7 +1172,7 @@ def _rtl_tk_visual(text):
     chunks.reverse()
     out = []
     for i, ch in enumerate(chunks):
-        if i > 0 and ch not in (":", "!", "?") and chunks[i - 1] not in (":", "!", "?"):
+        if i > 0 and ch not in (":", "!", "?", "...") and chunks[i - 1] not in (":", "!", "?", "..."):
             out.append(" ")
         out.append(ch)
     res = "".join(out)
@@ -1463,13 +1471,45 @@ def _hebrew_lunar_date(dt):
     return f"{_hebrew_numeral(hy)} {mnames[hm - 1]} {_hebrew_numeral(day_of_year)}"
 
 
+def _gregorian_locale_date(dt):
+    """Format a Gregorian date using the user's locale day/month/year order."""
+    pref_lang = _load_user_settings().get("language", "auto")
+    if IS_WINDOWS and pref_lang == "auto":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:
+                fmt = str(winreg.QueryValueEx(k, "sShortDate")[0]).strip()
+            if fmt and any(ch in fmt for ch in ("d", "M", "y")):
+                import re as _re
+                toks = {
+                    "yyyy": f"{dt.year:04d}",
+                    "yy": f"{dt.year % 100:02d}",
+                    "MM": f"{dt.month:02d}",
+                    "M": str(dt.month),
+                    "dd": f"{dt.day:02d}",
+                    "d": str(dt.day),
+                }
+                return _re.sub(r"yyyy|yy|MM|M|dd|d", lambda m: toks[m.group(0)], fmt)
+        except Exception:
+            pass
+    tag = _system_locale_tag().split(".")[0].replace("-", "_").lower()
+    base = tag.split("_")[0] if tag else "en"
+    if tag in ("en_us", "en") or (base == "en" and tag not in ("en_gb", "en_uk", "en_au", "en_nz", "en_ie", "en_za", "en_in")):
+        return f"{dt.month:02d}/{dt.day:02d}/{dt.year:04d}"
+    if base in ("zh", "ja", "ko", "hu", "lt", "sv", "eu", "mn"):
+        return f"{dt.year:04d}/{dt.month:02d}/{dt.day:02d}"
+    if base in ("de", "ru", "uk", "cs", "sk", "pl", "fi", "no", "nb", "nn", "et", "lv", "hr", "sr", "bs", "sl", "tr", "bg", "ro", "is"):
+        return f"{dt.day:02d}.{dt.month:02d}.{dt.year:04d}"
+    return f"{dt.day:02d}/{dt.month:02d}/{dt.year:04d}"
+
+
 def _windows_locale_date(dt):
     """Format dt using Windows GetDateFormatEx so the user's configured Windows
     calendar (Gregorian, Hebrew, Hijri, Persian, Buddhist, etc.) and language
     month names are honored automatically."""
     pref_cal = _load_user_settings().get("calendar", "auto")
     if pref_cal == "gregorian":
-        return dt.strftime("%m/%d/%Y")
+        return _gregorian_locale_date(dt)
     if pref_cal in ("regional", "hebrew"):
         if pref_cal == "hebrew" or _hud_lang() == "he":
             return _hebrew_lunar_date(dt)
