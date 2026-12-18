@@ -389,13 +389,16 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 01:12 UTC (Entry 91)
 - **91.** Korean defender win banner: displays **`하나 이끌어`** (*hana ikkeureo*, "Lead one") on a defender win (echoing English "WIN WON"), while UFO wins keep `비행접시 승리`. *(Some language translations are still being tested.)*
 
+### 2026-12-18 01:18 UTC (Entry 92)
+- **92.** HUD side-column spacing fix: measured actual rendered font pixel widths via `tkfont.Font.measure` (instead of character-count estimates that underestimated double-width CJK glyphs like `宇宙人` and `アイコン`) and applied a uniform two-space gap between labels and red/green counts on both the left and right sides. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `61934d64394c82565c8716e47217f24b293924a14e09f11f64434f1d15abcd30` |
+| `Asteroid_Invaders_on_Earth_A.py` | `8eb512a7a25161a41ea1543f56af901cd05eb7d5486ee27f0e5c132c2a196c11` |
 | `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
 | `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |

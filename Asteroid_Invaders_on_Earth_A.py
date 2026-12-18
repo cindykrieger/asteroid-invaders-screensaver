@@ -612,6 +612,13 @@ Modification log
      delivers the subtle encouragement "lead one" (just like "WIN WON" in
      English), while UFO wins keep `비행접시 승리`. (Some language
      translations are still being tested.)
+2026-12-18 01:18 UTC
+ 92. HUD side-column spacing fix: measured actual rendered font pixel widths
+     via `tkfont.Font.measure` (instead of character-count estimates that
+     underestimated double-width CJK glyphs like `宇宙人` and `アイコン`) and
+     applied a uniform two-space gap between labels and red/green counts on
+     both the left and right sides. (Some language translations are still
+     being tested.)
 
 What you see
 ------------
@@ -6085,14 +6092,34 @@ class DesktopInvaders:
         inset = pw * 140.0 / 1440.0
         gap_px = 8.0
         left_side, right_side = ("win", "ufo") if rtl else ("ufo", "win")
-        left_limit = want[left_k][1] - vtext_width(want[left_k][0], size) / 2.0
-        right_limit = want[right_k][1] + vtext_width(want[right_k][0], size) / 2.0
+        _hud_fcache = {}
+        def _hud_measure(s, sz):
+            su = s.upper()
+            if any(ch not in VFONT for ch in su) or _locale_uses_system_font():
+                fsize = max(8, int(round(sz * 0.92)))
+                fnt = _hud_fcache.get(fsize)
+                if fnt is None:
+                    fam = "Consolas" if IS_WINDOWS else "DejaVu Sans Mono"
+                    try:
+                        fnt = tkfont.Font(root=self.root, family=fam, size=fsize, weight="bold")
+                    except Exception:
+                        fnt = False
+                    _hud_fcache[fsize] = fnt
+                if fnt:
+                    try:
+                        return float(fnt.measure(su))
+                    except Exception:
+                        pass
+            return vtext_width(su, sz)
+        left_limit = want[left_k][1] - _hud_measure(want[left_k][0], size) / 2.0
+        right_limit = want[right_k][1] + _hud_measure(want[right_k][0], size) / 2.0
+        col_gap = max(12.0, _hud_measure("  ", csize))
         def _side_cols(side_key):
             parts = [t.rpartition(" ") for t, _ in pairs[side_key]]
-            mw = max(vtext_width(w + " ", csize) for w, _, _ in parts)
-            mn = max(vtext_width(n + " ", csize) for _, _, n in parts)
-            mn_bare = max(vtext_width(n, csize) for _, _, n in parts)
-            mw_bare = max(vtext_width(w, csize) for w, _, _ in parts)
+            mw_bare = max(_hud_measure(w, csize) for w, _, _ in parts)
+            mn_bare = max(_hud_measure(n, csize) for _, _, n in parts)
+            mw = mw_bare + col_gap
+            mn = mn_bare + col_gap
             return mw, mn, mw_bare, mn_bare
 
         lmw, lmn, lmw_b, lmn_b = _side_cols(left_side)
