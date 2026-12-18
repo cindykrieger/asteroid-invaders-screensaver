@@ -486,6 +486,12 @@ Modification log
      - Ordered RTL Round Total and Game Total lines right-to-left (label on
        the right, side names and scores to the left).
      (Some language translations are still being tested.)
+2026-12-18 00:00 UTC
+ 74. Layered the Version A top black HUD ribbon (`hud_ribbon`) right above the
+     desktop background (`bg`) and underneath the desktop icons (`icon`) so the
+     top row of icons stays visible above the ribbon before panic and during
+     play instead of being obscured, without resizing the display.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -5118,8 +5124,12 @@ class DesktopInvaders:
             self.desktop_items = self._find_icons()
         try:
             self.build_icons()
-            # new icons go underneath everything already flying
+            # new icons go underneath everything already flying, but above the
+            # Version A background ribbons so the top row of icons is never obscured
             self.canvas.tag_lower("icon")
+            self.canvas.tag_lower("hud_ribbon")
+            self.canvas.tag_lower("side_clock")
+            self.canvas.tag_lower("side_clock_bg")
             self.canvas.tag_lower("bg")
             self.pick_ufo_force()          # now that the icon count is known
             # Cindy 05:09 UTC Dec 17: first UFOs 1.5 s after the icons land, as at a round start
@@ -5691,7 +5701,8 @@ class DesktopInvaders:
                 self._hud_top_ribbon = self.canvas.create_rectangle(
                     px, py, px + pw, ribbon_h,
                     fill="#000000", outline="", tags=("hud_ribbon",))
-                self.canvas.tag_raise("hud_ribbon")
+                self.canvas.tag_lower("hud_ribbon")
+                self.canvas.tag_lower("bg")
         for key, spec in want.items():
             text, x, anchor = spec[:3]
             if force or self.hud_text.get(key) != text:
@@ -5755,7 +5766,9 @@ class DesktopInvaders:
                     self.hud_text[key] = text
                     self.hud_csize[key] = csize
         if self.args.background != "black" and getattr(self, "_hud_top_ribbon", None) is not None:
-            self.canvas.tag_raise("hud", "hud_ribbon")
+            self.canvas.tag_lower("hud_ribbon")
+            self.canvas.tag_lower("bg")
+            self.canvas.tag_raise("hud")
         self.update_side_clock(force=force)
 
     def update_side_clock(self, force=False):
