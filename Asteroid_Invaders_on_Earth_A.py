@@ -525,6 +525,13 @@ Modification log
      (always Gregorian), and aligned `Asteroid_Invaders_Settings.py` so Outer
      Space (Version B) is the clearly labeled default background to save LED
      wear and tear. (Some language translations are still being tested.)
+2026-12-18 00:30 UTC
+ 79. Aligned the stacked red (dead) and green (alive) HUD counts on both the
+     left and right sides in every language (LTR and RTL) by computing a shared
+     word-column width and number-column width per side (and splitting labels
+     from counts with `rpartition(" ")` for multi-word translations) so the
+     counts line up vertically regardless of word lengths. (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -5910,52 +5917,66 @@ class DesktopInvaders:
         left_side, right_side = ("win", "ufo") if rtl else ("ufo", "win")
         left_limit = want[left_k][1] - vtext_width(want[left_k][0], size) / 2.0
         right_limit = want[right_k][1] + vtext_width(want[right_k][0], size) / 2.0
-        left_w = max(vtext_width(t, csize) for t, _ in pairs[left_side])
-        right_w = max(vtext_width(t, csize) for t, _ in pairs[right_side])
+        def _side_cols(side_key):
+            parts = [t.rpartition(" ") for t, _ in pairs[side_key]]
+            mw = max(vtext_width(w + " ", csize) for w, _, _ in parts)
+            mn = max(vtext_width(n + " ", csize) for _, _, n in parts)
+            mn_bare = max(vtext_width(n, csize) for _, _, n in parts)
+            mw_bare = max(vtext_width(w, csize) for w, _, _ in parts)
+            return mw, mn, mw_bare, mn_bare
+
+        lmw, lmn, lmw_b, lmn_b = _side_cols(left_side)
+        rmw, rmn, rmw_b, rmn_b = _side_cols(right_side)
+        left_w = (lmn + lmw_b) if rtl else (lmw + lmn_b)
+        right_w = (rmw + rmn_b) if rtl else (rmn + rmw_b)
         left_x = px + inset
         if left_x + left_w > left_limit - gap_px:
             left_x = max(px + 4, left_limit - gap_px - left_w)
         right_x = px + pw - inset
         if right_x - right_w < right_limit + gap_px:
             right_x = min(px + pw - 4, right_limit + gap_px + right_w)
-        for side, ex, anchor in ((left_side, left_x, "w"), (right_side, right_x, "e")):
+        for side, ex, anchor, mw, mn, mn_b in (
+            (left_side, left_x, "w", lmw, lmn, lmn_b),
+            (right_side, right_x, "e", rmw, rmn, rmn_b),
+        ):
+            col_sig = (csize, round(mw, 1), round(mn, 1))
             for row, (text, fill) in enumerate(pairs[side]):
                 key = f"{side}{row}"
-                if force or self.hud_text.get(key) != text or self.hud_csize.get(key) != csize:
+                if force or self.hud_text.get(key) != text or self.hud_csize.get(key) != col_sig:
                     for it in self.hud_items.get(key, []):
                         self.canvas.delete(it)
-                    word, _, num = text.partition(" ")
+                    word, _, num = text.rpartition(" ")
                     word_col = TEXT_COLOR
                     yy = py + 3 + row * line
                     if anchor == "w":
                         if rtl:
-                            items = vtext(self.canvas, num, ex, yy, csize, anchor="w",
+                            items = vtext(self.canvas, num, ex + mn_b, yy, csize, anchor="e",
                                           fill=fill, tags=("hud",))
-                            wx = ex + vtext_width(num + " ", csize)
+                            wx = ex + mn
                             items += vtext(self.canvas, word, wx, yy, csize, anchor="w",
                                            fill=word_col, tags=("hud",))
                         else:
                             items = vtext(self.canvas, word, ex, yy, csize, anchor="w",
                                           fill=word_col, tags=("hud",))
-                            nx = ex + vtext_width(word + " ", csize)
-                            items += vtext(self.canvas, num, nx, yy, csize, anchor="w",
+                            nx = ex + mw + mn_b
+                            items += vtext(self.canvas, num, nx, yy, csize, anchor="e",
                                            fill=fill, tags=("hud",))
                     else:
                         if rtl:
                             items = vtext(self.canvas, word, ex, yy, csize, anchor="e",
                                           fill=word_col, tags=("hud",))
-                            nx = ex - vtext_width(word + " ", csize)
+                            nx = ex - mw
                             items += vtext(self.canvas, num, nx, yy, csize, anchor="e",
                                            fill=fill, tags=("hud",))
                         else:
                             items = vtext(self.canvas, num, ex, yy, csize, anchor="e",
                                           fill=fill, tags=("hud",))
-                            wx = ex - vtext_width(num + " ", csize)
+                            wx = ex - mn
                             items += vtext(self.canvas, word, wx, yy, csize, anchor="e",
                                            fill=word_col, tags=("hud",))
                     self.hud_items[key] = items
                     self.hud_text[key] = text
-                    self.hud_csize[key] = csize
+                    self.hud_csize[key] = col_sig
         if self.args.background != "black" and getattr(self, "_hud_top_ribbon", None) is not None:
             self.canvas.tag_lower("hud_ribbon")
             self.canvas.tag_lower("bg")
