@@ -666,6 +666,10 @@ Modification log
 100. Updated Irish (`ga`) HUD icons label from `DEILBHÍNÍ` to `COMHARTHAÍ`
      ("marks / signs / symbols") at Cindy's request. (Some language
      translations are still being tested.)
+2026-12-18 01:52 UTC
+101. Added `GMT` as the bottom-clock time-zone label in `UTC_LABELS` for
+     Irish (`ga`), Scottish Gaelic (`gd`), and Welsh (`cy`) at Cindy's
+     request. (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1740,6 +1744,9 @@ UTC_LABELS = {
     "gl": "TUC",    # Tempo universal coordinado
     "el": "ΣΠΧ",    # Συντονισμένος Παγκόσμιος Χρόνος
     "ar": "تعم",  # التوقيت العالمي المنسق
+    "ga": "GMT",  # Ireland / UK
+    "gd": "GMT",  # Scotland / UK
+    "cy": "GMT",  # Wales / UK
 }
 
 

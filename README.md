@@ -407,6 +407,9 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-18 01:52 UTC (Entry 101)
+- Added `GMT` as the bottom-clock time-zone label in `UTC_LABELS` for Irish (`ga`), Scottish Gaelic (`gd`), and Welsh (`cy`) at Cindy's request. (Some language translations are still being tested.)
+
 ### 2026-12-18 01:51 UTC (Entry 100)
 - Updated Irish (`ga`) HUD icons label from `DEILBHÍNÍ` to `COMHARTHAÍ` ("marks / signs / symbols") at Cindy's request. (Some language translations are still being tested.)
 
@@ -422,7 +425,7 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `5124d16eea77bc4e93bc72e5c46718466c1f03ce5101fb1d454478e51f120e3e` |
+| `Asteroid_Invaders_on_Earth_A.py` | `0b2378d421a898de0ab53e75b4ac9d0ad19ca6c980ea53278f3f7e969bc28f2f` |
 | `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
