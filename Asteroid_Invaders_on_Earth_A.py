@@ -492,6 +492,13 @@ Modification log
      top row of icons stays visible above the ribbon before panic and during
      play instead of being obscured, without resizing the display.
      (Some language translations are still being tested.)
+2026-12-18 00:05 UTC
+ 75. Fixed multi-word RTL phrase ordering in `_rtl_tk_visual()` for Windows Tk:
+     Windows Tk shapes each RTL word right-to-left internally but lays out
+     space-separated words left-to-right, so `_rtl_tk_visual()` now reverses
+     individual RTL words as well as digits/punctuation (`זמן המשחק תם`,
+     `סיכום קרב`, `סיכום משחק`, `משחק חדש בעוד 55`, `קרב 1:`).
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1109,15 +1116,10 @@ def _rtl_tk_visual(text):
     # Split into runs: pure RTL words (with internal spaces/gershayim) vs non-RTL tokens (digits, ':', Latin)
     import re as _re
     tokens = _re.findall(r'[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc״׳"\'\-]+|\d[\d,.]*|[:!?]+|[^\s\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc:!?]+', s)
-    # Merge adjacent pure-RTL runs separated by spaces so GDI lays out Hebrew/Arabic phrases naturally RTL
-    def _is_rtl_tok(t):
-        return any("\u0590" <= ch <= "\u08ff" or "\ufb1d" <= ch <= "\ufeff" for ch in t)
-    chunks = []
-    for tok in tokens:
-        if _is_rtl_tok(tok) and chunks and _is_rtl_tok(chunks[-1]):
-            chunks[-1] = chunks[-1] + " " + tok
-        else:
-            chunks.append(tok)
+    # Windows Tk shapes each RTL word right-to-left internally, but lays out
+    # space-separated words left-to-right (LTR paragraph base), so reverse
+    # every token (words, numbers, and punctuation) for true visual RTL order.
+    chunks = list(tokens)
     if len(chunks) <= 1:
         return s
     chunks.reverse()
