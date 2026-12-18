@@ -687,6 +687,15 @@ Modification log
      local time (`time.localtime`) so high-score dates match the bottom clock's
      local date instead of rolling over a day early in the evening. (Some
      language translations are still being tested.)
+2026-12-18 02:00 UTC
+105. Updated Scottish Gaelic (`gd`) HUD and banner labels: spelled out
+     `COIGRICHEAN` ("aliens", removing the period), translated `UFO` to
+     `SÀSAR-ITEALAICH` ("flying saucer", which also unifies Scottish Gaelic
+     into one bold font), updated icons to `COMHARRAN` ("Marks", removing the
+     period), updated `_WINNER_LABELS["gd"]` from `BUAIDH` ("victory") to
+     `BUANNAICHE` ("Winner"), and added `"gd": "BHUANNAICH NA COMHARRAN"`
+     ("Marks won") to the defender-win banner override. (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -1083,7 +1092,7 @@ _LANG_PACKS = {
            "...Блокировка экрана...", "БОЙ {n} ОКОНЧЕН:", "БОЙ {n}:", "ПОБЕДИЛ {side}",
            "ИТОГ БОЯ", "ОБЩИЙ СЧЁТ", "НИЧЬЯ: ОЧКИ НЕ НАЧИСЛЕНЫ",
            "ВРЕМЯ ИГРЫ ИСТЕКЛО", "КОНЕЦ ИГРЫ", "РЕКОРДЫ", "НОВАЯ ИГРА ЧЕРЕЗ {s}"),
-    "gd": ("MARBH", "COIGR.", "UFO", "WIN", "ÌOMHAIGH.",
+    "gd": ("MARBH", "COIGRICHEAN", "SÀSAR-ITEALAICH", "WIN", "COMHARRAN",
            "...A' glasadh na sgrìn...", "BLÀR {n} SEACHAD:", "BLÀR {n}:", "BHUANNAICH {side}",
            "IOMLAN A' BHLÀIR", "IOMLAN A' GHEAMA", "CO-IONANN: GUN PHUINGEAN",
            "ÙINE SEACHAD", "DEIREADH A' GHEAMA", "ÀRD-SGÒRAN", "GEAMA ÙR ANN AN {s}"),
@@ -1212,7 +1221,7 @@ _WINNER_LABELS = {
     "chr": "ᎤᏓᎵ", "cs": "VÍTĚZ", "cy": "ENN", "da": "VIND", "de": "SIEG",
     "el": "ΝΙΚ", "en": "WIN", "es": "GAN", "et": "VÕIT", "eu": "IRAB",
     "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUAITEOIR",
-    "gd": "BUAIDH", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
+    "gd": "BUANNAICHE", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
     "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
     "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
     "iw": "מנצח", "ja": "勝者", "ka": "გამარჯ", "kk": "ЖЕҢ", "kl": "AJUG",
@@ -5861,7 +5870,7 @@ class DesktopInvaders:
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
-        _dw_ov = {"ko": "하나 이끌어", "ga": "BHUAIGH NA COMHARTHAÍ"}.get(_system_lang_code()) if self.theme == "windows" else None
+        _dw_ov = {"ko": "하나 이끌어", "ga": "BHUAIGH NA COMHARTHAÍ", "gd": "BHUANNAICH NA COMHARRAN"}.get(_system_lang_code()) if self.theme == "windows" else None
         line2 = _rtl_tk_visual(_dw_ov if _dw_ov else ui_text("won", side=dname))
         rt_txt = (f"{format_score(self.score_def)} {_rtl_tk_visual(ui_text('round_total'))}"
                   if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_def)}")
