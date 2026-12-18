@@ -696,6 +696,12 @@ Modification log
      `BUANNAICHE` ("Winner"), and added `"gd": "BHUANNAICH NA COMHARRAN"`
      ("Marks won") to the defender-win banner override. (Some language
      translations are still being tested.)
+2026-12-18 02:07 UTC
+106. British English (`en-GB` / `en-UK`) updates: added `"tie": "DRAW: NEITHER
+     SIDE ADDS TO ITS TOTAL"` to `UI_TEXT_REGIONAL["en_gb"]` and `["en_uk"]`,
+     and added `"en_gb": "GMT"` and `"en_uk": "GMT"` to `UTC_LABELS` with
+     full-tag lookup in `side_clock_texts` so the bottom clock shows `GMT±h`.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1270,11 +1276,13 @@ UI_TEXT_REGIONAL = {
         "round_over": "MATCH {n} OVER:",
         "round_hdr": "MATCH {n}:",
         "round_total": "MATCH TOTAL",
+        "tie": "DRAW: NEITHER SIDE ADDS TO ITS TOTAL",
     },
     "en_uk": {
         "round_over": "MATCH {n} OVER:",
         "round_hdr": "MATCH {n}:",
         "round_total": "MATCH TOTAL",
+        "tie": "DRAW: NEITHER SIDE ADDS TO ITS TOTAL",
     },
     "fr_ca": {
         "round_over": "CONCOURS {n} TERMINÉ :",
@@ -1772,7 +1780,9 @@ UTC_LABELS = {
     "ar": "تعم",  # التوقيت العالمي المنسق
     "ga": "GMT",  # Ireland / UK
     "gd": "GMT",  # Scotland / UK
-    "cy": "GMT",  # Wales / UK
+    "cy": "GMT",    # Wales / UK
+    "en_gb": "GMT", # UK
+    "en_uk": "GMT", # UK
 }
 
 
@@ -1798,8 +1808,11 @@ def side_clock_texts(now=None, lang=None):
           else datetime.datetime.fromtimestamp(now).astimezone())
     win_date = _windows_locale_date(dt) if lang is None else None
     date_str = win_date or f"{dt.year:04d} {_locale_month_abbrev(dt)} {dt.day:02d}"
-    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
-    if code != "en":
+    full_tag = (lang or _system_locale_tag()).split(".")[0].replace("-", "_").lower()
+    code = full_tag.split("_")[0]
+    if full_tag in UTC_LABELS:
+        tz = _format_gmt_offset(dt, full_tag)
+    elif code != "en":
         tz = _format_gmt_offset(dt, code)
     else:
         tz = (dt.tzname() or "").strip()

@@ -407,6 +407,9 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-18 02:07 UTC (Entry 106)
+- British English (`en-GB` / `en-UK`) updates: added `"tie": "DRAW: NEITHER SIDE ADDS TO ITS TOTAL"` to `UI_TEXT_REGIONAL["en_gb"]` and `["en_uk"]`, and added `"en_gb": "GMT"` and `"en_uk": "GMT"` to `UTC_LABELS` with full-tag lookup in `side_clock_texts` so the bottom clock shows `GMT±h`. (Some language translations are still being tested.)
+
 ### 2026-12-18 02:00 UTC (Entry 105)
 - Updated Scottish Gaelic (`gd`) HUD and banner labels: spelled out `COIGRICHEAN` ("aliens", removing the period), translated `UFO` to `SÀSAR-ITEALAICH` ("flying saucer", which also unifies Scottish Gaelic into one bold font), updated icons to `COMHARRAN` ("Marks", removing the period), updated `_WINNER_LABELS["gd"]` from `BUAIDH` ("victory") to `BUANNAICHE` ("Winner"), and added `"gd": "BHUANNAICH NA COMHARRAN"` ("Marks won") to the defender-win banner override. (Some language translations are still being tested.)
 
@@ -437,8 +440,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `814e9f7d5c769b90e5e1fb0d72f479647978ddce8e54df08d5e59343cf05fe38` |
-| `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
+| `Asteroid_Invaders_on_Earth_A.py` | `8d7c8b7cc01f3efdbbd61bc6474819360498b0b4432d5d2a80d65f3836403863` |
+| `Asteroid_Invaders_in_Space_B.py` | `71392a4755e375325e531a5c3bef6d06173da68fccc9f9f02cf0162eea590698` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
