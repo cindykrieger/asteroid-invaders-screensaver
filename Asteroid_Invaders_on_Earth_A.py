@@ -606,6 +606,12 @@ Modification log
      winner banner reads `선두 승리` ("Leader won"); also stripped the
      leading `...` from `zh_hk`/`zh_mo` regional locking banners. (Some
      language translations are still being tested.)
+2026-12-18 01:12 UTC
+ 91. Korean defender win banner: added `_DEF_WON_OVERRIDES["ko"] = "하나 이끌어"`
+     (*hana ikkeureo*, "Lead one") per Cindy's request so a defender win
+     delivers the subtle encouragement "lead one" (just like "WIN WON" in
+     English), while UFO wins keep `비행접시 승리`. (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -5777,7 +5783,8 @@ class DesktopInvaders:
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
-        line2 = _rtl_tk_visual(ui_text("won", side=dname))
+        _dw_ov = {"ko": "하나 이끌어"}.get(_hud_lang()) if self.theme == "windows" else None
+        line2 = _rtl_tk_visual(_dw_ov if _dw_ov else ui_text("won", side=dname))
         rt_txt = (f"{format_score(self.score_def)} {_rtl_tk_visual(ui_text('round_total'))}"
                   if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_def)}")
         big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
