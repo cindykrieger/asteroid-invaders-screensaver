@@ -560,6 +560,14 @@ Modification log
      `17 December 2026` in UK English, `17 دسامبر 2026` in Farsi, `17 ديسمبر 2026`
      in Arabic, `17. Dezember 2026` in German, `2026 12월 17` / `2026 12月 17` in
      CJK). (Some language translations are still being tested.)
+2026-12-18 00:50 UTC
+ 84. Updated the HUD defender label (`win`) across all 108 languages to carry
+     Cindy's intended meaning of **"Winner"** (shortened to a crisp abbreviation
+     wherever possible, e.g., `WIN` in English, `SIEG` in German, `GAGN` in
+     French, `ПОБ` in Russian, `מנצח` in Hebrew, `برنده` in Farsi, `فائز` in
+     MSA, `승자` in Korean, `勝者` in Japanese, `胜者` in Chinese) instead of
+     "Windows", so winning banners echo "Winner won". (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -1075,6 +1083,37 @@ HUD_WORDS["in"] = HUD_WORDS["id"]
 HUD_WORDS["qu"] = HUD_WORDS["quz"]
 HUD_WORDS["pa"] = HUD_WORDS["pa"]
 HUD_WORDS["ps"] = HUD_WORDS["prs"]
+
+# Cindy 00:42 UTC Dec 18: "WIN" is intentionally short for "Winner" (not Windows),
+# so "WIN WON" carries the subtle encouragement "go out and win one for yourself".
+# Carry that same "Winner" meaning (abbreviated wherever possible) across all languages.
+_WINNER_LABELS = {
+    "af": "WEN", "am": "አሸናፊ", "ar": "فائز", "as": "জয়ী", "az": "QALİB",
+    "be": "ПЕРАМ", "bg": "ПОБ", "bn": "জয়ী", "bs": "POB", "ca": "GUANY",
+    "chr": "ᎤᏓᎵ", "cs": "VÍTĚZ", "cy": "ENN", "da": "VIND", "de": "SIEG",
+    "el": "ΝΙΚ", "en": "WIN", "es": "GAN", "et": "VÕIT", "eu": "IRAB",
+    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUA",
+    "gd": "BUAIDH", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
+    "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
+    "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
+    "iw": "מנצח", "ja": "勝者", "ka": "გამარჯ", "kk": "ЖЕҢ", "kl": "AJUG",
+    "km": "អ្នកឈ្នះ", "kn": "ವಿಜೇತ", "ko": "승자", "kok": "जैक", "ku": "براوە",
+    "ky": "ЖЕҢ", "lb": "GEW", "lo": "ຜູ້ຊະນະ", "lt": "LAIM", "lv": "UZV",
+    "mi": "TOA", "mk": "ПОБ", "ml": "വിജയി", "mn": "ЯЛАГЧ", "mr": "विजेता",
+    "ms": "MENANG", "mt": "REBB", "my": "အနိုင်", "nb": "VINN", "ne": "विजेता",
+    "nl": "WIN", "nn": "VINN", "no": "VINN", "nso": "MOFEN", "or": "ବିଜେତା",
+    "pa": "ਜੇਤੂ", "pl": "ZWYC", "prs": "برنده", "ps": "ګټونکی", "pt": "VENC",
+    "qu": "ATIPAQ", "quc": "CH'AK", "quz": "ATIPAQ", "ro": "CÂȘT", "ru": "ПОБ",
+    "rw": "UTSINZE", "sd": "فاتح", "si": "ජය", "sk": "VÍŤAZ", "sl": "ZMAG",
+    "sq": "FIT", "sr": "ПОБ", "sv": "VINN", "sw": "MSH", "ta": "வெற்றி",
+    "te": "విజేత", "th": "ผู้ชนะ", "ti": "ተዓዋቲ", "tk": "ÝEŇ", "tl": "PANALO",
+    "tn": "MOFEN", "tr": "KAZAN", "tt": "ҖИҢҮ", "ug": "غالىب", "uk": "ПЕРЕМ",
+    "ur": "فاتح", "uz": "G'OLIB", "vi": "THẮNG", "wo": "GÀÑE", "xh": "UPHUM",
+    "yo": "AṢẸ́GUN", "zh": "胜者", "zu": "UWIN",
+}
+for _lk, _wlbl in _WINNER_LABELS.items():
+    if _lk in HUD_WORDS:
+        HUD_WORDS[_lk] = dict(HUD_WORDS[_lk], win=_wlbl)
 
 UI_TEXT = {
     k: {
