@@ -401,13 +401,16 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 01:28 UTC (Entry 95)
 - **95.** Added **Singapore Chinese (`zh-SG`)** and **Malaysian Chinese (`zh-MY`)** to `Asteroid_Invaders_Settings.py` (alongside Mainland Simplified `zh`, Taiwan `zh-TW`, Hong Kong `zh-HK`, Macao `zh-MO`, and Malay `ms`). *(Some language translations are still being tested.)*
 
+### 2026-12-18 01:32 UTC (Entry 96)
+- **96.** Tamil & non-Latin HUD + clock typography fix: measured exact rendered pixel width and height of HUD side labels via actual canvas bounding boxes (`canvas.bbox`) unconditionally across all 108 languages, increased vertical row spacing to `max(csize * 1.35, row_height + 6)` and horizontal word-to-number gap to 3 spaces (min 18 px) on both LHS and RHS, and matched the bottom clock font weight to bold for non-Latin system-font locales so the bottom date uses the exact same rounded script as the top HUD. *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `04520e9bcb76d0b83b740f92e125764ee0f94bc742faf595d1d5f25bb7603b76` |
+| `Asteroid_Invaders_on_Earth_A.py` | `d0001ddc6140a1d8e7b2bf261ec969157da6b2102241dcaeb62dcbf2f7a4cb4b` |
 | `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |

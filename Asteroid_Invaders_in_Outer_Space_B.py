@@ -632,6 +632,19 @@ Modification log
      `하나 이끌어` plus native CJK `年/月/日` regional dates in
      `_windows_locale_date()`). (Some language translations are still being
      tested.)
+2026-12-18 01:32 UTC
+ 96. Tamil & non-Latin HUD + clock typography fix:
+     - Measured exact rendered pixel width and height of HUD side labels via
+       actual canvas bounding boxes (`canvas.bbox`) unconditionally across all
+       108 languages (both vector font and Windows fallback fonts such as
+       Nirmala UI for Tamil and other Indic/CJK scripts) so rows never crowd
+       horizontally or overlap vertically.
+     - Increased vertical row spacing to `max(csize * 1.35, row_height + 6)`
+       and horizontal word-to-number gap to 3 spaces (min 18 px) on both LHS
+       and RHS.
+     - Matched the bottom clock font weight to bold for non-Latin system-font
+       locales so the bottom date uses the exact same rounded script as the
+       top HUD. (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -6079,9 +6092,36 @@ class DesktopInvaders:
             csize -= 1
         # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
         csize = max(6, int(round(csize * 0.75)))
-        line = csize * 1.3
+        _hud_mcache = getattr(self, "_hud_mcache", None)
+        if _hud_mcache is None:
+            _hud_mcache = {}
+            self._hud_mcache = _hud_mcache
+        def _hud_bbox_wh(s, sz):
+            su = s.upper()
+            key_m = (su, sz)
+            cached = _hud_mcache.get(key_m)
+            if cached is not None:
+                return cached
+            try:
+                tmp = vtext(self.canvas, su, -9999, -9999, sz, anchor="nw")
+                bb = self.canvas.bbox(*tmp) if tmp else None
+                for it in tmp:
+                    self.canvas.delete(it)
+                if bb:
+                    res = (float(bb[2] - bb[0]), float(bb[3] - bb[1]))
+                    _hud_mcache[key_m] = res
+                    return res
+            except Exception:
+                pass
+            res = (float(vtext_width(su, sz)), float(sz))
+            _hud_mcache[key_m] = res
+            return res
+        def _hud_measure(s, sz):
+            return _hud_bbox_wh(s, sz)[0]
+        row_h = max((_hud_bbox_wh(t.rpartition(" ")[0], csize)[1] for t in texts), default=float(csize))
+        line = max(csize * 1.35, row_h + 6.0)
         if self.args.background != "black":
-            ribbon_h = max(int(py + 10 + size * 1.45), int(py + 3 + line * 2 + csize * 0.65))
+            ribbon_h = max(int(py + 10 + size * 1.45), int(py + 3 + line * 2 + row_h * 0.35))
             rib = getattr(self, "_hud_top_ribbon", None)
             if rib is None or force:
                 if rib is not None:
@@ -6105,28 +6145,9 @@ class DesktopInvaders:
         inset = pw * 140.0 / 1440.0
         gap_px = 8.0
         left_side, right_side = ("win", "ufo") if rtl else ("ufo", "win")
-        _hud_fcache = {}
-        def _hud_measure(s, sz):
-            su = s.upper()
-            if any(ch not in VFONT for ch in su) or _locale_uses_system_font():
-                fsize = max(8, int(round(sz * 0.92)))
-                fnt = _hud_fcache.get(fsize)
-                if fnt is None:
-                    fam = "Consolas" if IS_WINDOWS else "DejaVu Sans Mono"
-                    try:
-                        fnt = tkfont.Font(root=self.root, family=fam, size=fsize, weight="bold")
-                    except Exception:
-                        fnt = False
-                    _hud_fcache[fsize] = fnt
-                if fnt:
-                    try:
-                        return float(fnt.measure(su))
-                    except Exception:
-                        pass
-            return vtext_width(su, sz)
         left_limit = want[left_k][1] - _hud_measure(want[left_k][0], size) / 2.0
         right_limit = want[right_k][1] + _hud_measure(want[right_k][0], size) / 2.0
-        col_gap = max(12.0, _hud_measure("  ", csize))
+        col_gap = max(18.0, _hud_measure("   ", csize))
         def _side_cols(side_key):
             parts = [t.rpartition(" ") for t, _ in pairs[side_key]]
             mw_bare = max(_hud_measure(w, csize) for w, _, _ in parts)
@@ -6260,7 +6281,8 @@ class DesktopInvaders:
             line = f"{d_disp}    {ttext}"
             max_w_px = max(24, int(round(pw * 0.88 / (max(1, len(line)) * 0.62))))
             font_px = min(target_px, max_w_px)
-            font = (fam, -font_px)
+            _clk_bold = _locale_uses_system_font()
+            font = (fam, -font_px, "bold") if _clk_bold else (fam, -font_px)
             margin = max(24, int(round(font_px * 0.72)))
             cx = px + pw * 0.50
             by = py + ph - margin
@@ -6278,7 +6300,7 @@ class DesktopInvaders:
                             px, by - font_px * 0.68, px + pw, py + ph,
                             fill="#000000", outline="", tags=("side_clock_bg",))
                     try:
-                        fnt = tkfont.Font(root=self.root, family=fam, size=-font_px)
+                        fnt = tkfont.Font(root=self.root, family=fam, size=-font_px, weight=("bold" if _clk_bold else "normal"))
                         tw = fnt.measure(ttext)
                         dw = fnt.measure(d_disp)
                         gw = fnt.measure("    ")
