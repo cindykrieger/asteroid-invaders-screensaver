@@ -374,14 +374,17 @@ Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.
 ### 2026-12-18 00:54 UTC (Entry 86)
 - **86.** Arabic (MSA) time zone abbreviation: changed `UTC_LABELS["ar"]` from spaced `"ت ع م"` to compact dotted `"ت.ع.م"` so monospace Consolas renders it cleanly without wide gaps and Uniscribe orders the letters right-to-left. *(Some language translations are still being tested.)*
 
+### 2026-12-18 00:56 UTC (Entry 87)
+- **87.** Global locking-banner fix: removed the leading ellipsis (`...`) before the first word of the `"Locking Screen Now..."` banner across all 108 languages (keeping only the trailing ellipsis). *(Some language translations are still being tested.)*
+
 ## Files and SHA-256
 
 The A and B files are the same program, so they have the same hash. A file whose name ends in `_B` starts on black space by itself. Check a download with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum <file>`. `SHA256SUMS.txt` lists every file, including this README. The repository stores every file byte for byte (`.gitattributes` turns off line-ending changes), so the hashes match on any computer.
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `58c7de5faf86a764f7b6dd3a56ad4cfdf493ee5bd03b32d2831d5ff28d9d4534` |
-| `Asteroid_Invaders_in_Space_B.py` | `58c7de5faf86a764f7b6dd3a56ad4cfdf493ee5bd03b32d2831d5ff28d9d4534` |
+| `Asteroid_Invaders_on_Earth_A.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
+| `Asteroid_Invaders_in_Space_B.py` | `941444cb3ead691220880d969f50cf9d5da903ae3fd11ffad24f58d811e29f63` |
 | `Asteroid_Invaders_Settings.py` | `aafd82fb465ed7af5991f70506230bc28cec675b2aa7d6bec4c54fe3d31b3d67` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |

@@ -579,6 +579,12 @@ Modification log
      spaced `"ت ع م"` to compact dotted `"ت.ع.م"` so monospace Consolas
      renders it cleanly without wide gaps and Uniscribe orders the letters
      right-to-left. (Some language translations are still being tested.)
+2026-12-18 00:56 UTC
+ 87. Global locking-banner fix: removed the leading ellipsis (`...`) before
+     the first word of the `"Locking Screen Now..."` banner across all 108
+     languages (e.g., `Locking Screen Now...`, `Verrouillage de l'écran...`,
+     `جارٍ قفل الشاشة الآن...`), keeping only the trailing ellipsis. (Some
+     language translations are still being tested.)
 
 What you see
 ------------
@@ -1128,7 +1134,7 @@ for _lk, _wlbl in _WINNER_LABELS.items():
 
 UI_TEXT = {
     k: {
-        "locking": v[5], "round_over": v[6], "round_hdr": v[7], "won": v[8],
+        "locking": v[5].lstrip(".…"), "round_over": v[6], "round_hdr": v[7], "won": v[8],
         "round_total": v[9], "game_total": v[10], "tie": v[11],
         "game_time_over": v[12], "game_over": v[13], "high_scores": v[14],
         "new_game_in": v[15],
@@ -3580,7 +3586,7 @@ size = max(24, sh // 18)
 w, h = sw, size * 3
 r.geometry("%dx%d+0+%d" % (w, h, (sh - h) // 2))
 c = tk.Canvas(r, width=w, height=h, bg=key, highlightthickness=0); c.pack()
-import os; f = ("Segoe UI", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "...Locking Screen Now..."
+import os; f = ("Segoe UI", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "Locking Screen Now..."
 items = []
 for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
     items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
@@ -7911,9 +7917,10 @@ def self_test():
           and format_score(0, ",") == "0"
           and "," in VFONT)
     check("full localization (Locking Screen, Russian, Arabic RTL, Hebrew RTL, Mongolian, Inuktitut, Kalaallisut)",
-          ui_text("locking", "fr") == "...Verrouillage de l'écran..."
-          and ui_text("locking", "de") == "...Bildschirm wird gesperrt..."
-          and ui_text("locking", "ru") == "...Блокировка экрана..."
+          ui_text("locking", "fr") == "Verrouillage de l'écran..."
+          and ui_text("locking", "de") == "Bildschirm wird gesperrt..."
+          and ui_text("locking", "ru") == "Блокировка экрана..."
+          and not any(v["locking"].startswith((".", "…")) for v in UI_TEXT.values())
           and is_rtl_lang("ar") and is_rtl_lang("he") and not is_rtl_lang("ru")
           and "قفل الشاشة" in ui_text("locking", "ar")
           and "נועל את המסך" in ui_text("locking", "he")
