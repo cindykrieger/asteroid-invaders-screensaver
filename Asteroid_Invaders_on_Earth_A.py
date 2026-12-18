@@ -676,6 +676,12 @@ Modification log
      totals, and added `"ga": "BHUAIGH NA COMHARTHAÍ"` ("Marks won") to the
      defender-win banner override at Cindy's request. (Some language
      translations are still being tested.)
+2026-12-18 01:54 UTC
+103. Restored Irish (`ga`) defender label `_WINNER_LABELS["ga"]` to
+     `BUAITEOIR` ("Winner") for the top HUD and round/game totals while
+     keeping `COMHARTHAÍ` ("Marks") for the icons counter and
+     `BHUAIGH NA COMHARTHAÍ` ("Marks won") for the defender-win banner.
+     (Some language translations are still being tested.)
 
 What you see
 ------------
@@ -1200,7 +1206,7 @@ _WINNER_LABELS = {
     "be": "ПЕРАМ", "bg": "ПОБ", "bn": "জয়ী", "bs": "POB", "ca": "GUANY",
     "chr": "ᎤᏓᎵ", "cs": "VÍTĚZ", "cy": "ENN", "da": "VIND", "de": "SIEG",
     "el": "ΝΙΚ", "en": "WIN", "es": "GAN", "et": "VÕIT", "eu": "IRAB",
-    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "COMHARTHAÍ",
+    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUAITEOIR",
     "gd": "BUAIDH", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
     "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
     "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
