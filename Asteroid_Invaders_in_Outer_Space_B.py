@@ -682,6 +682,11 @@ Modification log
      keeping `COMHARTHAÍ` ("Marks") for the icons counter and
      `BHUAIGH NA COMHARTHAÍ` ("Marks won") for the defender-win banner.
      (Some language translations are still being tested.)
+2026-12-18 01:58 UTC
+104. Switched leaderboard row dates (`r["date"]`) from UTC (`time.gmtime`) to
+     local time (`time.localtime`) so high-score dates match the bottom clock's
+     local date instead of rolling over a day early in the evening. (Some
+     language translations are still being tested.)
 
 What you see
 ------------
@@ -2084,7 +2089,7 @@ def weekly_table(games, now=None):
         row["t"] = max(row["t"], g["t"])
     rows = sorted(totals.values(), key=lambda r: (-r["score"], r["name"]))
     for r in rows:
-        r["date"] = time.strftime("%b%d", time.gmtime(r["t"])).upper()   # UTC
+        r["date"] = time.strftime("%b%d", time.localtime(r["t"])).upper()   # local time
     return rows[:BOARD_SIZE]
 
 
