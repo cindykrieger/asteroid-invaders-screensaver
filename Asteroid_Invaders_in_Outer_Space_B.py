@@ -670,6 +670,12 @@ Modification log
 101. Added `GMT` as the bottom-clock time-zone label in `UTC_LABELS` for
      Irish (`ga`), Scottish Gaelic (`gd`), and Welsh (`cy`) at Cindy's
      request. (Some language translations are still being tested.)
+2026-12-18 01:53 UTC
+102. Updated Irish (`ga`) defender label `_WINNER_LABELS["ga"]` to
+     `COMHARTHAÍ` ("Marks") in place of `WIN` across the top HUD and round/game
+     totals, and added `"ga": "BHUAIGH NA COMHARTHAÍ"` ("Marks won") to the
+     defender-win banner override at Cindy's request. (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -1194,7 +1200,7 @@ _WINNER_LABELS = {
     "be": "ПЕРАМ", "bg": "ПОБ", "bn": "জয়ী", "bs": "POB", "ca": "GUANY",
     "chr": "ᎤᏓᎵ", "cs": "VÍTĚZ", "cy": "ENN", "da": "VIND", "de": "SIEG",
     "el": "ΝΙΚ", "en": "WIN", "es": "GAN", "et": "VÕIT", "eu": "IRAB",
-    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUAITEOIR",
+    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "COMHARTHAÍ",
     "gd": "BUAIDH", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
     "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
     "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
@@ -5844,7 +5850,7 @@ class DesktopInvaders:
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
-        _dw_ov = {"ko": "하나 이끌어"}.get(_system_lang_code()) if self.theme == "windows" else None
+        _dw_ov = {"ko": "하나 이끌어", "ga": "BHUAIGH NA COMHARTHAÍ"}.get(_system_lang_code()) if self.theme == "windows" else None
         line2 = _rtl_tk_visual(_dw_ov if _dw_ov else ui_text("won", side=dname))
         rt_txt = (f"{format_score(self.score_def)} {_rtl_tk_visual(ui_text('round_total'))}"
                   if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_def)}")
