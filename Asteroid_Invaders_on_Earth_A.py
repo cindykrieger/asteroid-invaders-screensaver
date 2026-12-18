@@ -662,6 +662,10 @@ Modification log
      With accented Irish labels in the HUD, Irish now renders in one uniform
      bold font across the HUD, banners, leaderboard, and bottom clock. (Some
      language translations are still being tested.)
+2026-12-18 01:51 UTC
+100. Updated Irish (`ga`) HUD icons label from `DEILBHÍNÍ` to `COMHARTHAÍ`
+     ("marks / signs / symbols") at Cindy's request. (Some language
+     translations are still being tested.)
 
 What you see
 ------------
@@ -914,7 +918,7 @@ _LANG_PACKS = {
            "...ᖃᕆᑕᐅᔭᖅ ᒪᑐᔭᐅᓕᖅᑐᖅ...", "ᐅᓇᑕᕐᓂᖅ {n} ᐃᓱᓕᑦᑐᖅ:", "ᐅᓇᑕᕐᓂᖅ {n}:", "{side} ᓵᓚᒃᓴᖅᑐᖅ",
            "ᑲᑎᖦᖢᒋᑦ", "ᐱᙳᐊᕐᓂᐅᑉ ᑲᑎᖦᖢᒋᑦ", "ᐊᔾᔨᒌᒃᑑᒃ",
            "ᐱᕕᒃᓴᖅ ᐃᓱᓕᑦᑐᖅ", "ᐱᙳᐊᕐᓂᖅ ᐃᓱᓕᑦᑐᖅ", "ᖁᑦᑎᖕᓂᖅᐹᑦ", "ᓄᑖᖅ ᐱᙳᐊᕐᓂᖅ {s}"),
-    "ga": ("MARBH", "EACHTRANNAIGH", "ÚFÓ", "WIN", "DEILBHÍNÍ",
+    "ga": ("MARBH", "EACHTRANNAIGH", "ÚFÓ", "WIN", "COMHARTHAÍ",
            "...Ag glasáil an scáileáin...", "CLUICHE {n} THART:", "CLUICHE {n}:", "BHUAIGH {side}",
            "IOMLÁN AN CHOMÓRTAIS", "IOMLÁN AN CHLUICHE", "COMHSCÓR: GAN PHUINT",
            "AM ISTIGH", "DEIREADH AN CHLUICHE", "SCÓIR IS AIRDE", "CLUICHE NUA I {s}"),
