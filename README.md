@@ -4,6 +4,8 @@ A Windows desktop screen saver based on the Asteroids (1979) arcade game that is
 
 Alien saucers attack game copies of your desktop icons. The game plays in rounds with a running scoreboard, and any key press or mouse click ends it and locks Windows.
 
+For further programs and details, see [github.com/cindykrieger](https://github.com/cindykrieger).
+
 ## Two versions
 
 - **A version: Asteroid Invaders on Earth.** The game plays over your own desktop wallpaper.
