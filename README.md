@@ -33,11 +33,12 @@ Windows with Python 3 (tkinter is included with the standard python.org installe
 
 ## Windows installer (.exe)
 
-Download `AsteroidInvaders_Setup.exe` from the [GitHub Releases](https://github.com/cindykrieger/asteroid-invaders-screensaver/releases/latest) page and run it. No Python installation or administrator rights are required:
+Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from the [GitHub Releases](https://github.com/cindykrieger/asteroid-invaders-screensaver/releases/latest) page. No Python installation or administrator rights are required:
 
-- Installs `Asteroid_Invaders_on_Earth_A.py`, `Asteroid_Invaders_in_Space_B.py`, both `.ico` files, and a private Python + Tkinter runtime into `%LOCALAPPDATA%\AsteroidInvaders`.
-- Automatically populates Desktop and Start Menu shortcuts for **Asteroids A** (`Ctrl+Alt+A`) and **Asteroids B** (`Ctrl+Alt+B`), plus an Uninstaller in Windows Installed Apps.
-- Because the `.exe` is unsigned, Windows SmartScreen may show *"Windows protected your PC"* on first run — click **More info** -> **Run anyway**.
+1. **Run `AsteroidInvaders_Setup.exe` first.** It installs `Asteroid_Invaders_on_Earth_A.py`, `Asteroid_Invaders_in_Space_B.py`, both `.ico` files, and a private Python + Tkinter runtime into `%LOCALAPPDATA%\AsteroidInvaders`, and creates Desktop and Start Menu shortcuts for **Asteroids A** and **Asteroids B** plus an Uninstaller in Windows Installed Apps.
+2. **Run `Asteroid_Invaders_Settings.exe` second** (and anytime afterward) to adjust the screensaver settings.
+3. **Starting the screensaver:** Press **`Ctrl+Alt+A`** to start **Asteroids A** (on Earth, over your desktop wallpaper) or **`Ctrl+Alt+B`** to start **Asteroids B** (in Space, against black space), or double-click either desktop shortcut.
+- Because the `.exe` files are unsigned, Windows SmartScreen may show *"Windows protected your PC"* on first run — click **More info** -> **Run anyway**.
 
 ## Modification log
 
