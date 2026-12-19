@@ -410,6 +410,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-19 17:18 UTC (Entry 108)
+- Desktop icon alpha-halo fix (`shell_icon_rgba` + `SPRITE_CACHE_VERSION`):
+  - Auto-detected straight vs. premultiplied BGRA in `shell_icon_rgba()` before unpremultiplying semi-transparent pixels (`0 < a < 255`), preventing anti-aliased outer edges (such as the OpenOffice icon on a solid black background) from blowing up into a bright white/cyan halo.
+  - Bumped `SPRITE_CACHE_VERSION` from `"1"` to `"2"` so cached icon sprites regenerate cleanly.
+
 ### 2026-12-18 14:56 UTC (Entry 107)
 - Right-to-left clock and UTC offset ordering:
   - Updated `_format_gmt_offset()` so any RTL-script `UTC_LABELS` entry (including Arabic `"تعم"`) places the hours and sign to the left of the abbreviation in RTL reading order (e.g. `6-تعم`, reading right-to-left as `تعم`, `-`, `6`).
@@ -449,7 +454,7 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `ca7a9ea6ffd7f53d052566fe0c0c0032678f93c5743b0acdeaeeb1536b0d1c19` |
+| `Asteroid_Invaders_on_Earth_A.py` | `c99a71f63cedd90c02b26111d01b32dbb849aa4ab3964feac5efae7163006168` |
 | `Asteroid_Invaders_in_Space_B.py` | `71392a4755e375325e531a5c3bef6d06173da68fccc9f9f02cf0162eea590698` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |

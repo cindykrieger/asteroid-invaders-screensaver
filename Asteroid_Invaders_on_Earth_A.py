@@ -713,6 +713,17 @@ Modification log
        24-hour time (e.g. `6-تعم 08:56:00` in Arabic, `UTC-6 08:56:00` in
        Farsi and Hebrew), matching right-to-left reading order.
      (Some language translations are still being tested.)
+2026-12-19 17:18 UTC
+108. Desktop icon alpha-halo fix (`shell_icon_rgba` + `SPRITE_CACHE_VERSION`):
+     - Auto-detected straight vs. premultiplied BGRA in `shell_icon_rgba()`
+       before unpremultiplying semi-transparent pixels (`0 < a < 255`).
+       `IShellItemImageFactory::GetImage` returns straight BGRA for many
+       shell icons (where `R, G, B > A` on anti-aliased edges); dividing
+       straight RGB by `A / 255` blew soft outer edges (such as the
+       OpenOffice icon on a solid black background) up into a bright
+       white/cyan halo.
+     - Bumped `SPRITE_CACHE_VERSION` from `"1"` to `"2"` so cached icon
+       sprites regenerate cleanly with the fixed alpha decoding.
 
 What you see
 ------------
@@ -4103,14 +4114,22 @@ def shell_icon_rgba(spec):
             return None
     except (ValueError, AttributeError):
         return None
-    # premultiplied BGRA -> straight RGBA
-    px = []
+    # Detect premultiplied vs. straight BGRA: in premultiplied BGRA, every
+    # semi-transparent pixel satisfies R, G, B <= A (allowing +/-2 rounding).
+    # IShellItemImageFactory commonly returns straight BGRA; unpremultiplying
+    # straight pixels blows anti-aliased edges up to bright white/cyan.
+    premultiplied = True
     any_alpha = False
     for k in range(w * h):
         b, g, r, a = raw[4 * k:4 * k + 4]
         if a:
             any_alpha = True
-        if 0 < a < 255:
+        if 0 < a < 255 and (r > a + 2 or g > a + 2 or b > a + 2):
+            premultiplied = False
+    px = []
+    for k in range(w * h):
+        b, g, r, a = raw[4 * k:4 * k + 4]
+        if premultiplied and 0 < a < 255:
             r, g, b = min(255, r * 255 // a), min(255, g * 255 // a), min(255, b * 255 // a)
         px.append((r, g, b, a))
     if not any_alpha:
@@ -4135,7 +4154,7 @@ def shell_icon_rgba(spec):
 # Cindy 06:03 UTC Dec 17: saved icon cutouts.  Each finished sprite is kept as a
 # PNG in %LOCALAPPDATA%\\DesktopInvaders\\sprite-cache, named by a SHA-256 of
 # the icon picture and its cell, so a changed icon gets a new cutout by itself.
-SPRITE_CACHE_VERSION = "1"
+SPRITE_CACHE_VERSION = "2"
 
 
 def _sprite_cache_dir():
