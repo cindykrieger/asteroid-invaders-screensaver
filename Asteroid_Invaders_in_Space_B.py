@@ -741,6 +741,14 @@ Modification log
        `~/.local/share/icons/asteroid-invaders/` and installs `.desktop`
        launchers for Asteroids A, Asteroids B, and Settings in
        `~/.local/share/applications/`, `~/Desktop/`, and `~/Downloads/`.
+2026-12-22 14:23 UTC
+110. Linux/Ubuntu icon rider overlay removal and top HUD spacing fix:
+     - Turned off the white wireframe penguin/gnome rider drawings in
+       `_add_pilot()` on Linux while keeping `ic.pilot = True` so icons
+       still panic, move, and rescue normally without a white overlay
+       drawn across the icons.
+     - Increased Linux `_icon_layout()` top offset to 76 px so the top
+       row of icons starts cleanly below the top HUD (`DEAD ALIENS`).
 
 What you see
 ------------
@@ -5758,7 +5766,7 @@ class DesktopInvaders:
             rows = max(1, int((b - t) // sy))
             return grid_positions(n, ox + 2, oy + 2, sx, sy, rows, cols_max=12)
         sx, sy = (78, 82) if self.theme == "windows" else (96, 100)
-        top = 6 if self.theme == "windows" else (6 if self.demo else 36)
+        top = 6 if self.theme == "windows" else 76
         rows = max(1, int((ph - top - 50) // sy))
         return grid_positions(n, px + 6, py + top, sx, sy, rows, cols_max=10)
 
@@ -5789,10 +5797,6 @@ class DesktopInvaders:
                                      fill=PILOT_COLORS["green"], outline=WHITE, width=1,
                                      tags=("icon", ic.tag))
         else:
-            for stroke in PENGUIN_SHAPE:
-                _poly(c, stroke, ic.x - 8, ic.y - 25, width=1.5, tags=("icon", ic.tag))
-            for stroke in GNOME_SHAPE:
-                _poly(c, stroke, ic.x + 8, ic.y - 22, width=1.5, tags=("icon", ic.tag))
             ic.pilot = True
 
     def build_icons(self):

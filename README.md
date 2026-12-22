@@ -411,6 +411,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 14:23 UTC (Entry 110)
+- Linux/Ubuntu icon rider overlay removal and top HUD spacing fix:
+  - Turned off the white wireframe penguin/gnome rider drawings in `_add_pilot()` on Linux while keeping `ic.pilot = True` so icons still panic, move, and rescue normally without a white overlay across the icons.
+  - Increased Linux `_icon_layout()` top offset to 76 px so the top row of icons starts cleanly below the top HUD (`DEAD ALIENS`).
+
 ### 2026-12-22 14:15 UTC (Entry 109)
 - Linux/Ubuntu real icon artwork, Space (B) backdrop, and launcher setup:
   - Added `linux_collect_icon_entries()` and `linux_load_icon_rgba()` to collect real desktop items, GNOME Home/Trash icons (when enabled), and Ubuntu Dock / GNOME Shell pinned apps (`favorite-apps`), loading actual icon artwork via GTK3 (`Gtk.IconTheme` / `GdkPixbuf`) with a Pillow fallback instead of generic placeholder shapes.
@@ -461,8 +466,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `17064bdfd988ff18eaf488b8390df05bb4aea6b630dfdf3dc912b00c1cce7f6b` |
-| `Asteroid_Invaders_in_Space_B.py` | `17064bdfd988ff18eaf488b8390df05bb4aea6b630dfdf3dc912b00c1cce7f6b` |
+| `Asteroid_Invaders_on_Earth_A.py` | `10c57ae586b5b01b20dd017bfca249e630079c7def0cc3213a900681f127d412` |
+| `Asteroid_Invaders_in_Space_B.py` | `10c57ae586b5b01b20dd017bfca249e630079c7def0cc3213a900681f127d412` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
