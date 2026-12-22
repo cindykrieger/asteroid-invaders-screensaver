@@ -809,6 +809,10 @@ Modification log
        experience a spiral pull toward the center of the torus, step down in
        size via native Tkinter `PhotoImage.subsample` as they approach the
        center eye, and are sucked into the center with a brief burst.
+119. Fix `_is_hypertorus_bg()` attribute check (`_linux_live_bg_win` instead
+     of `_live_bg_xid`) so omitting the Anthropic (A\\) builder and running
+     the Clifford Torus center icon vortex activate whenever the live
+     Hypertorus background is active.
 
 What you see
 ------------
@@ -7140,7 +7144,7 @@ class DesktopInvaders:
         return wall
 
     def _is_hypertorus_bg(self):
-        return bool(IS_LINUX and getattr(self, "_live_bg_xid", None) is not None)
+        return bool(IS_LINUX and getattr(self, "_linux_live_bg_win", None) is not None)
 
     def start_builder(self):
         c = self.canvas

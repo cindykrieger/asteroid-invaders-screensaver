@@ -411,6 +411,9 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:24 UTC (Entry 119)
+- Fix `_is_hypertorus_bg()` attribute check (`_linux_live_bg_win` instead of `_live_bg_xid`) so omitting the Anthropic (`A\`) builder and running the Clifford Torus center icon vortex activate whenever the live Hypertorus background is active.
+
 ### 2026-12-22 15:18 UTC (Entry 118)
 - Live Hypertorus (4D Clifford Torus) moving background enhancements (Linux Version A only; static wallpapers, Space B, and Windows unchanged):
   - Omit the Anthropic (`A\`) wall-builder ship when the live Hypertorus moving background is active.
