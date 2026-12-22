@@ -784,6 +784,14 @@ Modification log
        frames (~15 fps) onto its canvas backdrop so the curves stay moving
        behind the icons, vessels, and UFOs instead of freezing on a single
        desktop snapshot.
+2026-12-22 15:05 UTC
+116. Fix Linux Version A live Hypertorus backdrop without ImageTk or shading:
+     - Replaced `PIL.ImageTk` in `_capture_linux_live_bg_frame()` with native
+       Tkinter PPM `PhotoImage` (`format="ppm"`), removing the `ImageTk`
+       dependency that failed on stock Ubuntu 18.04 Python 3.6 and caused
+       Version A to fall back to the dark translucent alpha shading.
+     - Cleaned up `_init_linux_live_bg()` `xwininfo` call and suppressed
+       fallback alpha shading whenever the live Hypertorus backdrop is active.
 
 What you see
 ------------
@@ -5321,7 +5329,7 @@ class DesktopInvaders:
         root.update()
         if snap is None and not self.demo:
             self.canvas.configure(bg="#000000")
-            if not IS_WINDOWS and self.args.background != "black":
+            if not IS_WINDOWS and self.args.background != "black" and self._linux_live_bg_win is None:
                 self._set_alpha(root, self.args.fallback_alpha)
 
     def _demo_close(self):
@@ -5864,18 +5872,10 @@ class DesktopInvaders:
             import subprocess
             out = subprocess.check_output(
                 ["xwininfo", "-root", "-tree"],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                universal_newlines=True, timeout=2,
+                stderr=subprocess.PIPE, universal_newlines=True, timeout=2,
             )
         except Exception:
-            try:
-                import subprocess
-                out = subprocess.check_output(
-                    ["xwininfo", "-root", "-tree"],
-                    stderr=subprocess.PIPE, universal_newlines=True, timeout=2,
-                )
-            except Exception:
-                return
+            return
         xid = None
         for line in out.splitlines():
             if "Hypertorus Background" in line:
@@ -5899,37 +5899,46 @@ class DesktopInvaders:
             self._linux_live_bg_win = None
 
     def _capture_linux_live_bg_frame(self, target_w=None, target_h=None):
-        """Capture one live frame from the attached Linux background X11 window as a Tk PhotoImage."""
+        """Capture one live frame from the attached Linux background X11 window as a native Tk PPM PhotoImage."""
         win = self._linux_live_bg_win
         if win is None:
             return None
         try:
             from gi.repository import Gdk
-            from PIL import Image, ImageTk
             ww, hh = win.get_width(), win.get_height()
             if ww <= 0 or hh <= 0:
                 return None
             pb = Gdk.pixbuf_get_from_window(win, 0, 0, ww, hh)
             if pb is None:
                 return None
-            n_ch = pb.get_n_channels()
-            mode = "RGBA" if (n_ch == 4 and pb.get_has_alpha()) else "RGB"
-            im = Image.frombytes(mode, (pb.get_width(), pb.get_height()), pb.get_pixels(), "raw", mode, pb.get_rowstride())
-            if mode == "RGBA":
-                im = im.convert("RGB")
-            if target_w and target_h and (im.width != target_w or im.height != target_h):
-                im = im.resize((target_w, target_h), Image.BILINEAR)
-            return ImageTk.PhotoImage(im, master=self.root)
+            pw, ph = pb.get_width(), pb.get_height()
+            ch, rs = pb.get_n_channels(), pb.get_rowstride()
+            raw = pb.get_pixels()
+            if ch == 3 and rs == pw * 3 and (not target_w or (pw == target_w and ph == target_h)):
+                rgb = raw
+                out_w, out_h = pw, ph
+            else:
+                from PIL import Image
+                mode = "RGBA" if (ch == 4 and pb.get_has_alpha()) else "RGB"
+                im = Image.frombytes(mode, (pw, ph), raw, "raw", mode, rs)
+                if mode == "RGBA":
+                    im = im.convert("RGB")
+                if target_w and target_h and (im.width != target_w or im.height != target_h):
+                    im = im.resize((target_w, target_h), Image.BILINEAR)
+                out_w, out_h = im.width, im.height
+                rgb = im.tobytes()
+            ppm = ("P6\n{} {}\n255\n".format(out_w, out_h)).encode("ascii") + rgb
+            return self.tk.PhotoImage(master=self.root, data=ppm, format="ppm")
         except Exception:
             return None
 
     def _update_linux_live_bg(self, now):
-        """Refresh the Linux Version A canvas backdrop (~15 fps) from the live moving background."""
+        """Refresh the Linux Version A canvas backdrop (~12 fps) from the live moving background."""
         if self._linux_live_bg_win is None or self._linux_live_bg_item is None:
             return
         if now < self._linux_live_bg_next_t:
             return
-        self._linux_live_bg_next_t = now + 0.065
+        self._linux_live_bg_next_t = now + 0.08
         try:
             cw = int(self.canvas.winfo_width()) or self.bounds[2]
             ch = int(self.canvas.winfo_height()) or self.bounds[3]

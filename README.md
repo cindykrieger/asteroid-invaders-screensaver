@@ -411,6 +411,17 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:05 UTC (Entry 116)
+- Fix Linux Version A live Hypertorus backdrop without `ImageTk` or shading:
+  - Replaced `PIL.ImageTk` in `_capture_linux_live_bg_frame()` with native Tkinter PPM `PhotoImage` (`format="ppm"`), removing the `ImageTk` dependency that failed on stock Ubuntu 18.04 Python 3.6 and caused Version A to fall back to dark translucent alpha shading.
+  - Cleaned up `_init_linux_live_bg()` `xwininfo` call and suppressed fallback alpha shading whenever the live Hypertorus backdrop is active.
+
+### 2026-12-22 15:00 UTC (Entry 115)
+- Single-file Linux graphical installer (`AsteroidInvaders_Linux_Setup.run`) and Hypertorus credits:
+  - Added `installer/AsteroidInvaders_Linux_Setup.py`, `installer/build_linux_installer.sh`, and `.github/workflows/build-linux-installer.yml` to build the self-extracting Linux graphical setup executable (`AsteroidInvaders_Linux_Setup.run`, the Linux equivalent of `AsteroidInvaders_Setup.exe`).
+  - Always installs Asteroid Invaders A & B, Settings, SHA-256 verification, and Hypertorus (4D Clifford Torus) live moving background support and toggle launcher, with installer options to enable Hypertorus immediately, choose its visual mode, and optionally start it on login.
+  - Added third-party design credits for Hypertorus (Carsten Steger, Thomas Banchoff, and XScreenSaver / Jamie Zawinski).
+
 ### 2026-12-22 14:53 UTC (Entry 114)
 - Linux Version A live moving background support (Hypertorus):
   - Added `_init_linux_live_bg()`, `_capture_linux_live_bg_frame()`, and `_update_linux_live_bg()` (Linux `--background desktop` only; Windows and Space B unchanged). When a live desktop background window (`Hypertorus Background`) is running on X11, Version A streams live frames (~15 fps) onto its canvas backdrop so the curves stay moving behind the icons, vessels, and UFOs instead of freezing on a single desktop snapshot.
@@ -485,8 +496,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `ab441eab9f9dc9b02659097d52921f5c6ec1e6d1ac95f86c416ee0f52481fa57` |
-| `Asteroid_Invaders_in_Space_B.py` | `ab441eab9f9dc9b02659097d52921f5c6ec1e6d1ac95f86c416ee0f52481fa57` |
+| `Asteroid_Invaders_on_Earth_A.py` | `92d0c4881e9c0aa753e819855ac7c5a2a861695dcacc2904acd50fd9754e7d71` |
+| `Asteroid_Invaders_in_Space_B.py` | `92d0c4881e9c0aa753e819855ac7c5a2a861695dcacc2904acd50fd9754e7d71` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
@@ -503,3 +514,28 @@ The A and B files are the same program, so they have the same hash. A file whose
 Copyright © 2026 Cindy Krieger. Programmed by Cinders' Grok.
 
 Licensed under the Creative Commons Attribution-NoDerivatives 4.0 International License (CC BY-ND 4.0). See [LICENSE](LICENSE) or https://creativecommons.org/licenses/by-nd/4.0/.
+
+## Linux Graphical Installer (`AsteroidInvaders_Linux_Setup.run`)
+
+The single-file self-extracting Linux installer (`AsteroidInvaders_Linux_Setup.run`) is the Linux equivalent of the Windows `.exe` installer.
+
+```bash
+chmod +x AsteroidInvaders_Linux_Setup.run
+./AsteroidInvaders_Linux_Setup.run
+```
+
+What it installs:
+- **Asteroid Invaders on Earth (Version A)** and **Asteroid Invaders in Outer Space (Version B)** plus **Settings** and desktop/application shortcuts.
+- Built-in **SHA-256 integrity verification** (`verify_sha256.py`).
+- **Hypertorus (4D Clifford Torus)** live moving background support and a **Hypertorus Background** toggle launcher (always installed, with installer checkboxes to enable it right away, pick a visual mode, and optionally start it on login). When running behind Version A on Linux X11, Version A streams live frames from Hypertorus so the curves keep moving behind the icons, ships, and UFOs.
+
+Build from source:
+
+```bash
+bash installer/build_linux_installer.sh
+```
+
+## Third-Party Design Credits
+
+- **Hypertorus (4D Clifford Torus)**: Designed and written by **Carsten Steger** (2003), inspired by **Thomas Banchoff**'s book *Beyond the Third Dimension: Geometry, Computer Graphics, and Higher Dimensions* (Scientific American Library, 1990). Distributed as part of **XScreenSaver** by **Jamie Zawinski** and contributors (<https://www.jwz.org/xscreensaver/>).
+
