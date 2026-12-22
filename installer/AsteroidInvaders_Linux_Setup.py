@@ -142,9 +142,13 @@ def main():
             gdk_win.input_shape_combine_region(cairo.Region(), 0, 0)
         da_win = da.get_window()
         xid = da_win.get_xid()
-        cmd = [hbin, "-window-id", hex(xid)]
+        cmd = [hbin, "-window-id", hex(xid), "-delay", "25000"]
         cmd.extend(read_conf_args())
-        child[0] = subprocess.Popen(cmd)
+        env = os.environ.copy()
+        env["vblank_mode"] = "0"
+        env["__GL_SYNC_TO_VBLANK"] = "0"
+        env["LIBGL_DRI3_DISABLE"] = "1"
+        child[0] = subprocess.Popen(cmd, env=env)
 
     def cleanup(*_args):
         if child[0] is not None and child[0].poll() is None:

@@ -823,6 +823,15 @@ Modification log
        from the torus (green/yellow dots); once an icon touches a ribbon,
        its dot turns red and the Clifford Torus vortex spirals it inward
        into the center eye.
+121. Live Hypertorus continuous background swirl and wormhole exit (Linux Version A):
+     - Updated `hypertorus_bg.py` in the Linux installer to run `hypertorus`
+       with `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`, `LIBGL_DRI3_DISABLE=1`,
+       and `-delay 25000` so the 4D Clifford Torus never pauses when covered
+       by other windows or running in the background.
+     - Icons trapped in the Clifford Torus swirl now travel through the
+       center eye and exit out the opposite side of the torus, where they
+       are restored to full sprite size, turn green, and fly clear of the
+       ribbons instead of being destroyed.
 
 What you see
 ------------
@@ -6065,7 +6074,7 @@ class DesktopInvaders:
             return
         if now < self._linux_live_bg_next_t:
             return
-        self._linux_live_bg_next_t = now + 0.08
+        self._linux_live_bg_next_t = now + 0.06
         try:
             cw = int(self.canvas.winfo_width()) or self.bounds[2]
             ch = int(self.canvas.winfo_height()) or self.bounds[3]
@@ -7800,18 +7809,41 @@ class DesktopInvaders:
                 touching = self._point_on_torus_ribbon(ic.x, ic.y, radius=14)
                 grace_until = getattr(ic, "torus_grace_until", 0.0)
                 if touching and now >= grace_until:
+                    if not getattr(ic, "in_torus_vortex", False):
+                        ic._torus_entry_ang = math.atan2(ic.y - cy, ic.x - cx)
                     ic.in_torus_vortex = True
                     ic.mode = "red"
                 if getattr(ic, "in_torus_vortex", False):
-                    # Caught by the swirling Clifford Torus ribbons: spiral into the center eye
-                    if dist < 20.0:
-                        ic.alive = False
-                        self.stats["kills"] += 1
-                        self.kills_this_set += 1
-                        self.explode(cx, cy, n=10, speed=75)
-                        if ic.tag:
-                            c.delete(ic.tag)
-                            ic.tag = None
+                    # Caught by the swirling Clifford Torus ribbons: spiral into the center eye,
+                    # then exit out the opposite side of the torus and restore to full size
+                    if dist < 22.0:
+                        self.explode(cx, cy, n=8, speed=70)
+                        exit_ang = getattr(ic, "_torus_entry_ang", angle()) + math.pi + angle(-0.35, 0.35)
+                        r_exit = min(self.prim[2], self.prim[3]) * 0.45
+                        ex = cx + math.cos(exit_ang) * r_exit
+                        ey = cy + math.sin(exit_ang) * r_exit
+                        # Step outward if exit lands on a ribbon so it emerges cleanly in dark space
+                        for _step in range(4):
+                            if not self._point_on_torus_ribbon(ex, ey, radius=18):
+                                break
+                            r_exit += 24.0
+                            ex = cx + math.cos(exit_ang) * r_exit
+                            ey = cy + math.sin(exit_ang) * r_exit
+                        ex = max(self.prim[0] + 36.0, min(self.prim[0] + self.prim[2] - 36.0, ex))
+                        ey = max(self.prim[1] + 68.0, min(self.prim[1] + self.prim[3] - 115.0, ey))
+                        self._move_icon(ic, ex, ey)
+                        # Restore sprite to full size on exit
+                        if getattr(ic, "image_item", None) is not None and getattr(ic, "photo_full", None) is not None:
+                            base_ph = getattr(ic, "photo_nolabel", None) or ic.photo_full
+                            c.itemconfigure(ic.image_item, image=base_ph)
+                        ic._torus_scale = 1
+                        ic.in_torus_vortex = False
+                        ic.mode = "green"
+                        ic.torus_grace_until = now + 4.0
+                        ic.heading = exit_ang
+                        ic.vx = math.cos(exit_ang) * 185.0
+                        ic.vy = math.sin(exit_ang) * 185.0
+                        self.explode(ex, ey, n=8, speed=85)
                         continue
                     r_max = max(240.0, min(self.prim[2], self.prim[3]) * 0.55)
                     prox = max(0.0, 1.0 - dist / (r_max * 1.35))

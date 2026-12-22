@@ -411,6 +411,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:36 UTC (Entry 121)
+- Live Hypertorus continuous background swirl and wormhole exit (Linux Version A):
+  - Updated `hypertorus_bg.py` in the Linux installer to run `hypertorus` with `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`, `LIBGL_DRI3_DISABLE=1`, and `-delay 25000` so the 4D Clifford Torus never pauses when covered by other windows or running in the background.
+  - Icons trapped in the Clifford Torus swirl now travel through the center eye and exit out the opposite side of the torus, where they are restored to full sprite size, turn green, and fly clear of the ribbons instead of being destroyed.
+
 ### 2026-12-22 15:30 UTC (Entry 120)
 - Live Hypertorus pilot dots and ribbon-aware torus avoidance (Linux Version A only):
   - Draw blinking green, yellow, and red pilot dots above icons when the live Hypertorus moving background is active.
