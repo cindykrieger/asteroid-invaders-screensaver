@@ -770,6 +770,11 @@ Modification log
        (non-demo) with clean Linux font/backdrop styling in `LOCK_FLASH_CODE`.
      - Made the bottom date/time ribbon visible immediately on Linux and
        reserved bottom clearance in `_icon_layout()` so icons stay above it.
+2026-12-22 14:46 UTC
+113. Linux bottom date/time ribbon panic gating:
+     - Restored `update_side_clock()` so the bottom date/time ribbon stays
+       hidden until after the icons panic on Linux, matching Windows, while
+       keeping the bottom clearance in `_icon_layout()`.
 
 What you see
 ------------
@@ -6658,7 +6663,7 @@ class DesktopInvaders:
         gameplay.  Version B uses muted medium gray (#808080); Version A picks
         whichever of black (#000000), white (#ffffff), or gray (#808080) has
         the highest contrast against the underlying background strip."""
-        show = True if IS_LINUX else bool(getattr(self, "panic", False))
+        show = bool(getattr(self, "panic", False))
         if not show:
             if self.side_clock_items:
                 for it in self.side_clock_items.values():

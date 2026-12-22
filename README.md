@@ -411,6 +411,10 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 14:46 UTC (Entry 113)
+- Linux bottom date/time ribbon panic gating:
+  - Restored `update_side_clock()` so the bottom date/time ribbon stays hidden until after the icons panic on Linux, matching Windows, while keeping the bottom clearance in `_icon_layout()`.
+
 ### 2026-12-22 14:43 UTC (Entry 112)
 - Linux/Ubuntu native lock screen, startup locking banner, and bottom clock:
   - Added `linux_lock_and_wait()` using Ubuntu/GNOME native session lock (`org.gnome.ScreenSaver.Lock`, falling back to `loginctl lock-session`, `xdg-screensaver lock`, or `gnome-screensaver-command -l`), and made native OS lock mode the default on Linux as well as Windows so unlocking uses the user's own account password without prompting for a new one.
@@ -477,8 +481,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `623338d0e0c81aa41fc08e3da769b7344758e6bf54e133864889eb7072b73974` |
-| `Asteroid_Invaders_in_Space_B.py` | `623338d0e0c81aa41fc08e3da769b7344758e6bf54e133864889eb7072b73974` |
+| `Asteroid_Invaders_on_Earth_A.py` | `fd1b7dfece8b26cbf8a2648d16f24c76fb623841ee425102cc4a7b7019df7627` |
+| `Asteroid_Invaders_in_Space_B.py` | `fd1b7dfece8b26cbf8a2648d16f24c76fb623841ee425102cc4a7b7019df7627` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
