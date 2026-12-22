@@ -759,6 +759,17 @@ Modification log
      - Wired `tux_label()` into the Linux HUD (`update_hud`) and round-over
        winner banners (`start_ufowin`, `start_defwin`) according to the
        computer's active locale.
+2026-12-22 14:43 UTC
+112. Linux/Ubuntu native lock screen, startup locking banner, and bottom clock:
+     - Added `linux_lock_and_wait()` using Ubuntu/GNOME native session lock
+       (`org.gnome.ScreenSaver.Lock`, falling back to `loginctl lock-session`,
+       `xdg-screensaver lock`, or `gnome-screensaver-command -l`), and made
+       native OS lock mode the default on Linux as well as Windows so unlocking
+       uses the user's own account password without prompting for a new one.
+     - Enabled the startup `...Locking Screen Now...` flash banner on Linux
+       (non-demo) with clean Linux font/backdrop styling in `LOCK_FLASH_CODE`.
+     - Made the bottom date/time ribbon visible immediately on Linux and
+       reserved bottom clearance in `_icon_layout()` so icons stay above it.
 
 What you see
 ------------
@@ -3959,6 +3970,40 @@ def windows_lock_and_wait(limit=3.0):
         return False
 
 
+def linux_lock_and_wait():
+    """Lock the Linux/Ubuntu desktop session using the user's own OS login
+    password (GNOME D-Bus ScreenSaver, loginctl, xdg-screensaver, or
+    gnome-screensaver-command).  Returns True if a lock command succeeded."""
+    import subprocess
+    env = os.environ.copy()
+    if "DBUS_SESSION_BUS_ADDRESS" not in env:
+        try:
+            bus = "/run/user/{}/bus".format(os.getuid())
+            if os.path.exists(bus):
+                env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + bus
+        except Exception:
+            pass
+    cmds = [
+        ["dbus-send", "--type=method_call", "--dest=org.gnome.ScreenSaver",
+         "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver.Lock"],
+        ["loginctl", "lock-session"],
+        ["xdg-screensaver", "lock"],
+        ["gnome-screensaver-command", "-l"],
+    ]
+    for cmd in cmds:
+        try:
+            res = subprocess.run(
+                cmd, env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3,
+            )
+            if res.returncode == 0:
+                time.sleep(0.4)
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def windows_keep_awake(on):
     """While on, tell Windows the display is in use (like a video player), so
     its idle screensaver and display sleep do not start over the game."""
@@ -3988,16 +4033,19 @@ threading.Thread(target=watch, daemon=True).start()
 r = tk.Tk(); r.overrideredirect(True)
 try: r.attributes("-topmost", True)
 except Exception: pass
-key = "#010203"
+import os
+is_win = sys.platform.startswith("win")
+key = "#010203" if is_win else "#000000"
 r.configure(bg=key)
-try: r.attributes("-transparentcolor", key)
-except Exception: pass
+if is_win:
+    try: r.attributes("-transparentcolor", key)
+    except Exception: pass
 sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
 size = max(24, sh // 18)
 w, h = sw, size * 3
 r.geometry("%dx%d+0+%d" % (w, h, (sh - h) // 2))
 c = tk.Canvas(r, width=w, height=h, bg=key, highlightthickness=0); c.pack()
-import os; f = ("Segoe UI", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "Locking Screen Now..."
+f = ("Segoe UI" if is_win else "DejaVu Sans", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "Locking Screen Now..."
 items = []
 for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
     items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
@@ -5069,7 +5117,18 @@ class DesktopInvaders:
                 self._lock_flash = None
                 self._lock_flash_shown = True
         elif IS_LINUX:
+            if not self.demo:
+                self._lock_flash = start_lock_flash(
+                    black=(self.args.background == "black"), bounds=self.bounds)
+                self._lock_flash_shown = True
             self._prepare_linux_scene()
+            if self._lock_flash is not None:
+                try:
+                    self._lock_flash.wait(1.6)
+                except Exception:
+                    pass
+                stop_lock_flash(self._lock_flash, wait=False)
+                self._lock_flash = None
         self._build_windows()
         self._build_box()
         self._bind_keys()
@@ -5799,7 +5858,8 @@ class DesktopInvaders:
             return grid_positions(n, ox + 2, oy + 2, sx, sy, rows, cols_max=12)
         sx, sy = (78, 82) if self.theme == "windows" else (96, 100)
         top = 6 if self.theme == "windows" else 76
-        rows = max(1, int((ph - top - 50) // sy))
+        bot = 50 if self.theme == "windows" else 110
+        rows = max(1, int((ph - top - bot) // sy))
         return grid_positions(n, px + 6, py + top, sx, sy, rows, cols_max=10)
 
     def _draw_icon(self, ic, idx):
@@ -6598,7 +6658,7 @@ class DesktopInvaders:
         gameplay.  Version B uses muted medium gray (#808080); Version A picks
         whichever of black (#000000), white (#ffffff), or gray (#808080) has
         the highest contrast against the underlying background strip."""
-        show = bool(getattr(self, "panic", False))
+        show = True if IS_LINUX else bool(getattr(self, "panic", False))
         if not show:
             if self.side_clock_items:
                 for it in self.side_clock_items.values():
@@ -8127,6 +8187,8 @@ class DesktopInvaders:
         # after the sign-in screen is up, so her earlier screen never flashes.
         if IS_WINDOWS and not self.demo and getattr(self, "lock_windows", False):
             self._locked_early = windows_lock_and_wait()
+        elif IS_LINUX and not self.demo and getattr(self, "lock_windows", False):
+            self._locked_early = linux_lock_and_wait()
         try:
             self.root.destroy()
         except Exception:
@@ -8685,7 +8747,7 @@ def main(argv=None):
     elif args.custom_password:
         windows_mode = False
     else:
-        windows_mode = IS_WINDOWS
+        windows_mode = (IS_WINDOWS or IS_LINUX)
     args.windows_mode = windows_mode
 
     record = None if windows_mode else load_record()
@@ -8737,6 +8799,8 @@ def main(argv=None):
             ctypes.windll.user32.LockWorkStation()
         except Exception as exc:
             print(f"Could not lock Windows: {exc}", file=sys.stderr)
+    elif game.lock_windows and IS_LINUX and not getattr(game, "_locked_early", False):
+        linux_lock_and_wait()
     # Cindy 18:16 UTC Dec 16: the idle auto-start watcher is removed; the game never starts it.
     return 0
 

@@ -411,6 +411,12 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 14:43 UTC (Entry 112)
+- Linux/Ubuntu native lock screen, startup locking banner, and bottom clock:
+  - Added `linux_lock_and_wait()` using Ubuntu/GNOME native session lock (`org.gnome.ScreenSaver.Lock`, falling back to `loginctl lock-session`, `xdg-screensaver lock`, or `gnome-screensaver-command -l`), and made native OS lock mode the default on Linux as well as Windows so unlocking uses the user's own account password without prompting for a new one.
+  - Enabled the startup `...Locking Screen Now...` flash banner on Linux (non-demo) with clean Linux font/backdrop styling in `LOCK_FLASH_CODE`.
+  - Made the bottom date/time ribbon visible immediately on Linux and reserved bottom clearance in `_icon_layout()` so icons stay above it.
+
 ### 2026-12-22 14:31 UTC (Entry 111)
 - Localized spelling of Linux defender name `TUX` across all 108 languages:
   - Added `_TUX_LABELS` and `tux_label()` with native-script spellings of "Tux" for all 48 non-Latin locales (e.g. `ТУКС`, `ΤΑΞ`, `تكس`, `تاکس`, `טוקס`, `टक्स`, `டக்ஸ்`, `タックス`, `턱스`, `塔克斯`) while keeping `TUX` for Latin-script locales.
@@ -471,8 +477,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `b0e3ca2fdd4c6c93292d7dd3e2a099e1d052ed21b12ce4d0112b0b7bfa5a752f` |
-| `Asteroid_Invaders_in_Space_B.py` | `b0e3ca2fdd4c6c93292d7dd3e2a099e1d052ed21b12ce4d0112b0b7bfa5a752f` |
+| `Asteroid_Invaders_on_Earth_A.py` | `623338d0e0c81aa41fc08e3da769b7344758e6bf54e133864889eb7072b73974` |
+| `Asteroid_Invaders_in_Space_B.py` | `623338d0e0c81aa41fc08e3da769b7344758e6bf54e133864889eb7072b73974` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
