@@ -801,6 +801,14 @@ Modification log
        bring the total to ~36 icons (3.5-4x the UFO count) and releases them
        in a staggered stream from the orange Ubuntu Software bag over 10-25 s
        after panic starts (so all are out by the time the defender arrives).
+118. Live Hypertorus (4D Clifford Torus) moving background enhancements
+     (Linux Version A only; static wallpapers, Space B, and Windows unchanged):
+     - Omit the Anthropic (A\\) wall-builder ship when the live Hypertorus
+       moving background is active.
+     - Added a Clifford Torus center vortex during panic: moving icons
+       experience a spiral pull toward the center of the torus, step down in
+       size via native Tkinter `PhotoImage.subsample` as they approach the
+       center eye, and are sucked into the center with a brief burst.
 
 What you see
 ------------
@@ -7131,6 +7139,9 @@ class DesktopInvaders:
         self.log(f"house {self.houses_built} planned (trap={trap})")
         return wall
 
+    def _is_hypertorus_bg(self):
+        return bool(IS_LINUX and getattr(self, "_live_bg_xid", None) is not None)
+
     def start_builder(self):
         c = self.canvas
         # Cindy 18:55 UTC Dec 16: two enclosures per trip when no walls are already up
@@ -7458,6 +7469,7 @@ class DesktopInvaders:
     def start_panic(self):
         self.panic = True
         now = time.monotonic()
+        self._panic_start_t = now
         for ic in self.alive_icons():
             self._add_pilot(ic)
             # names disappear once the icons start moving (Cindy, Dec 16)
@@ -7744,6 +7756,55 @@ class DesktopInvaders:
             k = min(1.0, 3.0 * dt)
             ic.vx += (tvx - ic.vx) * k
             ic.vy += (tvy - ic.vy) * k
+            if ic.sheltered is None and self._is_hypertorus_bg():
+                # Clifford Torus center vortex: spiral icons inward and swallow them at the eye
+                grace_until = getattr(ic, "torus_grace_until", 0.0)
+                panic_age = max(0.0, now - getattr(self, "_panic_start_t", now))
+                if now >= grace_until and panic_age > 1.5:
+                    cx = self.prim[0] + self.prim[2] * 0.5
+                    cy = self.prim[1] + self.prim[3] * 0.5
+                    rx, ry = cx - ic.x, cy - ic.y
+                    dist = math.hypot(rx, ry)
+                    if dist < 20.0:
+                        ic.alive = False
+                        self.stats["kills"] += 1
+                        self.kills_this_set += 1
+                        self.explode(cx, cy, n=10, speed=75)
+                        if ic.tag:
+                            c.delete(ic.tag)
+                            ic.tag = None
+                        continue
+                    ramp = min(1.0, (panic_age - 1.5) / 5.0)
+                    r_max = max(240.0, min(self.prim[2], self.prim[3]) * 0.55)
+                    ux, uy = rx / dist, ry / dist
+                    prox = max(0.0, 1.0 - dist / (r_max * 1.35))
+                    inward = (42.0 + 230.0 * (prox ** 1.6)) * ramp
+                    swirl = (35.0 + 185.0 * (prox ** 1.2)) * ramp
+                    ic.vx += (ux * inward - uy * swirl) * dt * 2.2
+                    ic.vy += (uy * inward + ux * swirl) * dt * 2.2
+                    spd_now = math.hypot(ic.vx, ic.vy)
+                    if spd_now > 260.0:
+                        ic.vx = ic.vx / spd_now * 260.0
+                        ic.vy = ic.vy / spd_now * 260.0
+                    if getattr(ic, "image_item", None) is not None and getattr(ic, "photo_full", None) is not None:
+                        want_stage = 3 if dist < 42.0 else (2 if dist < 85.0 else 1)
+                        cur_stage = getattr(ic, "_torus_scale", 1)
+                        if want_stage != cur_stage:
+                            base_ph = getattr(ic, "photo_nolabel", None) or ic.photo_full
+                            if want_stage == 1:
+                                c.itemconfigure(ic.image_item, image=base_ph)
+                            else:
+                                attr = "_torus_ph_{}".format(want_stage)
+                                sub_ph = getattr(ic, attr, None)
+                                if sub_ph is None:
+                                    try:
+                                        sub_ph = base_ph.subsample(want_stage, want_stage)
+                                        self.sprite_photos.append(sub_ph)
+                                        setattr(ic, attr, sub_ph)
+                                    except Exception:
+                                        sub_ph = base_ph
+                                c.itemconfigure(ic.image_item, image=sub_ph)
+                            ic._torus_scale = want_stage
             if ic.sheltered is None:
                 nx, ny = ic.x + ic.vx * dt, ic.y + ic.vy * dt
                 # Cindy 18:10 UTC Dec 16: icons bounce off the edges instead of wrapping
@@ -7816,6 +7877,7 @@ class DesktopInvaders:
             bic.mode = "red"
             bic.mode_t = now + 0.8 + wait_time(0.9)
             bic.shot_t = now + wait_time(2.8)
+            bic.torus_grace_until = now + 2.5
             self.icons.append(bic)
         except Exception:
             pass
@@ -7903,8 +7965,9 @@ class DesktopInvaders:
                 self.launch_ship()
             if self.ship is not None:
                 self.step_ship(dt, now)
-        # Anthropic builder & walls
-        if (self.next_build is not None and now >= self.next_build and self.builder is None
+        # Anthropic builder & walls (omitted over live Hypertorus moving background)
+        if (not self._is_hypertorus_bg()
+                and self.next_build is not None and now >= self.next_build and self.builder is None
                 and not getattr(self, "builder_used", False)):
             # Cindy, Dec 16: the Anthropic builder is unique, only one per round
             if len([w for w in self.walls if w.standing() or not w.complete]) < 2:

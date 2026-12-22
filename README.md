@@ -411,6 +411,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:18 UTC (Entry 118)
+- Live Hypertorus (4D Clifford Torus) moving background enhancements (Linux Version A only; static wallpapers, Space B, and Windows unchanged):
+  - Omit the Anthropic (`A\`) wall-builder ship when the live Hypertorus moving background is active.
+  - Added a Clifford Torus center vortex during panic: moving icons experience a spiral pull toward the center of the torus, step down in size via native Tkinter `PhotoImage.subsample` as they approach the center eye, and are sucked into the center with a brief burst.
+
 ### 2026-12-22 15:12 UTC (Entry 117)
 - Ubuntu Software bag icon burst at panic (when desktop icons < 20):
   - Added `linux_collect_software_bag_entries()` to scan installed GUI applications from standard Linux `.desktop` directories whenever the available Linux desktop/dock icon count is below 20.
