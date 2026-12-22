@@ -411,6 +411,9 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:52 UTC (Entry 123)
+- Updated `Asteroids A.ico` (Hypertorus rainbow UFO gradient with soft glow) and `Asteroids B.ico` (crisp white UFO) to transparent backgrounds with no black square panel on both Windows and Linux.
+
 ### 2026-12-22 15:46 UTC (Entry 122)
 - Live Hypertorus zero-flicker GTK host and in-place Tk PhotoImage reuse (Linux Version A):
   - Updated `hypertorus_bg.py` to disable GTK double-buffering on the embedded OpenGL `DrawingArea`, suppress GTK's default draw clear (`draw` returns True), use opaque compositing by default, and pace `hypertorus` at `-delay 16667` with native Intel GL acceleration so GTK never clears or pauses the moving desktop.
