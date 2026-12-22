@@ -832,6 +832,16 @@ Modification log
        center eye and exit out the opposite side of the torus, where they
        are restored to full sprite size, turn green, and fly clear of the
        ribbons instead of being destroyed.
+122. Live Hypertorus zero-flicker GTK host and in-place Tk PhotoImage reuse (Linux Version A):
+     - Updated `hypertorus_bg.py` to disable GTK double-buffering on the
+       embedded OpenGL `DrawingArea`, suppress GTK's default draw clear
+       (`draw` returns True), use opaque compositing by default, and pace
+       `hypertorus` at `-delay 16667` with native Intel GL acceleration so
+       GTK never clears or pauses the moving desktop.
+     - Updated `_capture_linux_live_bg_frame()` / `_update_linux_live_bg()`
+       to reuse a single `tk.PhotoImage` in place via `configure(data=ppm)`
+       at ~20 fps instead of allocating a new full-screen PhotoImage every
+       frame.
 
 What you see
 ------------
@@ -6064,22 +6074,29 @@ class DesktopInvaders:
                 rgb = im.tobytes()
             self._linux_live_bg_rgb = (rgb, out_w, out_h)
             ppm = ("P6\n{} {}\n255\n".format(out_w, out_h)).encode("ascii") + rgb
-            return self.tk.PhotoImage(master=self.root, data=ppm, format="ppm")
+            existing = getattr(self, "_linux_live_bg_photo", None)
+            if existing is not None:
+                existing.configure(data=ppm)
+                return existing
+            ph = self.tk.PhotoImage(master=self.root, data=ppm, format="ppm")
+            self._linux_live_bg_photo = ph
+            return ph
         except Exception:
             return None
 
     def _update_linux_live_bg(self, now):
-        """Refresh the Linux Version A canvas backdrop (~12 fps) from the live moving background."""
+        """Refresh the Linux Version A canvas backdrop (~20 fps) in place from the live moving background."""
         if self._linux_live_bg_win is None or self._linux_live_bg_item is None:
             return
         if now < self._linux_live_bg_next_t:
             return
-        self._linux_live_bg_next_t = now + 0.06
+        self._linux_live_bg_next_t = now + 0.05
         try:
             cw = int(self.canvas.winfo_width()) or self.bounds[2]
             ch = int(self.canvas.winfo_height()) or self.bounds[3]
+            reused = getattr(self, "_linux_live_bg_photo", None) is not None
             frame = self._capture_linux_live_bg_frame(cw, ch)
-            if frame is not None:
+            if frame is not None and not reused:
                 self.bg_photo = frame
                 self.canvas.itemconfigure(self._linux_live_bg_item, image=frame)
         except Exception:

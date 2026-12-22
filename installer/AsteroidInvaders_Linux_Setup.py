@@ -128,10 +128,15 @@ def main():
     win.set_default_size(sw, sh)
     win.move(0, 0)
 
-    opacity = float(os.environ.get("HYPERTORUS_BG_OPACITY", "0.80"))
-    win.set_opacity(opacity)
+    opacity = float(os.environ.get("HYPERTORUS_BG_OPACITY", "1.0"))
+    if opacity < 0.999:
+        win.set_opacity(opacity)
+    win.set_app_paintable(True)
 
     da = Gtk.DrawingArea()
+    da.set_app_paintable(True)
+    da.set_double_buffered(False)
+    da.connect("draw", lambda *_a: True)
     win.add(da)
 
     child = [None]
@@ -142,12 +147,11 @@ def main():
             gdk_win.input_shape_combine_region(cairo.Region(), 0, 0)
         da_win = da.get_window()
         xid = da_win.get_xid()
-        cmd = [hbin, "-window-id", hex(xid), "-delay", "25000"]
+        cmd = [hbin, "-window-id", hex(xid), "-delay", "16667"]
         cmd.extend(read_conf_args())
         env = os.environ.copy()
         env["vblank_mode"] = "0"
         env["__GL_SYNC_TO_VBLANK"] = "0"
-        env["LIBGL_DRI3_DISABLE"] = "1"
         child[0] = subprocess.Popen(cmd, env=env)
 
     def cleanup(*_args):

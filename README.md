@@ -411,6 +411,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:46 UTC (Entry 122)
+- Live Hypertorus zero-flicker GTK host and in-place Tk PhotoImage reuse (Linux Version A):
+  - Updated `hypertorus_bg.py` to disable GTK double-buffering on the embedded OpenGL `DrawingArea`, suppress GTK's default draw clear (`draw` returns True), use opaque compositing by default, and pace `hypertorus` at `-delay 16667` with native Intel GL acceleration so GTK never clears or pauses the moving desktop.
+  - Updated `_capture_linux_live_bg_frame()` / `_update_linux_live_bg()` to reuse a single `tk.PhotoImage` in place via `configure(data=ppm)` at ~20 fps instead of allocating a new full-screen PhotoImage every frame.
+
 ### 2026-12-22 15:36 UTC (Entry 121)
 - Live Hypertorus continuous background swirl and wormhole exit (Linux Version A):
   - Updated `hypertorus_bg.py` in the Linux installer to run `hypertorus` with `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`, `LIBGL_DRI3_DISABLE=1`, and `-delay 25000` so the 4D Clifford Torus never pauses when covered by other windows or running in the background.
