@@ -792,6 +792,15 @@ Modification log
        Version A to fall back to the dark translucent alpha shading.
      - Cleaned up `_init_linux_live_bg()` `xwininfo` call and suppressed
        fallback alpha shading whenever the live Hypertorus backdrop is active.
+2026-12-22 15:12 UTC
+117. Ubuntu Software bag icon burst at panic (when desktop icons < 20):
+     - Added `linux_collect_software_bag_entries()` to scan installed GUI
+       applications from standard Linux `.desktop` directories whenever the
+       available Linux desktop/dock icon count is below 20.
+     - Pre-loads enough extra app sprites in `_prepare_linux_scene()` to
+       bring the total to ~36 icons (3.5-4x the UFO count) and releases them
+       in a staggered stream from the orange Ubuntu Software bag over 10-25 s
+       after panic starts (so all are out by the time the defender arrives).
 
 What you see
 ------------
@@ -2891,6 +2900,78 @@ def linux_collect_icon_entries():
             add_entry(dname or base, "app", dicon or base, found)
 
     return entries
+
+
+def linux_collect_software_bag_entries(exclude_labels, limit=30):
+    """Collect extra visible GUI app .desktop entries from Linux application
+    directories ('the software bag') to burst out at panic when desktop icons < 20."""
+    seen = {str(s).casefold() for s in exclude_labels}
+    app_dirs = [
+        "/usr/share/applications",
+        os.path.join(os.path.expanduser("~"), ".local", "share", "applications"),
+        "/usr/local/share/applications",
+        "/var/lib/snapd/desktop/applications",
+        "/var/lib/flatpak/exports/share/applications",
+    ]
+    out = []
+    for d in app_dirs:
+        if not os.path.isdir(d):
+            continue
+        try:
+            names = sorted(os.listdir(d), key=lambda s: s.casefold())
+        except OSError:
+            continue
+        for fn in names:
+            if not fn.endswith(".desktop"):
+                continue
+            fp = os.path.join(d, fn)
+            if not os.path.isfile(fp):
+                continue
+            try:
+                with open(fp, "r", encoding="utf-8", errors="replace") as fh:
+                    in_main = False
+                    hidden = False
+                    terminal = False
+                    dtype = ""
+                    dname = None
+                    dicon = None
+                    for raw in fh:
+                        line = raw.strip()
+                        if not line or line.startswith("#"):
+                            continue
+                        if line.startswith("["):
+                            if in_main:
+                                break
+                            in_main = (line == "[Desktop Entry]")
+                            continue
+                        if not in_main or "=" not in line:
+                            continue
+                        k, v = line.split("=", 1)
+                        k = k.strip()
+                        v = v.strip()
+                        if k in ("NoDisplay", "Hidden") and v.lower() == "true":
+                            hidden = True
+                            break
+                        elif k == "Terminal" and v.lower() == "true":
+                            terminal = True
+                        elif k == "Type":
+                            dtype = v
+                        elif k == "Name" and dname is None:
+                            dname = v
+                        elif k == "Icon" and dicon is None:
+                            dicon = v
+                    if hidden or terminal or dtype != "Application" or not dname or not dicon:
+                        continue
+                    key = dname.casefold()
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    out.append((dname, "app", dicon, fp))
+                    if len(out) >= limit:
+                        return out
+            except Exception:
+                continue
+    return out
 
 
 _GTK_ICON_THEME = None
@@ -5113,6 +5194,12 @@ class DesktopInvaders:
             self.prim = (0, 0, w, h)
         self.colorkey = False          # Windows now uses an opaque pre-start screenshot
         self.real_icons = None         # Windows: real desktop icons with sprites
+        self.linux_bag_sprites = []    # Linux: extra software-bag icons released at panic
+        self._linux_bag_queue = []     # staggered release queue after panic
+        self._linux_bag_next_t = 0.0
+        self._linux_bag_end_t = 0.0
+        self._linux_bag_last_pos = None
+        self._linux_bag_emitted = 0
         self.asteroids_spots = []      # Asteroids shortcut spots that become saucers
         self.win_shot = None
         self.fg = WHITE                # contrast colour for lines, ships, bullets
@@ -5862,7 +5949,24 @@ class DesktopInvaders:
             sprites.append((label, rect, png, None, True, False))
         if sprites:
             self.real_icons = sprites
-            self.log(f"linux scene: {len(sprites)} real icons, background {self.args.background}")
+            self.linux_bag_sprites = []
+            if len(sprites) < 20:
+                target_total = 36
+                need = max(0, target_total - len(sprites))
+                seen_labels = [s[0] for s in sprites]
+                bag_entries = linux_collect_software_bag_entries(seen_labels, limit=need + 12)
+                for (blabel, _bkind, bicon, _bpath) in bag_entries:
+                    if len(self.linux_bag_sprites) >= need:
+                        break
+                    brgba = linux_load_icon_rgba(bicon, size=isz)
+                    if brgba is None:
+                        continue
+                    biw, bih, _ = brgba
+                    bx0 = max(0, (cell_w - biw) // 2)
+                    bpng = compose_icon_sprite(brgba, cell_w, cell_h, bx0, 2, link=False)
+                    self.linux_bag_sprites.append((blabel, bpng, cell_w, cell_h))
+            self.log("linux scene: {} real icons (+{} software-bag icons at panic), background {}".format(
+                len(sprites), len(self.linux_bag_sprites), self.args.background))
 
     def _init_linux_live_bg(self):
         """Linux Version A: detect a running live X11 background window (e.g. Hypertorus Background)."""
@@ -6018,6 +6122,8 @@ class DesktopInvaders:
                 self.canvas.delete(ic.tag)
         self.icons = []
         self.asteroids_spots = []
+        self._linux_bag_queue = []
+        self._linux_bag_emitted = 0
         if self.real_icons:
             self.sprite_photos = []
             for i, entry in enumerate(self.real_icons):
@@ -7365,6 +7471,24 @@ class DesktopInvaders:
             ic.heading = angle()
         if self.theme == "windows" and self.defender_due is not None:
             self.defender_due = min(self.defender_due, now + wait_time(25.0))
+        if IS_LINUX and getattr(self, "linux_bag_sprites", None):
+            self._linux_bag_queue = list(self.linux_bag_sprites)
+            self._linux_bag_emitted = 0
+            bag_ic = None
+            for ic in self.icons:
+                if "software" in str(getattr(ic, "label", "")).lower():
+                    bag_ic = ic
+                    break
+            if bag_ic is not None:
+                self._linux_bag_last_pos = (bag_ic.x, bag_ic.y)
+            else:
+                self._linux_bag_last_pos = (self.prim[0] + self.prim[2] * 0.2, self.prim[1] + self.prim[3] * 0.5)
+            # Spread release over ~12-24 s so all icons are out by the time the defender arrives
+            span = 12.0 + min(12.0, wait_time(8.0))
+            self._linux_bag_end_t = now + span
+            self._linux_bag_next_t = now + 0.15
+            self.log("panic: queued {} icons to fly out of Ubuntu Software bag over {:.1f}s".format(
+                len(self._linux_bag_queue), span))
         self.log("panic: icons start moving")
 
     # ---- pilots ------------------------------------------------------------
@@ -7649,10 +7773,65 @@ class DesktopInvaders:
                     self.fire(ic.x + 14, ic.y - 30, a, 330.0, "def", life=1.6)
 
     # ---- one simulation step ----------------------------------------------
+    def _step_linux_bag_release(self, now):
+        """Release queued Ubuntu Software bag icons one by one from the moving Software icon."""
+        if not getattr(self, "_linux_bag_queue", None):
+            return
+        if now < self._linux_bag_next_t:
+            return
+        bag_ic = None
+        for ic in self.icons:
+            if ic.alive and "software" in str(getattr(ic, "label", "")).lower():
+                bag_ic = ic
+                break
+        if bag_ic is not None:
+            bx, by = bag_ic.x, bag_ic.y
+            self._linux_bag_last_pos = (bx, by)
+        elif self._linux_bag_last_pos is not None:
+            bx, by = self._linux_bag_last_pos
+        else:
+            bx, by = self.prim[0] + self.prim[2] * 0.2, self.prim[1] + self.prim[3] * 0.5
+
+        blabel, bpng, bw, bh = self._linux_bag_queue.pop(0)
+        k = self._linux_bag_emitted
+        self._linux_bag_emitted += 1
+        try:
+            bph = self.tk.PhotoImage(master=self.root, data=bpng, format="png")
+            self.sprite_photos.append(bph)
+            bic = Icon(blabel, "real", bx, by)
+            bic.half = (bw / 2.0, bh / 2.0)
+            bic.cell_top = -bh / 2.0
+            bic.tag = "icon{}".format(len(self.icons) + 1)
+            bic.sprite = bph
+            bic.photo_full = bph
+            bic.image_item = self.canvas.create_image(
+                bx, by, image=bph, tags=("icon", bic.tag))
+            self._add_pilot(bic)
+            ang = angle()
+            spd = 175.0 + (k % 5) * 18.0
+            bic.heading = ang
+            bic.speed = spd
+            bic.vx = math.cos(ang) * spd
+            bic.vy = math.sin(ang) * spd
+            bic.mode = "red"
+            bic.mode_t = now + 0.8 + wait_time(0.9)
+            bic.shot_t = now + wait_time(2.8)
+            self.icons.append(bic)
+        except Exception:
+            pass
+
+        rem = len(self._linux_bag_queue)
+        if rem > 0:
+            time_left = max(0.25, self._linux_bag_end_t - now)
+            avg_gap = time_left / rem
+            self._linux_bag_next_t = now + min(time_left, max(0.15, wait_time(avg_gap)))
+
     def step(self, dt, now):
         c = self.canvas
         if IS_LINUX and self._linux_live_bg_win is not None:
             self._update_linux_live_bg(now)
+        if IS_LINUX and self._linux_bag_queue:
+            self._step_linux_bag_release(now)
         # waves
         # Cindy 05:09 UTC Dec 17: no UFOs before the icons are on screen (B drops them in late)
         if getattr(self, "_icons_pending", False) or not self.icons:

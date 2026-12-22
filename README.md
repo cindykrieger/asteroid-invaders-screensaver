@@ -411,6 +411,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:12 UTC (Entry 117)
+- Ubuntu Software bag icon burst at panic (when desktop icons < 20):
+  - Added `linux_collect_software_bag_entries()` to scan installed GUI applications from standard Linux `.desktop` directories whenever the available Linux desktop/dock icon count is below 20.
+  - Pre-loads enough extra app sprites in `_prepare_linux_scene()` to bring the total to ~36 icons (3.5-4x the UFO count) and releases them in a staggered stream from the orange Ubuntu Software bag over 10-25 s after panic starts (so all are out by the time the defender arrives).
+
 ### 2026-12-22 15:05 UTC (Entry 116)
 - Fix Linux Version A live Hypertorus backdrop without `ImageTk` or shading:
   - Replaced `PIL.ImageTk` in `_capture_linux_live_bg_frame()` with native Tkinter PPM `PhotoImage` (`format="ppm"`), removing the `ImageTk` dependency that failed on stock Ubuntu 18.04 Python 3.6 and caused Version A to fall back to dark translucent alpha shading.
@@ -496,8 +501,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `92d0c4881e9c0aa753e819855ac7c5a2a861695dcacc2904acd50fd9754e7d71` |
-| `Asteroid_Invaders_in_Space_B.py` | `92d0c4881e9c0aa753e819855ac7c5a2a861695dcacc2904acd50fd9754e7d71` |
+| `Asteroid_Invaders_on_Earth_A.py` | `f134fd0b640eef7521c797177b19e4a02eb1c9dc29abfc45f6f2579252e46e91` |
+| `Asteroid_Invaders_in_Space_B.py` | `f134fd0b640eef7521c797177b19e4a02eb1c9dc29abfc45f6f2579252e46e91` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
