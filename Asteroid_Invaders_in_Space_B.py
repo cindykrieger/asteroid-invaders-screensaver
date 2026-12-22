@@ -568,6 +568,179 @@ Modification log
      MSA, `승자` in Korean, `勝者` in Japanese, `胜者` in Chinese) instead of
      "Windows", so winning banners echo "Winner won". (Some language
      translations are still being tested.)
+2026-12-18 00:52 UTC
+ 85. Arabic (MSA) time zone label: added `"ar": "ت ع م"` (the standard
+     Arabic abbreviation for Coordinated Universal Time,
+     التوقيت العالمي المنسق) to `UTC_LABELS` so Arabic displays the native
+     Arabic time-zone abbreviation instead of Latin `UTC`. (Some language
+     translations are still being tested.)
+2026-12-18 00:54 UTC
+ 86. Arabic (MSA) time zone abbreviation: changed `UTC_LABELS["ar"]` from
+     spaced `"ت ع م"` to compact dotted `"ت.ع.م"` so monospace Consolas
+     renders it cleanly without wide gaps and Uniscribe orders the letters
+     right-to-left. (Some language translations are still being tested.)
+2026-12-18 00:56 UTC
+ 87. Global locking-banner fix: removed the leading ellipsis (`...`) before
+     the first word of the `"Locking Screen Now..."` banner across all 108
+     languages (e.g., `Locking Screen Now...`, `Verrouillage de l'écran...`,
+     `جارٍ قفل الشاشة الآن...`), keeping only the trailing ellipsis. (Some
+     language translations are still being tested.)
+2026-12-18 00:57 UTC
+ 88. Arabic (MSA) time zone abbreviation: squashed `UTC_LABELS["ar"]` to
+     `"تعم"` (no spaces or periods) per Cindy's preference for natural
+     compact Arabic notation. (Some language translations are still being
+     tested.)
+2026-12-18 01:04 UTC
+ 89. Uniform bottom clock & CJK date/UFO fixes:
+     - Kept the date and time uniformly along the bottom edge for every
+       language (cleared `VERTICAL_CLOCK_LANGS`).
+     - Formatted Korean (`2026년 12월 17일`) and Japanese/Chinese
+       (`2026年 12月 17日`) dates with their native year/month/day words
+       instead of bare numbers, and switched Windows `GetDateFormatEx`
+       default from `yyyy MMM dd` to `yyyy MMMM dd`.
+     - Translated `UFO` in Korean (`비행접시`) and Japanese (`円盤`).
+     (Some language translations are still being tested.)
+2026-12-18 01:06 UTC
+ 90. Korean HUD defender label: updated `_WINNER_LABELS["ko"]` from
+     `승자` to `선두` (*seondu*, "leader") per Cindy's request so the
+     winner banner reads `선두 승리` ("Leader won"); also stripped the
+     leading `...` from `zh_hk`/`zh_mo` regional locking banners. (Some
+     language translations are still being tested.)
+2026-12-18 01:12 UTC
+ 91. Korean defender win banner: added `_DEF_WON_OVERRIDES["ko"] = "하나 이끌어"`
+     (*hana ikkeureo*, "Lead one") per Cindy's request so a defender win
+     delivers the subtle encouragement "lead one" (just like "WIN WON" in
+     English), while UFO wins keep `비행접시 승리`. (Some language
+     translations are still being tested.)
+2026-12-18 01:18 UTC
+ 92. HUD side-column spacing fix: measured actual rendered font pixel widths
+     via `tkfont.Font.measure` (instead of character-count estimates that
+     underestimated double-width CJK glyphs like `宇宙人` and `アイコン`) and
+     applied a uniform two-space gap between labels and red/green counts on
+     both the left and right sides. (Some language translations are still
+     being tested.)
+2026-12-18 01:21 UTC
+ 93. Updated the Japanese HUD icons label from Katakana `アイコン` to Kanji
+     `字形` (*jikei*, "glyph(s)") per Cindy's preference, keeping the entire
+     Japanese HUD in consistent Kanji. (Some language translations are still
+     being tested.)
+2026-12-18 01:25 UTC
+ 94. Fixed an undefined `_hud_lang()` call (replaced all three occurrences
+     with `_system_lang_code()`) that had caused a silent `NameError` in
+     `start_side_win()` — restoring the round-summary banner whenever the
+     icons/defenders win in every language (and activating Korean
+     `하나 이끌어` plus native CJK `年/月/日` regional dates in
+     `_windows_locale_date()`). (Some language translations are still being
+     tested.)
+2026-12-18 01:32 UTC
+ 96. Tamil & non-Latin HUD + clock typography fix:
+     - Measured exact rendered pixel width and height of HUD side labels via
+       actual canvas bounding boxes (`canvas.bbox`) unconditionally across all
+       108 languages (both vector font and Windows fallback fonts such as
+       Nirmala UI for Tamil and other Indic/CJK scripts) so rows never crowd
+       horizontally or overlap vertically.
+     - Increased vertical row spacing to `max(csize * 1.35, row_height + 6)`
+       and horizontal word-to-number gap to 3 spaces (min 18 px) on both LHS
+       and RHS.
+     - Matched the bottom clock font weight to bold for non-Latin system-font
+       locales so the bottom date uses the exact same rounded script as the
+       top HUD. (Some language translations are still being tested.)
+2026-12-18 01:36 UTC
+ 97. Translated Tamil (`ta`) HUD `UFO` label into native Tamil
+     `பறக்கும் தட்டு` (*paṟakkum taṭṭu*, "flying saucer"). (Some language
+     translations are still being tested.)
+2026-12-18 01:39 UTC
+ 98. Updated Tamil (`ta`) defender label `_WINNER_LABELS["ta"]` from `வெற்றி`
+     ("victory") to the noun `வெற்றியாளர்` (*veṟṟiyāḷar*, "Winner") for both
+     the top HUD ribbon and round/game summaries. (Some language translations
+     are still being tested.)
+2026-12-18 01:49 UTC
+ 99. Updated Irish (`ga`) HUD labels: spelled out `EACHTRANNAIGH` ("aliens",
+     removing the period), `ÚFÓ` (Irish spelling of UFO), `DEILBHÍNÍ` (spelled-
+     out native Irish for icons/glyphs, removing the period), and updated
+     `_WINNER_LABELS["ga"]` from `BUA` ("victory") to `BUAITEOIR` ("Winner").
+     With accented Irish labels in the HUD, Irish now renders in one uniform
+     bold font across the HUD, banners, leaderboard, and bottom clock. (Some
+     language translations are still being tested.)
+2026-12-18 01:51 UTC
+100. Updated Irish (`ga`) HUD icons label from `DEILBHÍNÍ` to `COMHARTHAÍ`
+     ("marks / signs / symbols") at Cindy's request. (Some language
+     translations are still being tested.)
+2026-12-18 01:52 UTC
+101. Added `GMT` as the bottom-clock time-zone label in `UTC_LABELS` for
+     Irish (`ga`), Scottish Gaelic (`gd`), and Welsh (`cy`) at Cindy's
+     request. (Some language translations are still being tested.)
+2026-12-18 01:53 UTC
+102. Updated Irish (`ga`) defender label `_WINNER_LABELS["ga"]` to
+     `COMHARTHAÍ` ("Marks") in place of `WIN` across the top HUD and round/game
+     totals, and added `"ga": "BHUAIGH NA COMHARTHAÍ"` ("Marks won") to the
+     defender-win banner override at Cindy's request. (Some language
+     translations are still being tested.)
+2026-12-18 01:54 UTC
+103. Restored Irish (`ga`) defender label `_WINNER_LABELS["ga"]` to
+     `BUAITEOIR` ("Winner") for the top HUD and round/game totals while
+     keeping `COMHARTHAÍ` ("Marks") for the icons counter and
+     `BHUAIGH NA COMHARTHAÍ` ("Marks won") for the defender-win banner.
+     (Some language translations are still being tested.)
+2026-12-18 01:58 UTC
+104. Switched leaderboard row dates (`r["date"]`) from UTC (`time.gmtime`) to
+     local time (`time.localtime`) so high-score dates match the bottom clock's
+     local date instead of rolling over a day early in the evening. (Some
+     language translations are still being tested.)
+2026-12-18 02:00 UTC
+105. Updated Scottish Gaelic (`gd`) HUD and banner labels: spelled out
+     `COIGRICHEAN` ("aliens", removing the period), translated `UFO` to
+     `SÀSAR-ITEALAICH` ("flying saucer", which also unifies Scottish Gaelic
+     into one bold font), updated icons to `COMHARRAN` ("Marks", removing the
+     period), updated `_WINNER_LABELS["gd"]` from `BUAIDH` ("victory") to
+     `BUANNAICHE` ("Winner"), and added `"gd": "BHUANNAICH NA COMHARRAN"`
+     ("Marks won") to the defender-win banner override. (Some language
+     translations are still being tested.)
+2026-12-18 02:07 UTC
+106. British English (`en-GB` / `en-UK`) updates: added `"tie": "DRAW: NEITHER
+     SIDE ADDS TO ITS TOTAL"` to `UI_TEXT_REGIONAL["en_gb"]` and `["en_uk"]`,
+     and added `"en_gb": "GMT"` and `"en_uk": "GMT"` to `UTC_LABELS` with
+     full-tag lookup in `side_clock_texts` so the bottom clock shows `GMT±h`.
+     (Some language translations are still being tested.)
+2026-12-18 14:56 UTC
+107. Right-to-left clock and UTC offset ordering:
+     - Updated `_format_gmt_offset()` so any RTL-script `UTC_LABELS` entry
+       (including Arabic `"تعم"`) places the hours and sign to the left of
+       the abbreviation in RTL reading order (`{h}{sign}{label}`, e.g.
+       `6-تعم`, reading right-to-left as `تعم`, `-`, `6`).
+     - Updated `side_clock_texts()` so all RTL locales (`RTL_LANGS`, including
+       Arabic, Farsi, and Hebrew) place the time zone to the left of the
+       24-hour time (e.g. `6-تعم 08:56:00` in Arabic, `UTC-6 08:56:00` in
+       Farsi and Hebrew), matching right-to-left reading order.
+     (Some language translations are still being tested.)
+2026-12-19 17:18 UTC
+108. Desktop icon alpha-halo fix (`shell_icon_rgba` + `SPRITE_CACHE_VERSION`):
+     - Auto-detected straight vs. premultiplied BGRA in `shell_icon_rgba()`
+       before unpremultiplying semi-transparent pixels (`0 < a < 255`).
+       `IShellItemImageFactory::GetImage` returns straight BGRA for many
+       shell icons (where `R, G, B > A` on anti-aliased edges); dividing
+       straight RGB by `A / 255` blew soft outer edges (such as the
+       OpenOffice icon on a solid black background) up into a bright
+       white/cyan halo.
+     - Bumped `SPRITE_CACHE_VERSION` from `"1"` to `"2"` so cached icon
+       sprites regenerate cleanly with the fixed alpha decoding.
+2026-12-22 14:15 UTC
+109. Linux/Ubuntu real icon artwork, Space (B) backdrop, and launcher setup:
+     - Added `linux_collect_icon_entries()` and `linux_load_icon_rgba()` to
+       collect real desktop items, GNOME Home/Trash icons (when enabled),
+       and Ubuntu Dock / GNOME Shell pinned apps (`favorite-apps`), loading
+       actual icon artwork via GTK3 (`Gtk.IconTheme` / `GdkPixbuf`) with
+       a Pillow fallback instead of generic placeholder vector shapes.
+     - Added `_prepare_linux_scene()` so Linux renders real transparent
+       icon sprites via `compose_icon_sprite()` on both Earth (A) and
+       Space (B), and fixed `_build_windows()` so `--background black` on
+       Linux renders solid opaque black space without taking a dimmed
+       desktop snapshot.
+     - Extended `--install-shortcuts` to support Linux/Ubuntu: converts
+       `Asteroids A.ico` / `Asteroids B.ico` to PNG icons under
+       `~/.local/share/icons/asteroid-invaders/` and installs `.desktop`
+       launchers for Asteroids A, Asteroids B, and Settings in
+       `~/.local/share/applications/`, `~/Desktop/`, and `~/Downloads/`.
 
 What you see
 ------------
@@ -820,7 +993,7 @@ _LANG_PACKS = {
            "...ᖃᕆᑕᐅᔭᖅ ᒪᑐᔭᐅᓕᖅᑐᖅ...", "ᐅᓇᑕᕐᓂᖅ {n} ᐃᓱᓕᑦᑐᖅ:", "ᐅᓇᑕᕐᓂᖅ {n}:", "{side} ᓵᓚᒃᓴᖅᑐᖅ",
            "ᑲᑎᖦᖢᒋᑦ", "ᐱᙳᐊᕐᓂᐅᑉ ᑲᑎᖦᖢᒋᑦ", "ᐊᔾᔨᒌᒃᑑᒃ",
            "ᐱᕕᒃᓴᖅ ᐃᓱᓕᑦᑐᖅ", "ᐱᙳᐊᕐᓂᖅ ᐃᓱᓕᑦᑐᖅ", "ᖁᑦᑎᖕᓂᖅᐹᑦ", "ᓄᑖᖅ ᐱᙳᐊᕐᓂᖅ {s}"),
-    "ga": ("MARBH", "EACHTR.", "UFO", "WIN", "DEILBH.",
+    "ga": ("MARBH", "EACHTRANNAIGH", "ÚFÓ", "WIN", "COMHARTHAÍ",
            "...Ag glasáil an scáileáin...", "CLUICHE {n} THART:", "CLUICHE {n}:", "BHUAIGH {side}",
            "IOMLÁN AN CHOMÓRTAIS", "IOMLÁN AN CHLUICHE", "COMHSCÓR: GAN PHUINT",
            "AM ISTIGH", "DEIREADH AN CHLUICHE", "SCÓIR IS AIRDE", "CLUICHE NUA I {s}"),
@@ -836,7 +1009,7 @@ _LANG_PACKS = {
            "...Blocco schermo in corso...", "INCONTRO {n} TERMINATO:", "INCONTRO {n}:", "{side} VINCE",
            "TOTALE INCONTRO", "TOTALE PARTITA", "PAREGGIO: NESSUN PUNTO AGGIUNTO",
            "TEMPO SCADUTO", "FINE PARTITA", "CLASSIFICA", "NUOVA PARTITA TRA {s}"),
-    "ja": ("撃破", "宇宙人", "UFO", "WIN", "アイコン",
+    "ja": ("撃破", "宇宙人", "円盤", "WIN", "字形",
            "...画面をロック中...", "第{n}戦 終了:", "第{n}戦:", "{side} の勝利",
            "対戦合計", "ゲーム合計", "引き分け: 得点加算なし",
            "タイムアップ", "ゲームオーバー", "ハイスコア", "次のゲームまで {s}"),
@@ -868,7 +1041,7 @@ _LANG_PACKS = {
            "...स्क्रीन लॉक जाता...", "लढाय {n} सोंपली:", "लढाय {n}:", "{side} जिकलो",
            "लढायेची बेरीज", "खेळाची बेरीज", "बरोबरी: गुण ना",
            "खेळाचो वेळ सोंपलो", "खेळ सोंपलो", "उच्च गुण", "{s} त नवो खेळ"),
-    "ko": ("격파", "외계인", "UFO", "WIN", "아이콘",
+    "ko": ("격파", "외계인", "비행접시", "WIN", "아이콘",
            "...화면 잠그는 중...", "{n}차전 종료:", "{n}차전:", "{side} 승리",
            "대전 합계", "게임 합계", "무승부: 점수 추가 없음",
            "게임 시간 종료", "게임 오버", "최고 점수", "{s}초 후 새 게임"),
@@ -964,7 +1137,7 @@ _LANG_PACKS = {
            "...Блокировка экрана...", "БОЙ {n} ОКОНЧЕН:", "БОЙ {n}:", "ПОБЕДИЛ {side}",
            "ИТОГ БОЯ", "ОБЩИЙ СЧЁТ", "НИЧЬЯ: ОЧКИ НЕ НАЧИСЛЕНЫ",
            "ВРЕМЯ ИГРЫ ИСТЕКЛО", "КОНЕЦ ИГРЫ", "РЕКОРДЫ", "НОВАЯ ИГРА ЧЕРЕЗ {s}"),
-    "gd": ("MARBH", "COIGR.", "UFO", "WIN", "ÌOMHAIGH.",
+    "gd": ("MARBH", "COIGRICHEAN", "SÀSAR-ITEALAICH", "WIN", "COMHARRAN",
            "...A' glasadh na sgrìn...", "BLÀR {n} SEACHAD:", "BLÀR {n}:", "BHUANNAICH {side}",
            "IOMLAN A' BHLÀIR", "IOMLAN A' GHEAMA", "CO-IONANN: GUN PHUINGEAN",
            "ÙINE SEACHAD", "DEIREADH A' GHEAMA", "ÀRD-SGÒRAN", "GEAMA ÙR ANN AN {s}"),
@@ -1008,7 +1181,7 @@ _LANG_PACKS = {
            "...Låser skärmen nu...", "MATCH {n} SLUT:", "MATCH {n}:", "{side} VANN",
            "MATCHTOTAL", "SPELTOTAL", "OAVGJORT: INGA POÄNG TILLAGDA",
            "SPELTIDEN SLUT", "SPELET SLUT", "TOPPRESULTAT", "NYTT SPEL OM {s}"),
-    "ta": ("இறந்த", "வேற்றுகிரக", "UFO", "WIN", "ஐகான்",
+    "ta": ("இறந்த", "வேற்றுகிரக", "பறக்கும் தட்டு", "WIN", "ஐகான்",
            "...திரை பூட்டப்படுகிறது...", "போட்டி {n} முடிந்தது:", "போட்டி {n}:", "{side} வென்றது",
            "போட்டி மொத்தம்", "விளையாட்டு மொத்தம்", "சமம்: புள்ளிகள் இல்லை",
            "நேரம் முடிந்தது", "விளையாட்டு முடிந்தது", "உயர் மதிப்பெண்கள்", "{s} இல் புதிய ஆட்டம்"),
@@ -1092,12 +1265,12 @@ _WINNER_LABELS = {
     "be": "ПЕРАМ", "bg": "ПОБ", "bn": "জয়ী", "bs": "POB", "ca": "GUANY",
     "chr": "ᎤᏓᎵ", "cs": "VÍTĚZ", "cy": "ENN", "da": "VIND", "de": "SIEG",
     "el": "ΝΙΚ", "en": "WIN", "es": "GAN", "et": "VÕIT", "eu": "IRAB",
-    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUA",
-    "gd": "BUAIDH", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
+    "fa": "برنده", "fi": "VOIT", "fil": "PANALO", "fr": "GAGN", "ga": "BUAITEOIR",
+    "gd": "BUANNAICHE", "gl": "GAÑ", "gu": "વિજેતા", "ha": "NASARA", "he": "מנצח",
     "hi": "विजेता", "hr": "POB", "hu": "GYŐZ", "hy": "ՀԱՂԹ", "id": "MENANG",
     "ig": "MMERI", "in": "MENANG", "is": "SIGUR", "it": "VINC", "iu": "ᓵᓚᒃ",
     "iw": "מנצח", "ja": "勝者", "ka": "გამარჯ", "kk": "ЖЕҢ", "kl": "AJUG",
-    "km": "អ្នកឈ្នះ", "kn": "ವಿಜೇತ", "ko": "승자", "kok": "जैक", "ku": "براوە",
+    "km": "អ្នកឈ្នះ", "kn": "ವಿಜೇತ", "ko": "선두", "kok": "जैक", "ku": "براوە",
     "ky": "ЖЕҢ", "lb": "GEW", "lo": "ຜູ້ຊະນະ", "lt": "LAIM", "lv": "UZV",
     "mi": "TOA", "mk": "ПОБ", "ml": "വിജയി", "mn": "ЯЛАГЧ", "mr": "विजेता",
     "ms": "MENANG", "mt": "REBB", "my": "အနိုင်", "nb": "VINN", "ne": "विजेता",
@@ -1105,7 +1278,7 @@ _WINNER_LABELS = {
     "pa": "ਜੇਤੂ", "pl": "ZWYC", "prs": "برنده", "ps": "ګټونکی", "pt": "VENC",
     "qu": "ATIPAQ", "quc": "CH'AK", "quz": "ATIPAQ", "ro": "CÂȘT", "ru": "ПОБ",
     "rw": "UTSINZE", "sd": "فاتح", "si": "ජය", "sk": "VÍŤAZ", "sl": "ZMAG",
-    "sq": "FIT", "sr": "ПОБ", "sv": "VINN", "sw": "MSH", "ta": "வெற்றி",
+    "sq": "FIT", "sr": "ПОБ", "sv": "VINN", "sw": "MSH", "ta": "வெற்றியாளர்",
     "te": "విజేత", "th": "ผู้ชนะ", "ti": "ተዓዋቲ", "tk": "ÝEŇ", "tl": "PANALO",
     "tn": "MOFEN", "tr": "KAZAN", "tt": "ҖИҢҮ", "ug": "غالىب", "uk": "ПЕРЕМ",
     "ur": "فاتح", "uz": "G'OLIB", "vi": "THẮNG", "wo": "GÀÑE", "xh": "UPHUM",
@@ -1117,7 +1290,7 @@ for _lk, _wlbl in _WINNER_LABELS.items():
 
 UI_TEXT = {
     k: {
-        "locking": v[5], "round_over": v[6], "round_hdr": v[7], "won": v[8],
+        "locking": v[5].lstrip(".…"), "round_over": v[6], "round_hdr": v[7], "won": v[8],
         "round_total": v[9], "game_total": v[10], "tie": v[11],
         "game_time_over": v[12], "game_over": v[13], "high_scores": v[14],
         "new_game_in": v[15],
@@ -1135,18 +1308,20 @@ UI_TEXT["ps"] = UI_TEXT["prs"]
 RTL_LANGS = {"ar", "he", "iw", "fa", "ur", "ku", "sd", "ug", "prs", "ps", "dv", "syr"}
 
 # Top-to-bottom languages that use the vertical left/right post-panic date & time layout.
-VERTICAL_CLOCK_LANGS = {"ja", "zh", "ko", "mn", "vi", "km"}
+VERTICAL_CLOCK_LANGS = set()  # uniform bottom clock across all languages
 
 UI_TEXT_REGIONAL = {
     "en_gb": {
         "round_over": "MATCH {n} OVER:",
         "round_hdr": "MATCH {n}:",
         "round_total": "MATCH TOTAL",
+        "tie": "DRAW: NEITHER SIDE ADDS TO ITS TOTAL",
     },
     "en_uk": {
         "round_over": "MATCH {n} OVER:",
         "round_hdr": "MATCH {n}:",
         "round_total": "MATCH TOTAL",
+        "tie": "DRAW: NEITHER SIDE ADDS TO ITS TOTAL",
     },
     "fr_ca": {
         "round_over": "CONCOURS {n} TERMINÉ :",
@@ -1154,7 +1329,7 @@ UI_TEXT_REGIONAL = {
         "round_total": "TOTAL CONCOURS",
     },
     "zh_tw": {
-        "locking": "...正在鎖定螢幕...",
+        "locking": "正在鎖定螢幕...",
         "round_over": "第 {n} 戰結束:",
         "round_hdr": "第 {n} 戰:",
         "won": "{side} 獲勝",
@@ -1167,7 +1342,7 @@ UI_TEXT_REGIONAL = {
         "new_game_in": "{s} 秒後開始新遊戲",
     },
     "zh_hk": {
-        "locking": "...正在鎖定螢幕...",
+        "locking": "正在鎖定螢幕...",
         "round_over": "第 {n} 戰結束:",
         "round_hdr": "第 {n} 戰:",
         "won": "{side} 獲勝",
@@ -1180,7 +1355,7 @@ UI_TEXT_REGIONAL = {
         "new_game_in": "{s} 秒後開始新遊戲",
     },
     "zh_mo": {
-        "locking": "...正在鎖定螢幕...",
+        "locking": "正在鎖定螢幕...",
         "round_over": "第 {n} 戰結束:",
         "round_hdr": "第 {n} 戰:",
         "won": "{side} 獲勝",
@@ -1564,7 +1739,11 @@ def _gregorian_locale_date(dt):
     norm = tag.replace("-", "_").lower()
     if norm in ("en_us", "en") or (base == "en" and norm not in ("en_gb", "en_uk", "en_au", "en_nz", "en_ie", "en_za", "en_in")):
         return f"{month_name} {dt.day}, {dt.year:04d}"
-    if base in ("zh", "ja", "ko", "hu", "lt", "mn"):
+    if base == "ko":
+        return f"{dt.year:04d}년 {dt.month}월 {dt.day}일"
+    if base in ("zh", "ja"):
+        return f"{dt.year:04d}年 {dt.month}月 {dt.day}日"
+    if base in ("hu", "lt", "mn"):
         return f"{dt.year:04d} {month_name} {dt.day}"
     if base in ("de", "no", "nb", "nn", "da", "fi", "cs", "sk", "hr", "sl", "et", "lv", "is"):
         return f"{dt.day}. {month_name} {dt.year:04d}"
@@ -1579,7 +1758,7 @@ def _windows_locale_date(dt):
     if pref_cal == "gregorian":
         return _gregorian_locale_date(dt)
     if pref_cal in ("regional", "hebrew"):
-        if pref_cal == "hebrew" or _hud_lang() == "he":
+        if pref_cal == "hebrew" or _system_lang_code() == "he":
             return _hebrew_lunar_date(dt)
     if not IS_WINDOWS:
         return None
@@ -1590,6 +1769,12 @@ def _windows_locale_date(dt):
                 cal_type = str(winreg.QueryValueEx(k, "iCalendarType")[0]).strip()
             if cal_type == "8":
                 return _hebrew_lunar_date(dt)
+            if cal_type == "1":
+                _hl = _system_lang_code()
+                if _hl == "ko":
+                    return f"{dt.year:04d}년 {dt.month}월 {dt.day}일"
+                if _hl in ("ja", "zh"):
+                    return f"{dt.year:04d}年 {dt.month}月 {dt.day}日"
         except Exception:
             pass
     try:
@@ -1607,7 +1792,7 @@ def _windows_locale_date(dt):
         )
         buf = ctypes.create_unicode_buffer(128)
         n = ctypes.windll.kernel32.GetDateFormatEx(
-            None, 0, ctypes.byref(st), "yyyy MMM dd", buf, len(buf), None
+            None, 0, ctypes.byref(st), "yyyy MMMM dd", buf, len(buf), None
         )
         if n > 0 and buf.value.strip():
             return buf.value.strip()
@@ -1631,6 +1816,12 @@ UTC_LABELS = {
     "ca": "TUC",    # Temps universal coordinat
     "gl": "TUC",    # Tempo universal coordinado
     "el": "ΣΠΧ",    # Συντονισμένος Παγκόσμιος Χρόνος
+    "ar": "تعم",  # التوقيت العالمي المنسق
+    "ga": "GMT",  # Ireland / UK
+    "gd": "GMT",  # Scotland / UK
+    "cy": "GMT",    # Wales / UK
+    "en_gb": "GMT", # UK
+    "en_uk": "GMT", # UK
 }
 
 
@@ -1644,7 +1835,10 @@ def _format_gmt_offset(dt, lang="en"):
     sign = "+" if mins >= 0 else "-"
     h, m = divmod(abs(mins), 60)
     label = UTC_LABELS.get(lang, "UTC")
-    return f"{label}{sign}{h}" + (f":{m:02d}" if m else "")
+    num_str = f"{h}" + (f":{m:02d}" if m else "")
+    if any("\u0590" <= ch <= "\u08ff" for ch in label):
+        return f"{num_str}{sign}{label}"
+    return f"{label}{sign}{num_str}"
 
 
 def side_clock_texts(now=None, lang=None):
@@ -1656,8 +1850,11 @@ def side_clock_texts(now=None, lang=None):
           else datetime.datetime.fromtimestamp(now).astimezone())
     win_date = _windows_locale_date(dt) if lang is None else None
     date_str = win_date or f"{dt.year:04d} {_locale_month_abbrev(dt)} {dt.day:02d}"
-    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
-    if code != "en":
+    full_tag = (lang or _system_locale_tag()).split(".")[0].replace("-", "_").lower()
+    code = full_tag.split("_")[0]
+    if full_tag in UTC_LABELS:
+        tz = _format_gmt_offset(dt, full_tag)
+    elif code != "en":
         tz = _format_gmt_offset(dt, code)
     else:
         tz = (dt.tzname() or "").strip()
@@ -1665,7 +1862,8 @@ def side_clock_texts(now=None, lang=None):
             tz = "".join(w[0].upper() for w in tz.split() if w)
         if not tz or len(tz) > 6:
             tz = _format_gmt_offset(dt)
-    time_str = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d} {tz}"
+    hm = f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
+    time_str = f"{tz} {hm}" if is_rtl_lang(code) else f"{hm} {tz}"
     return date_str, time_str
 DIM = "#6a6a6a"
 HUD_RED = "#ff3030"       # icons killed (HUD)
@@ -1956,7 +2154,7 @@ def weekly_table(games, now=None):
         row["t"] = max(row["t"], g["t"])
     rows = sorted(totals.values(), key=lambda r: (-r["score"], r["name"]))
     for r in rows:
-        r["date"] = time.strftime("%b%d", time.gmtime(r["t"])).upper()   # UTC
+        r["date"] = time.strftime("%b%d", time.localtime(r["t"])).upper()   # local time
     return rows[:BOARD_SIZE]
 
 
@@ -2497,13 +2695,204 @@ def linux_desktop_dir(home=None):
     return os.path.join(home, "Desktop")
 
 
-def _desktop_entry_name(path):
+def _desktop_entry_fields(path):
+    """Parse Name and Icon from the [Desktop Entry] section of a .desktop file."""
+    name = None
+    icon = None
+    in_entry = False
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if line.startswith("Name="):
-                    return line[5:].strip()
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("[") and line.endswith("]"):
+                    in_entry = (line == "[Desktop Entry]")
+                    continue
+                if not in_entry:
+                    continue
+                if line.startswith("Name=") and name is None:
+                    name = line[5:].strip()
+                elif line.startswith("Icon=") and icon is None:
+                    icon = line[5:].strip()
+                if name is not None and icon is not None:
+                    break
     except OSError:
+        pass
+    return name, icon
+
+
+def _desktop_entry_name(path):
+    name, _ = _desktop_entry_fields(path)
+    return name
+
+
+def _gsettings_get(schema, key):
+    """Run gsettings get read-only on Linux (Python 3.6+ compatible)."""
+    import subprocess
+    try:
+        res = subprocess.run(
+            ["gsettings", "get", schema, key],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True, timeout=3,
+        )
+        if res.returncode == 0:
+            return res.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def linux_collect_icon_entries():
+    """Collect real Linux desktop items, GNOME Home/Trash, and Dock favorite apps.
+    Returns [(label, kind, icon_spec, source_path)]."""
+    import ast
+    seen = set()
+    entries = []
+
+    def add_entry(label, kind, icon_spec, source_path=None):
+        if not label:
+            return
+        key = label.casefold()
+        if key in seen:
+            return
+        seen.add(key)
+        entries.append((label, kind, icon_spec, source_path))
+
+    # 1. User's Desktop directory
+    desk = linux_desktop_dir()
+    try:
+        names = sorted(os.listdir(desk), key=lambda s: s.casefold())
+    except OSError:
+        names = []
+    for name in names:
+        low = name.lower()
+        if low in HIDDEN_NAMES or name.startswith(".") or name.startswith("~$"):
+            continue
+        path = os.path.join(desk, name)
+        base, ext = os.path.splitext(name)
+        ext = ext.lower()
+        if os.path.isdir(path):
+            add_entry(name, "folder", "folder", path)
+        elif ext == ".desktop":
+            dname, dicon = _desktop_entry_fields(path)
+            add_entry(dname or base, "link", dicon or "application-x-executable", path)
+        elif ext in APP_EXT:
+            add_entry(name, "app", "application-x-executable", path)
+        else:
+            add_entry(name, "doc", "text-x-generic", path)
+
+    # 2. GNOME desktop built-in Home / Trash icons (when enabled)
+    if _gsettings_get("org.gnome.nautilus.desktop", "home-icon-visible") == "true":
+        add_entry("Home", "folder", "user-home", None)
+    if _gsettings_get("org.gnome.nautilus.desktop", "trash-icon-visible") == "true":
+        add_entry("Trash", "bin", "user-trash", None)
+
+    # 3. GNOME Shell / Ubuntu Dock pinned favorite apps
+    fav_raw = _gsettings_get("org.gnome.shell", "favorite-apps")
+    favs = []
+    if fav_raw:
+        try:
+            parsed = ast.literal_eval(fav_raw)
+            if isinstance(parsed, (list, tuple)):
+                favs = [str(x) for x in parsed if isinstance(x, str)]
+        except Exception:
+            favs = []
+    app_dirs = [
+        os.path.join(os.path.expanduser("~"), ".local", "share", "applications"),
+        "/usr/share/applications",
+        "/usr/local/share/applications",
+        "/var/lib/snapd/desktop/applications",
+        "/var/lib/flatpak/exports/share/applications",
+    ]
+    for desktop_id in favs:
+        found = None
+        for d in app_dirs:
+            cand = os.path.join(d, desktop_id)
+            if os.path.isfile(cand):
+                found = cand
+                break
+        if found:
+            dname, dicon = _desktop_entry_fields(found)
+            base = os.path.splitext(desktop_id)[0]
+            add_entry(dname or base, "app", dicon or base, found)
+
+    return entries
+
+
+_GTK_ICON_THEME = None
+_GTK_ICON_INIT = False
+
+
+def linux_load_icon_rgba(icon_spec, size=48):
+    """Resolve a Linux icon name or file path to (w, h, [(r,g,b,a), ...]) at size."""
+    global _GTK_ICON_THEME, _GTK_ICON_INIT
+    if not icon_spec:
+        return None
+    # Tier 1: GTK3 Gtk.IconTheme + GdkPixbuf (handles PNG, SVG, XPM, active theme)
+    if not _GTK_ICON_INIT:
+        _GTK_ICON_INIT = True
+        try:
+            import gi
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import Gtk
+            _GTK_ICON_THEME = Gtk.IconTheme.get_default()
+        except Exception:
+            _GTK_ICON_THEME = None
+
+    if _GTK_ICON_THEME is not None:
+        try:
+            from gi.repository import Gtk, GdkPixbuf
+            pb = None
+            if os.path.isabs(icon_spec) and os.path.isfile(icon_spec):
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_spec, size, size, True)
+            else:
+                name = icon_spec
+                for ext in (".png", ".svg", ".xpm"):
+                    if name.endswith(ext):
+                        name = name[:-len(ext)]
+                for cand in (name, name.lower()):
+                    try:
+                        pb = _GTK_ICON_THEME.load_icon(cand, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                        if pb is not None:
+                            break
+                    except Exception:
+                        pb = None
+            if pb is not None:
+                iw = pb.get_width()
+                ih = pb.get_height()
+                rs = pb.get_rowstride()
+                nc = pb.get_n_channels()
+                raw = pb.get_pixels()
+                px = []
+                for y in range(ih):
+                    row_off = y * rs
+                    for x in range(iw):
+                        o = row_off + x * nc
+                        if nc >= 4:
+                            px.append((raw[o], raw[o + 1], raw[o + 2], raw[o + 3]))
+                        else:
+                            px.append((raw[o], raw[o + 1], raw[o + 2], 255))
+                return (iw, ih, px)
+        except Exception:
+            pass
+
+    # Tier 2: Pillow fallback for direct raster files / /usr/share/pixmaps
+    try:
+        from PIL import Image
+        candidates = []
+        if os.path.isabs(icon_spec):
+            candidates.append(icon_spec)
+        else:
+            for ext in ("", ".png", ".ico", ".xpm"):
+                candidates.append(os.path.join("/usr/share/pixmaps", icon_spec + ext))
+        for p in candidates:
+            if os.path.isfile(p):
+                im = Image.open(p).convert("RGBA")
+                im.thumbnail((size, size), Image.LANCZOS)
+                iw, ih = im.size
+                return (iw, ih, list(im.getdata()))
+    except Exception:
         pass
     return None
 
@@ -3568,7 +3957,7 @@ size = max(24, sh // 18)
 w, h = sw, size * 3
 r.geometry("%dx%d+0+%d" % (w, h, (sh - h) // 2))
 c = tk.Canvas(r, width=w, height=h, bg=key, highlightthickness=0); c.pack()
-import os; f = ("Segoe UI", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "...Locking Screen Now..."
+import os; f = ("Segoe UI", size, "bold"); t = os.environ.get("ASTEROID_LOCK_TEXT") or "Locking Screen Now..."
 items = []
 for dx, dy in ((-3,0),(3,0),(0,-3),(0,3),(-2,-2),(2,2),(-2,2),(2,-2)):
     items.append(c.create_text(w//2+dx, h//2+dy, text=t, font=f, fill="#000000"))
@@ -3933,14 +4322,22 @@ def shell_icon_rgba(spec):
             return None
     except (ValueError, AttributeError):
         return None
-    # premultiplied BGRA -> straight RGBA
-    px = []
+    # Detect premultiplied vs. straight BGRA: in premultiplied BGRA, every
+    # semi-transparent pixel satisfies R, G, B <= A (allowing +/-2 rounding).
+    # IShellItemImageFactory commonly returns straight BGRA; unpremultiplying
+    # straight pixels blows anti-aliased edges up to bright white/cyan.
+    premultiplied = True
     any_alpha = False
     for k in range(w * h):
         b, g, r, a = raw[4 * k:4 * k + 4]
         if a:
             any_alpha = True
-        if 0 < a < 255:
+        if 0 < a < 255 and (r > a + 2 or g > a + 2 or b > a + 2):
+            premultiplied = False
+    px = []
+    for k in range(w * h):
+        b, g, r, a = raw[4 * k:4 * k + 4]
+        if premultiplied and 0 < a < 255:
             r, g, b = min(255, r * 255 // a), min(255, g * 255 // a), min(255, b * 255 // a)
         px.append((r, g, b, a))
     if not any_alpha:
@@ -3965,7 +4362,7 @@ def shell_icon_rgba(spec):
 # Cindy 06:03 UTC Dec 17: saved icon cutouts.  Each finished sprite is kept as a
 # PNG in %LOCALAPPDATA%\\DesktopInvaders\\sprite-cache, named by a SHA-256 of
 # the icon picture and its cell, so a changed icon gets a new cutout by itself.
-SPRITE_CACHE_VERSION = "1"
+SPRITE_CACHE_VERSION = "2"
 
 
 def _sprite_cache_dir():
@@ -4631,6 +5028,8 @@ class DesktopInvaders:
                     stop_lock_flash(self._lock_flash, wait=True)
                 self._lock_flash = None
                 self._lock_flash_shown = True
+        elif IS_LINUX:
+            self._prepare_linux_scene()
         self._build_windows()
         self._build_box()
         self._bind_keys()
@@ -4770,7 +5169,7 @@ class DesktopInvaders:
             return
         # Single window (Linux, or demo anywhere)
         self.game = root
-        snap = self._take_snapshot()
+        snap = None if (IS_LINUX and self.args.background == "black") else self._take_snapshot()
         if self.win_shot is not None and not self.demo:
             try:
                 snap = self.tk.PhotoImage(master=self.root, data=self.win_shot.ppm(), format="ppm")
@@ -4801,7 +5200,7 @@ class DesktopInvaders:
         root.update()
         if snap is None and not self.demo:
             self.canvas.configure(bg="#000000")
-            if not IS_WINDOWS:
+            if not IS_WINDOWS and self.args.background != "black":
                 self._set_alpha(root, self.args.fallback_alpha)
 
     def _demo_close(self):
@@ -5299,6 +5698,37 @@ class DesktopInvaders:
         self.log(f"windows scene: {len(sprites)} real icons, fg {self.fg}, "
                  f"background {self.args.background}")
 
+    def _prepare_linux_scene(self):
+        """Linux: load real desktop + Dock app icon artwork as transparent sprites."""
+        global DRAW_COLOR, TEXT_COLOR
+        if self.args.background == "black":
+            DRAW_COLOR = "#ffffff"
+            TEXT_COLOR = "#ffffff"
+            self.fg = DRAW_COLOR
+        entries = linux_collect_icon_entries()
+        if not entries:
+            return
+        isz = windows_icon_size()  # 48 px on Linux
+        cell_w, cell_h = 84, 88
+        self.label_top = isz + 6
+        positions = self._icon_layout(len(entries))
+        sprites = []
+        for (label, _kind, icon_spec, _src_path), (cx, cy) in zip(entries, positions):
+            rgba = linux_load_icon_rgba(icon_spec, size=isz)
+            if rgba is None:
+                continue
+            iw, ih, _ = rgba
+            icon_x = max(0, (cell_w - iw) // 2)
+            icon_y = 2
+            png = compose_icon_sprite(rgba, cell_w, cell_h, icon_x, icon_y, link=False)
+            x0 = int(cx - cell_w / 2.0)
+            y0 = int(cy - cell_h * 0.38)
+            rect = (x0, y0, x0 + cell_w, y0 + cell_h)
+            sprites.append((label, rect, png, None, True, False))
+        if sprites:
+            self.real_icons = sprites
+            self.log(f"linux scene: {len(sprites)} real icons, background {self.args.background}")
+
     def _find_icons(self):
         theme = self.theme
         if theme == "other":
@@ -5728,7 +6158,8 @@ class DesktopInvaders:
             return
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
-        line2 = _rtl_tk_visual(ui_text("won", side=dname))
+        _dw_ov = {"ko": "하나 이끌어", "ga": "BHUAIGH NA COMHARTHAÍ", "gd": "BHUANNAICH NA COMHARRAN"}.get(_system_lang_code()) if self.theme == "windows" else None
+        line2 = _rtl_tk_visual(_dw_ov if _dw_ov else ui_text("won", side=dname))
         rt_txt = (f"{format_score(self.score_def)} {_rtl_tk_visual(ui_text('round_total'))}"
                   if is_rtl_lang() else f"{ui_text('round_total')} {format_score(self.score_def)}")
         big = min(self.fit_size(line1, big, pw), self.fit_size(line2, big, pw))
@@ -6003,9 +6434,36 @@ class DesktopInvaders:
             csize -= 1
         # Cindy, Dec 16: stat lines 1/4 smaller than the fitted size
         csize = max(6, int(round(csize * 0.75)))
-        line = csize * 1.3
+        _hud_mcache = getattr(self, "_hud_mcache", None)
+        if _hud_mcache is None:
+            _hud_mcache = {}
+            self._hud_mcache = _hud_mcache
+        def _hud_bbox_wh(s, sz):
+            su = s.upper()
+            key_m = (su, sz)
+            cached = _hud_mcache.get(key_m)
+            if cached is not None:
+                return cached
+            try:
+                tmp = vtext(self.canvas, su, -9999, -9999, sz, anchor="nw")
+                bb = self.canvas.bbox(*tmp) if tmp else None
+                for it in tmp:
+                    self.canvas.delete(it)
+                if bb:
+                    res = (float(bb[2] - bb[0]), float(bb[3] - bb[1]))
+                    _hud_mcache[key_m] = res
+                    return res
+            except Exception:
+                pass
+            res = (float(vtext_width(su, sz)), float(sz))
+            _hud_mcache[key_m] = res
+            return res
+        def _hud_measure(s, sz):
+            return _hud_bbox_wh(s, sz)[0]
+        row_h = max((_hud_bbox_wh(t.rpartition(" ")[0], csize)[1] for t in texts), default=float(csize))
+        line = max(csize * 1.35, row_h + 6.0)
         if self.args.background != "black":
-            ribbon_h = max(int(py + 10 + size * 1.45), int(py + 3 + line * 2 + csize * 0.65))
+            ribbon_h = max(int(py + 10 + size * 1.45), int(py + 3 + line * 2 + row_h * 0.35))
             rib = getattr(self, "_hud_top_ribbon", None)
             if rib is None or force:
                 if rib is not None:
@@ -6029,14 +6487,15 @@ class DesktopInvaders:
         inset = pw * 140.0 / 1440.0
         gap_px = 8.0
         left_side, right_side = ("win", "ufo") if rtl else ("ufo", "win")
-        left_limit = want[left_k][1] - vtext_width(want[left_k][0], size) / 2.0
-        right_limit = want[right_k][1] + vtext_width(want[right_k][0], size) / 2.0
+        left_limit = want[left_k][1] - _hud_measure(want[left_k][0], size) / 2.0
+        right_limit = want[right_k][1] + _hud_measure(want[right_k][0], size) / 2.0
+        col_gap = max(18.0, _hud_measure("   ", csize))
         def _side_cols(side_key):
             parts = [t.rpartition(" ") for t, _ in pairs[side_key]]
-            mw = max(vtext_width(w + " ", csize) for w, _, _ in parts)
-            mn = max(vtext_width(n + " ", csize) for _, _, n in parts)
-            mn_bare = max(vtext_width(n, csize) for _, _, n in parts)
-            mw_bare = max(vtext_width(w, csize) for w, _, _ in parts)
+            mw_bare = max(_hud_measure(w, csize) for w, _, _ in parts)
+            mn_bare = max(_hud_measure(n, csize) for _, _, n in parts)
+            mw = mw_bare + col_gap
+            mn = mn_bare + col_gap
             return mw, mn, mw_bare, mn_bare
 
         lmw, lmn, lmw_b, lmn_b = _side_cols(left_side)
@@ -6164,7 +6623,8 @@ class DesktopInvaders:
             line = f"{d_disp}    {ttext}"
             max_w_px = max(24, int(round(pw * 0.88 / (max(1, len(line)) * 0.62))))
             font_px = min(target_px, max_w_px)
-            font = (fam, -font_px)
+            _clk_bold = _locale_uses_system_font()
+            font = (fam, -font_px, "bold") if _clk_bold else (fam, -font_px)
             margin = max(24, int(round(font_px * 0.72)))
             cx = px + pw * 0.50
             by = py + ph - margin
@@ -6182,7 +6642,7 @@ class DesktopInvaders:
                             px, by - font_px * 0.68, px + pw, py + ph,
                             fill="#000000", outline="", tags=("side_clock_bg",))
                     try:
-                        fnt = tkfont.Font(root=self.root, family=fam, size=-font_px)
+                        fnt = tkfont.Font(root=self.root, family=fam, size=-font_px, weight=("bold" if _clk_bold else "normal"))
                         tw = fnt.measure(ttext)
                         dw = fnt.measure(d_disp)
                         gw = fnt.measure("    ")
@@ -7899,9 +8359,10 @@ def self_test():
           and format_score(0, ",") == "0"
           and "," in VFONT)
     check("full localization (Locking Screen, Russian, Arabic RTL, Hebrew RTL, Mongolian, Inuktitut, Kalaallisut)",
-          ui_text("locking", "fr") == "...Verrouillage de l'écran..."
-          and ui_text("locking", "de") == "...Bildschirm wird gesperrt..."
-          and ui_text("locking", "ru") == "...Блокировка экрана..."
+          ui_text("locking", "fr") == "Verrouillage de l'écran..."
+          and ui_text("locking", "de") == "Bildschirm wird gesperrt..."
+          and ui_text("locking", "ru") == "Блокировка экрана..."
+          and not any(v["locking"].startswith((".", "…")) for v in UI_TEXT.values())
           and is_rtl_lang("ar") and is_rtl_lang("he") and not is_rtl_lang("ru")
           and "قفل الشاشة" in ui_text("locking", "ar")
           and "נועל את המסך" in ui_text("locking", "he")
@@ -7920,9 +8381,12 @@ def self_test():
           and "קרב" in ui_text("round_over", "he", n=1)
           and "نبرد" in ui_text("round_over", "fa", n=1)
           and is_rtl_lang("fa") and is_rtl_lang("ur") and is_rtl_lang("ku")
-          and all(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
+          and not any(is_vertical_clock_lang(c) for c in ("ja", "zh", "ko", "mn", "vi", "km"))
+          and HUD_WORDS["ko"]["ufo"] == "비행접시"
+          and HUD_WORDS["ja"]["ufo"] == "円盤"
           and not is_vertical_clock_lang("de")
-          and "UTC" in side_clock_texts(lang="de")[1])
+          and "UTC" in side_clock_texts(lang="de")[1]
+          and "تعم" in side_clock_texts(lang="ar")[1])
     print("\nAll checks passed." if not failures else f"\n{len(failures)} check(s) FAILED.")
     return 0 if not failures else 1
 
@@ -7975,13 +8439,115 @@ $l.Save()
 """
 
 
+def _install_shortcuts_linux():
+    """Linux/Ubuntu: install Asteroids A, Asteroids B, and Settings .desktop
+    launchers into ~/.local/share/applications, ~/Desktop, and ~/Downloads,
+    converting .ico files to PNG icons when present."""
+    import shutil
+    import subprocess
+    script = os.path.abspath(__file__)
+    folder = os.path.dirname(script)
+    home = os.path.expanduser("~")
+    py = sys.executable or shutil.which("python3") or "/usr/bin/python3"
+
+    icon_dir = os.path.join(home, ".local", "share", "icons", "asteroid-invaders")
+    os.makedirs(icon_dir, exist_ok=True)
+
+    def ensure_png_icon(ico_names, out_name):
+        out_path = os.path.join(icon_dir, out_name)
+        for nm in ico_names:
+            cand = os.path.join(folder, nm)
+            if os.path.isfile(cand):
+                if cand.lower().endswith(".png"):
+                    shutil.copy2(cand, out_path)
+                    return out_path
+                try:
+                    from PIL import Image
+                    im = Image.open(cand).convert("RGBA")
+                    im.save(out_path, "PNG")
+                    return out_path
+                except Exception:
+                    pass
+        return out_path if os.path.isfile(out_path) else "applications-games"
+
+    icon_a = ensure_png_icon(("Asteroids A.ico", "asteroids_sc.ico", "asteroids-a.png"), "asteroids-a.png")
+    icon_b = ensure_png_icon(("Asteroids B.ico", "asteroids_saucer.ico", "asteroids-b.png"), "asteroids-b.png")
+
+    entries = [
+        ("Asteroids A", "Asteroid Invaders A (Earth): plays over your desktop.",
+         "Asteroid_Invaders_on_Earth_A.py", "", icon_a),
+        ("Asteroids B", "Asteroid Invaders B (Space): plays against black space.",
+         "Asteroid_Invaders_in_Space_B.py", " --background black", icon_b),
+    ]
+    settings_py = os.path.join(folder, "Asteroid_Invaders_Settings.py")
+    if os.path.isfile(settings_py):
+        entries.append((
+            "Asteroid Invaders Settings",
+            "Configure Asteroid Invaders language, calendar, and background.",
+            "Asteroid_Invaders_Settings.py", "", "preferences-system",
+        ))
+
+    desktop = linux_desktop_dir(home)
+    apps_dir = os.path.join(home, ".local", "share", "applications")
+    downloads = os.path.join(home, "Downloads")
+    os.makedirs(apps_dir, exist_ok=True)
+    backup_dir = os.path.join(home, ".local", "share", "DesktopInvaders", "shortcut-backups")
+    stamp = time.strftime("%Y%m%d-%H%M%SZ", time.gmtime())
+
+    made = 0
+    for place in (apps_dir, desktop, downloads):
+        if not os.path.isdir(place):
+            print(f"Skipped {place} (folder not found).")
+            continue
+        for name, comment, fname, extra, icon_ref in entries:
+            target = os.path.join(folder, fname)
+            if not os.path.isfile(target):
+                target = script
+            exec_cmd = f'"{py}" "{target}"{extra}'
+            content = (
+                "[Desktop Entry]\n"
+                "Version=1.0\n"
+                "Type=Application\n"
+                f"Name={name}\n"
+                f"Comment={comment}\n"
+                f"Exec={exec_cmd}\n"
+                f"Icon={icon_ref}\n"
+                "Terminal=false\n"
+                "Categories=Game;Utility;\n"
+            )
+            out_file = os.path.join(place, name + ".desktop")
+            if os.path.exists(out_file):
+                os.makedirs(backup_dir, exist_ok=True)
+                bak = os.path.join(backup_dir, f"{name}.{stamp}.desktop")
+                try:
+                    shutil.move(out_file, bak)
+                except OSError:
+                    pass
+            with open(out_file, "w", encoding="utf-8") as fh:
+                fh.write(content)
+            os.chmod(out_file, 0o755)
+            if place == desktop:
+                try:
+                    subprocess.run(
+                        ["gio", "set", out_file, "metadata::trusted", "true"],
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3,
+                    )
+                except Exception:
+                    pass
+            made += 1
+            print(f"Installed {out_file}")
+    return 0 if made else 1
+
+
 def install_shortcuts():
     """Windows only: make 'Asteroids A' (your desktop) and 'Asteroids B' (black
     space) shortcuts on the desktop and in Downloads.  An existing shortcut with
     the same name is moved to %LOCALAPPDATA%\\DesktopInvaders\\shortcut-backups
     first, never deleted."""
+    if IS_LINUX:
+        return _install_shortcuts_linux()
     if not IS_WINDOWS:
-        print("--install-shortcuts works on Windows only.")
+        print("--install-shortcuts works on Windows and Linux only.")
         return 1
     import shutil
     import subprocess

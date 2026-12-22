@@ -724,6 +724,23 @@ Modification log
        white/cyan halo.
      - Bumped `SPRITE_CACHE_VERSION` from `"1"` to `"2"` so cached icon
        sprites regenerate cleanly with the fixed alpha decoding.
+2026-12-22 14:15 UTC
+109. Linux/Ubuntu real icon artwork, Space (B) backdrop, and launcher setup:
+     - Added `linux_collect_icon_entries()` and `linux_load_icon_rgba()` to
+       collect real desktop items, GNOME Home/Trash icons (when enabled),
+       and Ubuntu Dock / GNOME Shell pinned apps (`favorite-apps`), loading
+       actual icon artwork via GTK3 (`Gtk.IconTheme` / `GdkPixbuf`) with
+       a Pillow fallback instead of generic placeholder vector shapes.
+     - Added `_prepare_linux_scene()` so Linux renders real transparent
+       icon sprites via `compose_icon_sprite()` on both Earth (A) and
+       Space (B), and fixed `_build_windows()` so `--background black` on
+       Linux renders solid opaque black space without taking a dimmed
+       desktop snapshot.
+     - Extended `--install-shortcuts` to support Linux/Ubuntu: converts
+       `Asteroids A.ico` / `Asteroids B.ico` to PNG icons under
+       `~/.local/share/icons/asteroid-invaders/` and installs `.desktop`
+       launchers for Asteroids A, Asteroids B, and Settings in
+       `~/.local/share/applications/`, `~/Desktop/`, and `~/Downloads/`.
 
 What you see
 ------------
@@ -2678,13 +2695,204 @@ def linux_desktop_dir(home=None):
     return os.path.join(home, "Desktop")
 
 
-def _desktop_entry_name(path):
+def _desktop_entry_fields(path):
+    """Parse Name and Icon from the [Desktop Entry] section of a .desktop file."""
+    name = None
+    icon = None
+    in_entry = False
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if line.startswith("Name="):
-                    return line[5:].strip()
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("[") and line.endswith("]"):
+                    in_entry = (line == "[Desktop Entry]")
+                    continue
+                if not in_entry:
+                    continue
+                if line.startswith("Name=") and name is None:
+                    name = line[5:].strip()
+                elif line.startswith("Icon=") and icon is None:
+                    icon = line[5:].strip()
+                if name is not None and icon is not None:
+                    break
     except OSError:
+        pass
+    return name, icon
+
+
+def _desktop_entry_name(path):
+    name, _ = _desktop_entry_fields(path)
+    return name
+
+
+def _gsettings_get(schema, key):
+    """Run gsettings get read-only on Linux (Python 3.6+ compatible)."""
+    import subprocess
+    try:
+        res = subprocess.run(
+            ["gsettings", "get", schema, key],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True, timeout=3,
+        )
+        if res.returncode == 0:
+            return res.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def linux_collect_icon_entries():
+    """Collect real Linux desktop items, GNOME Home/Trash, and Dock favorite apps.
+    Returns [(label, kind, icon_spec, source_path)]."""
+    import ast
+    seen = set()
+    entries = []
+
+    def add_entry(label, kind, icon_spec, source_path=None):
+        if not label:
+            return
+        key = label.casefold()
+        if key in seen:
+            return
+        seen.add(key)
+        entries.append((label, kind, icon_spec, source_path))
+
+    # 1. User's Desktop directory
+    desk = linux_desktop_dir()
+    try:
+        names = sorted(os.listdir(desk), key=lambda s: s.casefold())
+    except OSError:
+        names = []
+    for name in names:
+        low = name.lower()
+        if low in HIDDEN_NAMES or name.startswith(".") or name.startswith("~$"):
+            continue
+        path = os.path.join(desk, name)
+        base, ext = os.path.splitext(name)
+        ext = ext.lower()
+        if os.path.isdir(path):
+            add_entry(name, "folder", "folder", path)
+        elif ext == ".desktop":
+            dname, dicon = _desktop_entry_fields(path)
+            add_entry(dname or base, "link", dicon or "application-x-executable", path)
+        elif ext in APP_EXT:
+            add_entry(name, "app", "application-x-executable", path)
+        else:
+            add_entry(name, "doc", "text-x-generic", path)
+
+    # 2. GNOME desktop built-in Home / Trash icons (when enabled)
+    if _gsettings_get("org.gnome.nautilus.desktop", "home-icon-visible") == "true":
+        add_entry("Home", "folder", "user-home", None)
+    if _gsettings_get("org.gnome.nautilus.desktop", "trash-icon-visible") == "true":
+        add_entry("Trash", "bin", "user-trash", None)
+
+    # 3. GNOME Shell / Ubuntu Dock pinned favorite apps
+    fav_raw = _gsettings_get("org.gnome.shell", "favorite-apps")
+    favs = []
+    if fav_raw:
+        try:
+            parsed = ast.literal_eval(fav_raw)
+            if isinstance(parsed, (list, tuple)):
+                favs = [str(x) for x in parsed if isinstance(x, str)]
+        except Exception:
+            favs = []
+    app_dirs = [
+        os.path.join(os.path.expanduser("~"), ".local", "share", "applications"),
+        "/usr/share/applications",
+        "/usr/local/share/applications",
+        "/var/lib/snapd/desktop/applications",
+        "/var/lib/flatpak/exports/share/applications",
+    ]
+    for desktop_id in favs:
+        found = None
+        for d in app_dirs:
+            cand = os.path.join(d, desktop_id)
+            if os.path.isfile(cand):
+                found = cand
+                break
+        if found:
+            dname, dicon = _desktop_entry_fields(found)
+            base = os.path.splitext(desktop_id)[0]
+            add_entry(dname or base, "app", dicon or base, found)
+
+    return entries
+
+
+_GTK_ICON_THEME = None
+_GTK_ICON_INIT = False
+
+
+def linux_load_icon_rgba(icon_spec, size=48):
+    """Resolve a Linux icon name or file path to (w, h, [(r,g,b,a), ...]) at size."""
+    global _GTK_ICON_THEME, _GTK_ICON_INIT
+    if not icon_spec:
+        return None
+    # Tier 1: GTK3 Gtk.IconTheme + GdkPixbuf (handles PNG, SVG, XPM, active theme)
+    if not _GTK_ICON_INIT:
+        _GTK_ICON_INIT = True
+        try:
+            import gi
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import Gtk
+            _GTK_ICON_THEME = Gtk.IconTheme.get_default()
+        except Exception:
+            _GTK_ICON_THEME = None
+
+    if _GTK_ICON_THEME is not None:
+        try:
+            from gi.repository import Gtk, GdkPixbuf
+            pb = None
+            if os.path.isabs(icon_spec) and os.path.isfile(icon_spec):
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_spec, size, size, True)
+            else:
+                name = icon_spec
+                for ext in (".png", ".svg", ".xpm"):
+                    if name.endswith(ext):
+                        name = name[:-len(ext)]
+                for cand in (name, name.lower()):
+                    try:
+                        pb = _GTK_ICON_THEME.load_icon(cand, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                        if pb is not None:
+                            break
+                    except Exception:
+                        pb = None
+            if pb is not None:
+                iw = pb.get_width()
+                ih = pb.get_height()
+                rs = pb.get_rowstride()
+                nc = pb.get_n_channels()
+                raw = pb.get_pixels()
+                px = []
+                for y in range(ih):
+                    row_off = y * rs
+                    for x in range(iw):
+                        o = row_off + x * nc
+                        if nc >= 4:
+                            px.append((raw[o], raw[o + 1], raw[o + 2], raw[o + 3]))
+                        else:
+                            px.append((raw[o], raw[o + 1], raw[o + 2], 255))
+                return (iw, ih, px)
+        except Exception:
+            pass
+
+    # Tier 2: Pillow fallback for direct raster files / /usr/share/pixmaps
+    try:
+        from PIL import Image
+        candidates = []
+        if os.path.isabs(icon_spec):
+            candidates.append(icon_spec)
+        else:
+            for ext in ("", ".png", ".ico", ".xpm"):
+                candidates.append(os.path.join("/usr/share/pixmaps", icon_spec + ext))
+        for p in candidates:
+            if os.path.isfile(p):
+                im = Image.open(p).convert("RGBA")
+                im.thumbnail((size, size), Image.LANCZOS)
+                iw, ih = im.size
+                return (iw, ih, list(im.getdata()))
+    except Exception:
         pass
     return None
 
@@ -4820,6 +5028,8 @@ class DesktopInvaders:
                     stop_lock_flash(self._lock_flash, wait=True)
                 self._lock_flash = None
                 self._lock_flash_shown = True
+        elif IS_LINUX:
+            self._prepare_linux_scene()
         self._build_windows()
         self._build_box()
         self._bind_keys()
@@ -4959,7 +5169,7 @@ class DesktopInvaders:
             return
         # Single window (Linux, or demo anywhere)
         self.game = root
-        snap = self._take_snapshot()
+        snap = None if (IS_LINUX and self.args.background == "black") else self._take_snapshot()
         if self.win_shot is not None and not self.demo:
             try:
                 snap = self.tk.PhotoImage(master=self.root, data=self.win_shot.ppm(), format="ppm")
@@ -4990,7 +5200,7 @@ class DesktopInvaders:
         root.update()
         if snap is None and not self.demo:
             self.canvas.configure(bg="#000000")
-            if not IS_WINDOWS:
+            if not IS_WINDOWS and self.args.background != "black":
                 self._set_alpha(root, self.args.fallback_alpha)
 
     def _demo_close(self):
@@ -5487,6 +5697,37 @@ class DesktopInvaders:
             self.win_shot = clean
         self.log(f"windows scene: {len(sprites)} real icons, fg {self.fg}, "
                  f"background {self.args.background}")
+
+    def _prepare_linux_scene(self):
+        """Linux: load real desktop + Dock app icon artwork as transparent sprites."""
+        global DRAW_COLOR, TEXT_COLOR
+        if self.args.background == "black":
+            DRAW_COLOR = "#ffffff"
+            TEXT_COLOR = "#ffffff"
+            self.fg = DRAW_COLOR
+        entries = linux_collect_icon_entries()
+        if not entries:
+            return
+        isz = windows_icon_size()  # 48 px on Linux
+        cell_w, cell_h = 84, 88
+        self.label_top = isz + 6
+        positions = self._icon_layout(len(entries))
+        sprites = []
+        for (label, _kind, icon_spec, _src_path), (cx, cy) in zip(entries, positions):
+            rgba = linux_load_icon_rgba(icon_spec, size=isz)
+            if rgba is None:
+                continue
+            iw, ih, _ = rgba
+            icon_x = max(0, (cell_w - iw) // 2)
+            icon_y = 2
+            png = compose_icon_sprite(rgba, cell_w, cell_h, icon_x, icon_y, link=False)
+            x0 = int(cx - cell_w / 2.0)
+            y0 = int(cy - cell_h * 0.38)
+            rect = (x0, y0, x0 + cell_w, y0 + cell_h)
+            sprites.append((label, rect, png, None, True, False))
+        if sprites:
+            self.real_icons = sprites
+            self.log(f"linux scene: {len(sprites)} real icons, background {self.args.background}")
 
     def _find_icons(self):
         theme = self.theme
@@ -8198,13 +8439,115 @@ $l.Save()
 """
 
 
+def _install_shortcuts_linux():
+    """Linux/Ubuntu: install Asteroids A, Asteroids B, and Settings .desktop
+    launchers into ~/.local/share/applications, ~/Desktop, and ~/Downloads,
+    converting .ico files to PNG icons when present."""
+    import shutil
+    import subprocess
+    script = os.path.abspath(__file__)
+    folder = os.path.dirname(script)
+    home = os.path.expanduser("~")
+    py = sys.executable or shutil.which("python3") or "/usr/bin/python3"
+
+    icon_dir = os.path.join(home, ".local", "share", "icons", "asteroid-invaders")
+    os.makedirs(icon_dir, exist_ok=True)
+
+    def ensure_png_icon(ico_names, out_name):
+        out_path = os.path.join(icon_dir, out_name)
+        for nm in ico_names:
+            cand = os.path.join(folder, nm)
+            if os.path.isfile(cand):
+                if cand.lower().endswith(".png"):
+                    shutil.copy2(cand, out_path)
+                    return out_path
+                try:
+                    from PIL import Image
+                    im = Image.open(cand).convert("RGBA")
+                    im.save(out_path, "PNG")
+                    return out_path
+                except Exception:
+                    pass
+        return out_path if os.path.isfile(out_path) else "applications-games"
+
+    icon_a = ensure_png_icon(("Asteroids A.ico", "asteroids_sc.ico", "asteroids-a.png"), "asteroids-a.png")
+    icon_b = ensure_png_icon(("Asteroids B.ico", "asteroids_saucer.ico", "asteroids-b.png"), "asteroids-b.png")
+
+    entries = [
+        ("Asteroids A", "Asteroid Invaders A (Earth): plays over your desktop.",
+         "Asteroid_Invaders_on_Earth_A.py", "", icon_a),
+        ("Asteroids B", "Asteroid Invaders B (Space): plays against black space.",
+         "Asteroid_Invaders_in_Space_B.py", " --background black", icon_b),
+    ]
+    settings_py = os.path.join(folder, "Asteroid_Invaders_Settings.py")
+    if os.path.isfile(settings_py):
+        entries.append((
+            "Asteroid Invaders Settings",
+            "Configure Asteroid Invaders language, calendar, and background.",
+            "Asteroid_Invaders_Settings.py", "", "preferences-system",
+        ))
+
+    desktop = linux_desktop_dir(home)
+    apps_dir = os.path.join(home, ".local", "share", "applications")
+    downloads = os.path.join(home, "Downloads")
+    os.makedirs(apps_dir, exist_ok=True)
+    backup_dir = os.path.join(home, ".local", "share", "DesktopInvaders", "shortcut-backups")
+    stamp = time.strftime("%Y%m%d-%H%M%SZ", time.gmtime())
+
+    made = 0
+    for place in (apps_dir, desktop, downloads):
+        if not os.path.isdir(place):
+            print(f"Skipped {place} (folder not found).")
+            continue
+        for name, comment, fname, extra, icon_ref in entries:
+            target = os.path.join(folder, fname)
+            if not os.path.isfile(target):
+                target = script
+            exec_cmd = f'"{py}" "{target}"{extra}'
+            content = (
+                "[Desktop Entry]\n"
+                "Version=1.0\n"
+                "Type=Application\n"
+                f"Name={name}\n"
+                f"Comment={comment}\n"
+                f"Exec={exec_cmd}\n"
+                f"Icon={icon_ref}\n"
+                "Terminal=false\n"
+                "Categories=Game;Utility;\n"
+            )
+            out_file = os.path.join(place, name + ".desktop")
+            if os.path.exists(out_file):
+                os.makedirs(backup_dir, exist_ok=True)
+                bak = os.path.join(backup_dir, f"{name}.{stamp}.desktop")
+                try:
+                    shutil.move(out_file, bak)
+                except OSError:
+                    pass
+            with open(out_file, "w", encoding="utf-8") as fh:
+                fh.write(content)
+            os.chmod(out_file, 0o755)
+            if place == desktop:
+                try:
+                    subprocess.run(
+                        ["gio", "set", out_file, "metadata::trusted", "true"],
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3,
+                    )
+                except Exception:
+                    pass
+            made += 1
+            print(f"Installed {out_file}")
+    return 0 if made else 1
+
+
 def install_shortcuts():
     """Windows only: make 'Asteroids A' (your desktop) and 'Asteroids B' (black
     space) shortcuts on the desktop and in Downloads.  An existing shortcut with
     the same name is moved to %LOCALAPPDATA%\\DesktopInvaders\\shortcut-backups
     first, never deleted."""
+    if IS_LINUX:
+        return _install_shortcuts_linux()
     if not IS_WINDOWS:
-        print("--install-shortcuts works on Windows only.")
+        print("--install-shortcuts works on Windows and Linux only.")
         return 1
     import shutil
     import subprocess

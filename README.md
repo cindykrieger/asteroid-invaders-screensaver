@@ -23,6 +23,7 @@ For further programs and details, see [github.com/cindykrieger](https://github.c
 - **Rounds.** Each round plays for up to 14 minutes. A round ends early when either side wins, with a two-line banner such as "ROUND 7 OVER:" over "UFO WON" or "WIN WON". The leaderboard shows for one minute after every 14-minute round ("GAME TIME OVER") and right at the end of every fifth short round ("GAME OVER"). Rounds are numbered from 1 each time the game starts. Scores are only ever added, so it is never a zero-sum game. High scores are kept in `%APPDATA%\DesktopInvaders\scores.json`.
 - **Saved icon cutouts.** The first time the game sees an icon it makes a clean cutout from the icon's own Windows picture and saves it in `%LOCALAPPDATA%\DesktopInvaders\sprite-cache`. Later runs reuse it; a changed icon gets a fresh cutout.
 - **Try it in a window.** `pythonw Asteroid_Invaders_on_Earth_A.py --demo` runs it in a window without locking.
+- **Linux / Ubuntu setup.** Put `Asteroid_Invaders_on_Earth_A.py`, `Asteroid_Invaders_in_Space_B.py`, `Asteroid_Invaders_Settings.py`, `Asteroids A.ico`, and `Asteroids B.ico` in one folder, ensure `python3-tk` is installed (`sudo apt install python3-tk`), and run `python3 Asteroid_Invaders_on_Earth_A.py --install-shortcuts` once. It converts the `.ico` files to PNG icons under `~/.local/share/icons/asteroid-invaders/` and creates `.desktop` launchers for **Asteroids A**, **Asteroids B**, and **Asteroid Invaders Settings** in `~/.local/share/applications/`, `~/Desktop/`, and `~/Downloads/`. On Ubuntu/GNOME, the screensaver loads real icon artwork from your desktop, GNOME Home/Trash, and Ubuntu Dock pinned apps.
 
 ## Videos
 
@@ -410,6 +411,12 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 14:15 UTC (Entry 109)
+- Linux/Ubuntu real icon artwork, Space (B) backdrop, and launcher setup:
+  - Added `linux_collect_icon_entries()` and `linux_load_icon_rgba()` to collect real desktop items, GNOME Home/Trash icons (when enabled), and Ubuntu Dock / GNOME Shell pinned apps (`favorite-apps`), loading actual icon artwork via GTK3 (`Gtk.IconTheme` / `GdkPixbuf`) with a Pillow fallback instead of generic placeholder shapes.
+  - Added `_prepare_linux_scene()` so Linux renders real transparent icon sprites on both Earth (A) and Space (B), and fixed `_build_windows()` so `--background black` on Linux renders solid opaque black space without taking a dimmed desktop snapshot.
+  - Extended `--install-shortcuts` to support Linux/Ubuntu: converts `Asteroids A.ico` / `Asteroids B.ico` to PNG icons under `~/.local/share/icons/asteroid-invaders/` and installs `.desktop` launchers for Asteroids A, Asteroids B, and Settings in `~/.local/share/applications/`, `~/Desktop/`, and `~/Downloads/`.
+
 ### 2026-12-19 17:18 UTC (Entry 108)
 - Desktop icon alpha-halo fix (`shell_icon_rgba` + `SPRITE_CACHE_VERSION`):
   - Auto-detected straight vs. premultiplied BGRA in `shell_icon_rgba()` before unpremultiplying semi-transparent pixels (`0 < a < 255`), preventing anti-aliased outer edges (such as the OpenOffice icon on a solid black background) from blowing up into a bright white/cyan halo.
@@ -454,8 +461,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `c99a71f63cedd90c02b26111d01b32dbb849aa4ab3964feac5efae7163006168` |
-| `Asteroid_Invaders_in_Space_B.py` | `71392a4755e375325e531a5c3bef6d06173da68fccc9f9f02cf0162eea590698` |
+| `Asteroid_Invaders_on_Earth_A.py` | `17064bdfd988ff18eaf488b8390df05bb4aea6b630dfdf3dc912b00c1cce7f6b` |
+| `Asteroid_Invaders_in_Space_B.py` | `17064bdfd988ff18eaf488b8390df05bb4aea6b630dfdf3dc912b00c1cce7f6b` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
