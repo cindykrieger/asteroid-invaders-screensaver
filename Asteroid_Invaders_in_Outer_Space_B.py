@@ -775,6 +775,15 @@ Modification log
      - Restored `update_side_clock()` so the bottom date/time ribbon stays
        hidden until after the icons panic on Linux, matching Windows, while
        keeping the bottom clearance in `_icon_layout()`.
+2026-12-22 14:53 UTC
+114. Linux Version A live moving background support (Hypertorus):
+     - Added `_init_linux_live_bg()`, `_capture_linux_live_bg_frame()`, and
+       `_update_linux_live_bg()` (Linux `--background desktop` only; Windows
+       and Space B unchanged). When a live desktop background window
+       (`Hypertorus Background`) is running on X11, Version A streams live
+       frames (~15 fps) onto its canvas backdrop so the curves stay moving
+       behind the icons, vessels, and UFOs instead of freezing on a single
+       desktop snapshot.
 
 What you see
 ------------
@@ -5069,6 +5078,9 @@ class DesktopInvaders:
         self._grab_active = False
         self.frame_ms = max(10, int(1000 / max(5, args.fps)))
         self.bg_photo = None
+        self._linux_live_bg_win = None
+        self._linux_live_bg_item = None
+        self._linux_live_bg_next_t = 0.0
         if IS_WINDOWS:
             try:
                 self.win_api = WindowsAPI()
@@ -5273,7 +5285,12 @@ class DesktopInvaders:
             return
         # Single window (Linux, or demo anywhere)
         self.game = root
-        snap = None if (IS_LINUX and self.args.background == "black") else self._take_snapshot()
+        if IS_LINUX and self.args.background == "black":
+            snap = None
+        elif IS_LINUX and self._linux_live_bg_win is not None:
+            snap = self._capture_linux_live_bg_frame(w, h)
+        else:
+            snap = self._take_snapshot()
         if self.win_shot is not None and not self.demo:
             try:
                 snap = self.tk.PhotoImage(master=self.root, data=self.win_shot.ppm(), format="ppm")
@@ -5296,7 +5313,7 @@ class DesktopInvaders:
         self.canvas.pack(fill="both", expand=True)
         if snap is not None:
             self.bg_photo = snap
-            self.canvas.create_image(0, 0, anchor="nw", image=snap, tags=("bg",))
+            self._linux_live_bg_item = self.canvas.create_image(0, 0, anchor="nw", image=snap, tags=("bg",))
             self.log("backdrop: desktop snapshot")
         else:
             self.log("backdrop: none (dimmed see-through)" if not self.demo else "backdrop: dark")
@@ -5809,6 +5826,12 @@ class DesktopInvaders:
             DRAW_COLOR = "#ffffff"
             TEXT_COLOR = "#ffffff"
             self.fg = DRAW_COLOR
+        elif self.args.background == "desktop":
+            self._init_linux_live_bg()
+            if self._linux_live_bg_win is not None:
+                # Hypertorus renders bright curves over black; use white ships so they stay crisp.
+                DRAW_COLOR = "#ffffff"
+                self.fg = DRAW_COLOR
         entries = linux_collect_icon_entries()
         if not entries:
             return
@@ -5832,6 +5855,90 @@ class DesktopInvaders:
         if sprites:
             self.real_icons = sprites
             self.log(f"linux scene: {len(sprites)} real icons, background {self.args.background}")
+
+    def _init_linux_live_bg(self):
+        """Linux Version A: detect a running live X11 background window (e.g. Hypertorus Background)."""
+        if not IS_LINUX or self.args.background != "desktop":
+            return
+        try:
+            import subprocess
+            out = subprocess.check_output(
+                ["xwininfo", "-root", "-tree"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                universal_newlines=True, timeout=2,
+            )
+        except Exception:
+            try:
+                import subprocess
+                out = subprocess.check_output(
+                    ["xwininfo", "-root", "-tree"],
+                    stderr=subprocess.PIPE, universal_newlines=True, timeout=2,
+                )
+            except Exception:
+                return
+        xid = None
+        for line in out.splitlines():
+            if "Hypertorus Background" in line:
+                try:
+                    xid = int(line.strip().split()[0], 16)
+                    break
+                except Exception:
+                    pass
+        if xid is None:
+            return
+        try:
+            import gi
+            gi.require_version("Gdk", "3.0")
+            gi.require_version("GdkX11", "3.0")
+            from gi.repository import Gdk, GdkX11
+            disp = Gdk.Display.get_default()
+            if disp is not None:
+                self._linux_live_bg_win = GdkX11.X11Window.foreign_new_for_display(disp, xid)
+                self.log("linux live background attached: Hypertorus Background ({})".format(hex(xid)))
+        except Exception:
+            self._linux_live_bg_win = None
+
+    def _capture_linux_live_bg_frame(self, target_w=None, target_h=None):
+        """Capture one live frame from the attached Linux background X11 window as a Tk PhotoImage."""
+        win = self._linux_live_bg_win
+        if win is None:
+            return None
+        try:
+            from gi.repository import Gdk
+            from PIL import Image, ImageTk
+            ww, hh = win.get_width(), win.get_height()
+            if ww <= 0 or hh <= 0:
+                return None
+            pb = Gdk.pixbuf_get_from_window(win, 0, 0, ww, hh)
+            if pb is None:
+                return None
+            n_ch = pb.get_n_channels()
+            mode = "RGBA" if (n_ch == 4 and pb.get_has_alpha()) else "RGB"
+            im = Image.frombytes(mode, (pb.get_width(), pb.get_height()), pb.get_pixels(), "raw", mode, pb.get_rowstride())
+            if mode == "RGBA":
+                im = im.convert("RGB")
+            if target_w and target_h and (im.width != target_w or im.height != target_h):
+                im = im.resize((target_w, target_h), Image.BILINEAR)
+            return ImageTk.PhotoImage(im, master=self.root)
+        except Exception:
+            return None
+
+    def _update_linux_live_bg(self, now):
+        """Refresh the Linux Version A canvas backdrop (~15 fps) from the live moving background."""
+        if self._linux_live_bg_win is None or self._linux_live_bg_item is None:
+            return
+        if now < self._linux_live_bg_next_t:
+            return
+        self._linux_live_bg_next_t = now + 0.065
+        try:
+            cw = int(self.canvas.winfo_width()) or self.bounds[2]
+            ch = int(self.canvas.winfo_height()) or self.bounds[3]
+            frame = self._capture_linux_live_bg_frame(cw, ch)
+            if frame is not None:
+                self.bg_photo = frame
+                self.canvas.itemconfigure(self._linux_live_bg_item, image=frame)
+        except Exception:
+            pass
 
     def _find_icons(self):
         theme = self.theme
@@ -7535,6 +7642,8 @@ class DesktopInvaders:
     # ---- one simulation step ----------------------------------------------
     def step(self, dt, now):
         c = self.canvas
+        if IS_LINUX and self._linux_live_bg_win is not None:
+            self._update_linux_live_bg(now)
         # waves
         # Cindy 05:09 UTC Dec 17: no UFOs before the icons are on screen (B drops them in late)
         if getattr(self, "_icons_pending", False) or not self.icons:

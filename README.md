@@ -411,6 +411,10 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 14:53 UTC (Entry 114)
+- Linux Version A live moving background support (Hypertorus):
+  - Added `_init_linux_live_bg()`, `_capture_linux_live_bg_frame()`, and `_update_linux_live_bg()` (Linux `--background desktop` only; Windows and Space B unchanged). When a live desktop background window (`Hypertorus Background`) is running on X11, Version A streams live frames (~15 fps) onto its canvas backdrop so the curves stay moving behind the icons, vessels, and UFOs instead of freezing on a single desktop snapshot.
+
 ### 2026-12-22 14:46 UTC (Entry 113)
 - Linux bottom date/time ribbon panic gating:
   - Restored `update_side_clock()` so the bottom date/time ribbon stays hidden until after the icons panic on Linux, matching Windows, while keeping the bottom clearance in `_icon_layout()`.
@@ -481,8 +485,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `fd1b7dfece8b26cbf8a2648d16f24c76fb623841ee425102cc4a7b7019df7627` |
-| `Asteroid_Invaders_in_Space_B.py` | `fd1b7dfece8b26cbf8a2648d16f24c76fb623841ee425102cc4a7b7019df7627` |
+| `Asteroid_Invaders_on_Earth_A.py` | `ab441eab9f9dc9b02659097d52921f5c6ec1e6d1ac95f86c416ee0f52481fa57` |
+| `Asteroid_Invaders_in_Space_B.py` | `ab441eab9f9dc9b02659097d52921f5c6ec1e6d1ac95f86c416ee0f52481fa57` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
