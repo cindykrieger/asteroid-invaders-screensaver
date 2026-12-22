@@ -813,6 +813,16 @@ Modification log
      of `_live_bg_xid`) so omitting the Anthropic (A\\) builder and running
      the Clifford Torus center icon vortex activate whenever the live
      Hypertorus background is active.
+120. Live Hypertorus pilot dots and ribbon-aware torus avoidance (Linux Version A only):
+     - Draw blinking green, yellow, and red pilot dots above icons when the
+       live Hypertorus moving background is active.
+     - Cache each captured Hypertorus frame's RGB buffer in
+       `_capture_linux_live_bg_frame()` and sample it via
+       `_point_on_torus_ribbon()`.
+     - Icons that are not touching the swirling ribbons actively steer away
+       from the torus (green/yellow dots); once an icon touches a ribbon,
+       its dot turns red and the Clifford Torus vortex spirals it inward
+       into the center eye.
 
 What you see
 ------------
@@ -6043,6 +6053,7 @@ class DesktopInvaders:
                     im = im.resize((target_w, target_h), Image.BILINEAR)
                 out_w, out_h = im.width, im.height
                 rgb = im.tobytes()
+            self._linux_live_bg_rgb = (rgb, out_w, out_h)
             ppm = ("P6\n{} {}\n255\n".format(out_w, out_h)).encode("ascii") + rgb
             return self.tk.PhotoImage(master=self.root, data=ppm, format="ppm")
         except Exception:
@@ -6120,7 +6131,7 @@ class DesktopInvaders:
                 ic.horse_items.append(_poly(c, stroke, ic.x, ic.y - 27, width=1.5,
                                             tags=("icon", ic.tag)))
             ic.bob = angle()
-        elif self.theme == "windows":
+        elif self.theme == "windows" or self._is_hypertorus_bg():
             top = getattr(ic, "cell_top", -21) + 4
             ic.pilot = c.create_oval(ic.x - 4, ic.y + top - 8, ic.x + 4, ic.y + top,
                                      fill=PILOT_COLORS["green"], outline=WHITE, width=1,
@@ -7146,6 +7157,20 @@ class DesktopInvaders:
     def _is_hypertorus_bg(self):
         return bool(IS_LINUX and getattr(self, "_linux_live_bg_win", None) is not None)
 
+    def _point_on_torus_ribbon(self, x, y, radius=14):
+        info = getattr(self, "_linux_live_bg_rgb", None)
+        if not info:
+            return False
+        rgb, bw, bh = info
+        ix, iy = int(x), int(y)
+        for dx, dy in ((0, 0), (radius, 0), (-radius, 0), (0, radius), (0, -radius)):
+            px, py = ix + dx, iy + dy
+            if 0 <= px < bw and 0 <= py < bh:
+                off = (py * bw + px) * 3
+                if rgb[off] + rgb[off + 1] + rgb[off + 2] > 45:
+                    return True
+        return False
+
     def start_builder(self):
         c = self.canvas
         # Cindy 18:55 UTC Dec 16: two enclosures per trip when no walls are already up
@@ -7583,7 +7608,13 @@ class DesktopInvaders:
                 ic.slot = w.free_slot()
             elif sau:
                 ic.heading = math.atan2(ic.y - sau.y, ic.x - sau.x) + angle(-0.25, 0.25)
-            ic.mode = "green"
+            if self._is_hypertorus_bg():
+                if getattr(ic, "in_torus_vortex", False):
+                    ic.mode = "red"
+                else:
+                    ic.mode = pick(["green", "yellow"], 0.65)
+            else:
+                ic.mode = "green"
             ic.speed = 80.0
             ic.mode_t = now + wait_time(1.5)
 
@@ -7761,14 +7792,18 @@ class DesktopInvaders:
             ic.vx += (tvx - ic.vx) * k
             ic.vy += (tvy - ic.vy) * k
             if ic.sheltered is None and self._is_hypertorus_bg():
-                # Clifford Torus center vortex: spiral icons inward and swallow them at the eye
+                cx = self.prim[0] + self.prim[2] * 0.5
+                cy = self.prim[1] + self.prim[3] * 0.5
+                rx, ry = cx - ic.x, cy - ic.y
+                dist = math.hypot(rx, ry)
+                ux, uy = (rx / dist, ry / dist) if dist > 1e-3 else (0.0, 1.0)
+                touching = self._point_on_torus_ribbon(ic.x, ic.y, radius=14)
                 grace_until = getattr(ic, "torus_grace_until", 0.0)
-                panic_age = max(0.0, now - getattr(self, "_panic_start_t", now))
-                if now >= grace_until and panic_age > 1.5:
-                    cx = self.prim[0] + self.prim[2] * 0.5
-                    cy = self.prim[1] + self.prim[3] * 0.5
-                    rx, ry = cx - ic.x, cy - ic.y
-                    dist = math.hypot(rx, ry)
+                if touching and now >= grace_until:
+                    ic.in_torus_vortex = True
+                    ic.mode = "red"
+                if getattr(ic, "in_torus_vortex", False):
+                    # Caught by the swirling Clifford Torus ribbons: spiral into the center eye
                     if dist < 20.0:
                         ic.alive = False
                         self.stats["kills"] += 1
@@ -7778,14 +7813,12 @@ class DesktopInvaders:
                             c.delete(ic.tag)
                             ic.tag = None
                         continue
-                    ramp = min(1.0, (panic_age - 1.5) / 5.0)
                     r_max = max(240.0, min(self.prim[2], self.prim[3]) * 0.55)
-                    ux, uy = rx / dist, ry / dist
                     prox = max(0.0, 1.0 - dist / (r_max * 1.35))
-                    inward = (42.0 + 230.0 * (prox ** 1.6)) * ramp
-                    swirl = (35.0 + 185.0 * (prox ** 1.2)) * ramp
-                    ic.vx += (ux * inward - uy * swirl) * dt * 2.2
-                    ic.vy += (uy * inward + ux * swirl) * dt * 2.2
+                    inward = 60.0 + 230.0 * (prox ** 1.5)
+                    swirl = 55.0 + 190.0 * (prox ** 1.2)
+                    ic.vx += (ux * inward - uy * swirl) * dt * 2.4
+                    ic.vy += (uy * inward + ux * swirl) * dt * 2.4
                     spd_now = math.hypot(ic.vx, ic.vy)
                     if spd_now > 260.0:
                         ic.vx = ic.vx / spd_now * 260.0
@@ -7809,6 +7842,21 @@ class DesktopInvaders:
                                         sub_ph = base_ph
                                 c.itemconfigure(ic.image_item, image=sub_ph)
                             ic._torus_scale = want_stage
+                else:
+                    # Not touching the swirling ribbons: actively stay away from the torus
+                    spd_h = math.hypot(ic.vx, ic.vy)
+                    hx_dir = (ic.vx / spd_h) if spd_h > 1.0 else math.cos(ic.heading)
+                    hy_dir = (ic.vy / spd_h) if spd_h > 1.0 else math.sin(ic.heading)
+                    ahead_ribbon = self._point_on_torus_ribbon(ic.x + hx_dir * 52.0, ic.y + hy_dir * 52.0, radius=22)
+                    near_ribbon = self._point_on_torus_ribbon(ic.x, ic.y, radius=38)
+                    if ahead_ribbon or near_ribbon:
+                        # Steer outward away from the torus center and slide around its rim
+                        repel = 210.0 if near_ribbon else 145.0
+                        ic.vx += (-ux * repel - uy * 45.0) * dt * 2.5
+                        ic.vy += (-uy * repel + ux * 45.0) * dt * 2.5
+                        ic.heading = math.atan2(ic.vy, ic.vx)
+                        if ic.mode != "yellow":
+                            ic.mode = "yellow" 
             if ic.sheltered is None:
                 nx, ny = ic.x + ic.vx * dt, ic.y + ic.vy * dt
                 # Cindy 18:10 UTC Dec 16: icons bounce off the edges instead of wrapping
@@ -7827,10 +7875,10 @@ class DesktopInvaders:
             if now < ic.bump_until and (self.frame_no % 2 == 0):
                 # visible bump: a quick jitter while being shoved / recoiling
                 c.move(ic.tag, exp_signed(3.0), exp_signed(3.0))
-            if self.theme == "windows" and isinstance(ic.pilot, int):
+            if (self.theme == "windows" or self._is_hypertorus_bg()) and isinstance(ic.pilot, int):
                 col = PILOT_COLORS[ic.mode if ic.sheltered else ("green" if ic.target_wall else ic.mode)]
                 c.itemconfigure(ic.pilot, fill=col if blink else "#202020")
-            elif self.theme == "linux" and now >= ic.shot_t:
+            if self.theme == "linux" and now >= ic.shot_t:
                 ic.shot_t = now + wait_time(2.8)
                 sau, dist = self.nearest(self.saucers, ic.x, ic.y)
                 if sau and dist < 520:

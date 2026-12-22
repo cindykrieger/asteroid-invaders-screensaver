@@ -411,6 +411,12 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 15:30 UTC (Entry 120)
+- Live Hypertorus pilot dots and ribbon-aware torus avoidance (Linux Version A only):
+  - Draw blinking green, yellow, and red pilot dots above icons when the live Hypertorus moving background is active.
+  - Cache each captured Hypertorus frame's RGB buffer in `_capture_linux_live_bg_frame()` and sample it via `_point_on_torus_ribbon()`.
+  - Icons that are not touching the swirling ribbons actively steer away from the torus (green/yellow dots); once an icon touches a ribbon, its dot turns red and the Clifford Torus vortex spirals it inward into the center eye.
+
 ### 2026-12-22 15:24 UTC (Entry 119)
 - Fix `_is_hypertorus_bg()` attribute check (`_linux_live_bg_win` instead of `_live_bg_xid`) so omitting the Anthropic (`A\`) builder and running the Clifford Torus center icon vortex activate whenever the live Hypertorus background is active.
 
