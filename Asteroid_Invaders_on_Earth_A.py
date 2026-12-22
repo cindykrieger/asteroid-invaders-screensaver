@@ -749,6 +749,16 @@ Modification log
        drawn across the icons.
      - Increased Linux `_icon_layout()` top offset to 76 px so the top
        row of icons starts cleanly below the top HUD (`DEAD ALIENS`).
+2026-12-22 14:31 UTC
+111. Localized spelling of Linux defender name `TUX` across all 108 languages:
+     - Added `_TUX_LABELS` and `tux_label()` with native-script spellings of
+       "Tux" for all 48 non-Latin locales (e.g. Russian/Ukrainian/Cyrillic
+       `ТУКС`, Greek `ΤΑΞ`, Arabic `تكس`, Persian `تاکس`, Hebrew `טוקס`,
+       Hindi `टक्स`, Tamil `டக்ஸ்`, Japanese `タックス`, Korean `턱스`,
+       Chinese `塔克斯`) while keeping `TUX` for Latin-script locales.
+     - Wired `tux_label()` into the Linux HUD (`update_hud`) and round-over
+       winner banners (`start_ufowin`, `start_defwin`) according to the
+       computer's active locale.
 
 What you see
 ------------
@@ -1524,6 +1534,28 @@ def hud_words(lang=None):
     accents/scripts preserved for the active Windows/OS language locale."""
     code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
     return HUD_WORDS.get(code, HUD_WORDS["en"])
+
+
+# Localized spelling of the Linux penguin mascot "Tux" for non-Latin scripts;
+# Latin-script locales use "TUX".
+_TUX_LABELS = {
+    "am": "ታክስ", "ar": "تكس", "as": "টাক্স", "be": "ТУКС", "bg": "ТУКС",
+    "bn": "টাক্স", "chr": "ᏔᎩᏏ", "el": "ΤΑΞ", "fa": "تاکس", "gu": "ટક્સ",
+    "he": "טוקס", "hi": "टक्स", "hy": "ՏՈՒՔՍ", "iu": "ᑕᒃᔅ", "iw": "טוקס",
+    "ja": "タックス", "ka": "ტუქსი", "kk": "ТУКС", "km": "តាក់", "kn": "ಟಕ್ಸ್",
+    "ko": "턱스", "kok": "टक्स", "ku": "تەکس", "ky": "ТУКС", "lo": "ທັກຊ໌",
+    "mk": "ТУКС", "ml": "ടക്സ്", "mn": "ТУКС", "mr": "टक्स", "my": "တပ်စ်",
+    "ne": "टक्स", "or": "ଟକ୍ସ", "pa": "ਟਕਸ", "prs": "تاکس", "ps": "ټکس",
+    "ru": "ТУКС", "sd": "ٽڪس", "si": "ටක්ස්", "sr": "ТУКС", "ta": "டக்ஸ்",
+    "te": "టక్స్", "th": "ทักซ์", "ti": "ታክስ", "tt": "ТУКС", "ug": "تۇكس",
+    "uk": "ТУКС", "ur": "ٹکس", "zh": "塔克斯",
+}
+
+
+def tux_label(lang=None):
+    """Return the localized spelling of Tux for the active OS/display language."""
+    code = (lang or _system_lang_code()).split(".")[0].replace("-", "_").split("_")[0].lower()
+    return _TUX_LABELS.get(code, "TUX")
 
 
 def _locale_month_abbrev(dt):
@@ -6098,7 +6130,7 @@ class DesktopInvaders:
         if self.board_after_short_round():
             return
         hw = hud_words()
-        dname = {"windows": hw["win"], "linux": "TUX"}.get(self.theme, "CAR")
+        dname = {"windows": hw["win"], "linux": tux_label()}.get(self.theme, "CAR")
         # Cindy 05:37, 05:42, 05:43 UTC Dec 17: "ROUND 7 OVER:" on its own line, the winner below
         line1 = _rtl_tk_visual(ui_text("round_over", n=self.round_no()))
         line2 = _rtl_tk_visual(ui_text("won", side=hw["ufo"]))
@@ -6154,7 +6186,7 @@ class DesktopInvaders:
         big = max(30, int(ph / 13))
         mid = max(14, int(ph / 42))
         hw = hud_words()
-        dname = {"windows": hw["win"], "linux": "TUX"}.get(self.theme, "CAR")
+        dname = {"windows": hw["win"], "linux": tux_label()}.get(self.theme, "CAR")
         self._clear_items(self.banner_items)
         self.banner_items = []
         self.round_winner = "def"
@@ -6396,7 +6428,7 @@ class DesktopInvaders:
         px, py, pw, ph = self.prim
         size = max(14, int(ph / 45))
         hw = hud_words()
-        dname = {"windows": hw["win"], "linux": "TUX"}.get(self.theme, "CAR")
+        dname = {"windows": hw["win"], "linux": tux_label()}.get(self.theme, "CAR")
         if self.phase == "play":
             left = max(0, self.round_end - time.monotonic())
             clock = f"{int(left // 60):02d}:{int(left % 60):02d}"

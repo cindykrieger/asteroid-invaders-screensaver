@@ -411,6 +411,11 @@ Download `AsteroidInvaders_Setup.exe` and `Asteroid_Invaders_Settings.exe` from 
 ### 2026-12-18 01:36 UTC (Entry 97)
 - **97.** Translated Tamil (`ta`) HUD `UFO` label into native Tamil **`பறக்கும் தட்டு`** (*paṟakkum taṭṭu*, "flying saucer"). *(Some language translations are still being tested.)*
 
+### 2026-12-22 14:31 UTC (Entry 111)
+- Localized spelling of Linux defender name `TUX` across all 108 languages:
+  - Added `_TUX_LABELS` and `tux_label()` with native-script spellings of "Tux" for all 48 non-Latin locales (e.g. `ТУКС`, `ΤΑΞ`, `تكس`, `تاکس`, `טוקס`, `टक्स`, `டக்ஸ்`, `タックス`, `턱스`, `塔克斯`) while keeping `TUX` for Latin-script locales.
+  - Wired `tux_label()` into the Linux HUD (`update_hud`) and round-over winner banners (`start_ufowin`, `start_defwin`) according to the computer's active locale.
+
 ### 2026-12-22 14:23 UTC (Entry 110)
 - Linux/Ubuntu icon rider overlay removal and top HUD spacing fix:
   - Turned off the white wireframe penguin/gnome rider drawings in `_add_pilot()` on Linux while keeping `ic.pilot = True` so icons still panic, move, and rescue normally without a white overlay across the icons.
@@ -466,8 +471,8 @@ The A and B files are the same program, so they have the same hash. A file whose
 
 | File | SHA-256 |
 |---|---|
-| `Asteroid_Invaders_on_Earth_A.py` | `10c57ae586b5b01b20dd017bfca249e630079c7def0cc3213a900681f127d412` |
-| `Asteroid_Invaders_in_Space_B.py` | `10c57ae586b5b01b20dd017bfca249e630079c7def0cc3213a900681f127d412` |
+| `Asteroid_Invaders_on_Earth_A.py` | `b0e3ca2fdd4c6c93292d7dd3e2a099e1d052ed21b12ce4d0112b0b7bfa5a752f` |
+| `Asteroid_Invaders_in_Space_B.py` | `b0e3ca2fdd4c6c93292d7dd3e2a099e1d052ed21b12ce4d0112b0b7bfa5a752f` |
 | `Asteroid_Invaders_Settings.py` | `0b0c9b64947dd2b8b840cca3e1ddb7ea529f46327d3227cd2be7b39dcaece1e0` |
 | `Asteroids A.ico` | `649a39b3a932df2ebf63f7db5aa390c3c36e24836c9c5ba9e440cdd2baaec7a1` |
 | `Asteroids B.ico` | `fa01c9627e6a754956e1b1e6ee664e278a13eb80da32a460d137c7fec929fe76` |
